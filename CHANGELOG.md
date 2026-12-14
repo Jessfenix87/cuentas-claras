@@ -1,5 +1,8 @@
 # Novedades
 
+## 1.0.1 · 14/12/2026
+- Conectada al Cerebro en la nube (Google Apps Script de Jei): cuentas compartidas entre los dos celulares, recibos en Drive, copia nocturna e IA.
+
 ## 1.0.0 · 14/12/2026 — primera versión construida
 - Cuentas **compartidas** y **solo mías**, con la parte de cada uno (mitad, porcentaje o valor fijo).
 - Tres formas de pagar una cuenta compartida: **aporte parcial**, **pago completo a medias** (queda quién debe a quién en ESE pago) y **pago completo**. Registro de devolución de la parte.

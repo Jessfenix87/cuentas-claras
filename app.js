@@ -498,6 +498,9 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
+    <li><b>Conectada a la nube</b>: las cuentas se comparten entre los dos celulares, los recibos se guardan en Google Drive y hay copia cada noche.</li>
+    <li>La IA queda lista para leer recibos y archivos de Excel.</li></ul></details>
+   <details class="feat"><summary>Lo que trajo la versión 1.0.0</summary><ul>
     <li>Cuentas <b>compartidas</b> y <b>solo mías</b>, con la parte de cada uno (mitad, porcentaje o valor fijo).</li>
     <li>Aporte parcial, pago completo a medias y pago completo.</li>
     <li>Aviso a la otra persona cuando alguien paga.</li>
