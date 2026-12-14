@@ -1,5 +1,11 @@
 # Novedades
 
+Cómo se numeran (lo decide Claude en cada cambio):
+- **Arreglo** (corrección o ajuste pequeño de algo que ya existe): misma versión + "arreglo N". Ej.: 1.0.1 arreglo 2.
+- **Ajuste técnico** sin función nueva (configuración, conexión): sube el tercer número. Ej.: 1.0.0 → 1.0.1.
+- **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
+- **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
+
 ## 1.0.1 arreglo 2 · 14/12/2026
 - Comprobantes unificados: siempre quedan pegados a un pago. Se quita el botón suelto "Agregar comprobante"; cada pago sin recibo muestra "Adjuntar comprobante a este pago" en el Historial.
 
