@@ -22,7 +22,9 @@ const CATS=['Hogar','Servicios','Créditos','Celular','Otros'];
 
 /* ---------- utilidades de pantalla ---------- */
 let F={},vistaActual='',refrescando=false;
-function toast(t,ms=3200){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
+function toast(t,ms=3200,accion){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;
+  if(accion){const b=document.createElement('button');b.className='tbtn';b.textContent=accion.texto;b.onclick=()=>{d.remove();accion.fn()};d.appendChild(b);ms=Math.max(ms,6000)}
+  document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
 function hoja(html){cerrarHoja();const s=document.createElement('div');s.className='sheet';s.id='hoja';s.innerHTML=`<div class="box" role="dialog" aria-modal="true">${html}</div>`;s.addEventListener('click',e=>{if(e.target===s)cerrarHoja()});document.body.appendChild(s);const f=s.querySelector('input,button');if(f)f.focus();return s}
 function cerrarHoja(){const s=$('#hoja');if(s)s.remove()}
 function confirmar(titulo,texto,si,{peligro}={}){return new Promise(ok=>{const s=hoja(`<h3>${esc(titulo)}</h3><p class="hint" style="font-size:.9rem">${texto}</p><button class="btn ${peligro?'d':'p'}" id="hSi">${esc(si)}</button><button class="btn o" id="hNo">Cancelar</button>`);s.querySelector('#hSi').onclick=()=>{cerrarHoja();ok(true)};s.querySelector('#hNo').onclick=()=>{cerrarHoja();ok(false)}})}
@@ -52,7 +54,7 @@ function render(){
   const html=VISTAS[v](arg);$('#app').innerHTML=html;
   const post=POST[v];if(post)post(arg);
   document.title=(v==='inicio'?'':cap(v)+' · ')+'Cuentas Claras';}
-function refrescar(){const {v}=rutaActual();if(['nueva','pagar','elegir','importar','ajustes','entrar','crear','invitado','acceso'].includes(v))return;const y=window.scrollY;render();window.scrollTo(0,y)}
+function refrescar(){if(swipeAbierto)return;const {v}=rutaActual();if(['nueva','pagar','elegir','importar','ajustes','entrar','crear','invitado','acceso'].includes(v))return;const y=window.scrollY;render();window.scrollTo(0,y)}
 function aplicarTema(){const t=CFG.tema==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):CFG.tema==='oscuro'?'dark':'light';document.documentElement.dataset.theme=t;document.documentElement.style.setProperty('--fs',CFG.letra+'px');const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='dark'?'#0F2E24':'#17604A'}
 
 /* ---------- eventos (delegados) ---------- */
@@ -60,7 +62,7 @@ const ACT={};
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-back]');if(b&&history.length>1&&b.dataset.back!=='no'){e.preventDefault();history.back();return}
   const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]){e.preventDefault();ACT[a.dataset.act](a,e)}
-  const g=e.target.closest('[data-go]');if(g){e.preventDefault();ir(g.dataset.go)}});
+  const g=e.target.closest('[data-go]');if(g){e.preventDefault();if(g.dataset.swipe&&swipeHecho)return;ir(g.dataset.go)}});
 document.addEventListener('input',e=>{const el=e.target.closest('[data-f]');if(!el)return;F[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;if(el.dataset.live&&LIVE[el.dataset.live])LIVE[el.dataset.live](el)});
 const LIVE={};
 
@@ -246,7 +248,7 @@ VISTAS.detalle=id=>{
   }else aportes=`<div class="card"><div class="line"><b>Pagado</b><b>${fmt(Math.min(x.total,c.valor))} de ${fmt(c.valor)}</b></div><div class="prog"><i style="width:${Math.min(100,x.total/c.valor*100)}%"></i></div>${x.resta&&!x.completo?`<p class="hint">Faltan ${fmt(x.resta)}.</p>`:''}</div>`;
   const recs=vivos('recibos').filter(r=>r.cuentaId===c.id).sort((a,b)=>b.fecha.localeCompare(a.fecha));
   const recHtml=recs.length?recs.map(r=>{const visto=(r.vistoPor||[]).filter(p=>p!==r.pid);const ot=ps.find(p=>p.id!==r.pid);
-    return`<button class="rec" data-go="#recibo/${r.id}"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1;min-width:0"><b>Comprobante de ${esc(nombreDe(r.pid))}</b><br><span class="small">${ot?(visto.length?'Visto por '+esc(ot.nombre)+' ✓':'Sin ver todavía'):''} · ${fDia(r.fecha)}</span><br><span class="small">Toca para ver en grande</span></span></button>`}).join(''):'<p class="hint">Aún no hay comprobantes.</p>';
+    return`<div class="recw"><button class="recdel" data-act="borrarRecibo" data-id="${r.id}" tabindex="-1">Eliminar</button><button class="rec" data-go="#recibo/${r.id}" data-swipe="${r.id}" aria-label="Comprobante de ${esc(nombreDe(r.pid))}. Desliza a la izquierda para eliminar"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1;min-width:0"><b>Comprobante de ${esc(nombreDe(r.pid))}</b><br><span class="small">${[ot?(visto.length?'Visto por '+esc(ot.nombre)+' ✓':'Sin ver todavía'):'',fDia(r.fecha)].filter(Boolean).join(' · ')}</span><br><span class="small">Toca para ver en grande · desliza ← para eliminar</span></span></button></div>`}).join(''):'<p class="hint">Aún no hay comprobantes.</p>';
   const hist=x.pagos.slice().sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).map(p=>`<div><span class="small" style="flex:none;width:48px">${fDia(p.fecha)}</span><span>${descPago(p,c)}</span></div>`).join('')||'<p class="hint">Aún no hay pagos.</p>';
   return`${bar(c.nombre,'#inicio',`<button class="ib" data-go="#nueva/${c.id}" aria-label="Editar cuenta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></button>`)}
   <main><div class="card"><span class="small">${esc(c.categoria||'')} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}${c.periodo==='quincenal'?' · '+(c.quincena===2?'2.ª':'1.ª')+' quincena':''}</span>
@@ -259,7 +261,17 @@ VISTAS.detalle=id=>{
   <p class="sec">Recibos adjuntos</p><div class="recs">${recHtml}</div><button class="btn o sm" data-act="agregarRecibo" data-id="${c.id}">+ Agregar comprobante</button>
   <p class="sec">Historial</p><div class="card hist">${hist}</div>
   <button class="btn d sm" data-act="borrarCuenta" data-id="${c.id}" style="align-self:center;margin-top:8px">Eliminar esta cuenta</button></main>`};
-POST.detalle=()=>miniaturas();
+POST.detalle=()=>{miniaturas();deslizables()};
+/* deslizar a la izquierda un comprobante para mostrar "Eliminar" */
+let swipeHecho=false,swipeAbierto=false;
+function deslizables(){document.querySelectorAll('[data-swipe]').forEach(el=>{let x0=null,dx=0,abierto=false;const W=96;
+  el.addEventListener('pointerdown',e=>{x0=e.clientX;dx=abierto?-W:0;el.style.transition='none';try{el.setPointerCapture(e.pointerId)}catch(_){}});
+  el.addEventListener('pointermove',e=>{if(x0===null)return;dx=e.clientX-x0+(abierto?-W:0);if(Math.abs(e.clientX-x0)>8)swipeHecho=true;el.style.transform=`translateX(${Math.max(-W-20,Math.min(0,dx))}px)`});
+  const fin=()=>{if(x0===null)return;x0=null;el.style.transition='transform .2s';abierto=dx<-W/2;swipeAbierto=abierto;el.style.transform=abierto?`translateX(${-W}px)`:'';el.closest('.recw').querySelector('.recdel').tabIndex=abierto?0:-1;setTimeout(()=>{swipeHecho=false},50)};
+  el.addEventListener('pointerup',fin);el.addEventListener('pointercancel',fin);
+  el.addEventListener('keydown',e=>{if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();ACT.borrarRecibo({dataset:{id:el.dataset.swipe}})}})})}
+ACT.borrarRecibo=a=>{swipeAbierto=false;const r=porId('recibos',a.dataset.id);if(!r)return;r.borrado=true;guardar('recibos',r);render();
+  toast('Comprobante eliminado',6000,{texto:'Deshacer',fn:()=>{r.borrado=false;guardar('recibos',r);render();toast('Comprobante recuperado')}})};
 async function miniaturas(){for(const el of document.querySelectorAll('[data-thumb]')){const r=porId('recibos',el.dataset.thumb);if(!r||/pdf/.test(r.mime))continue;const b=await idb.get(r.id).catch(()=>null);if(b){const u=URL.createObjectURL(b);el.innerHTML=`<img src="${u}" alt="">`}}}
 ACT.irPagar=a=>{const u=a.dataset.u;const url=/^https?:\/\//i.test(u)?u:'https://'+u;window.open(url,'_blank','noopener')};
 ACT.devolver=async a=>{const c=porId('cuentas',a.dataset.id),de=a.dataset.de,para=a.dataset.para,v=+a.dataset.v;
@@ -495,20 +507,14 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
   <div class="card"><div class="line"><span style="display:flex;gap:10px;align-items:center"><span class="mi" style="width:38px;height:38px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--brand)">${I.ia}</span><b>Inteligencia artificial</b></span>${sw(CFG.ia,'iaTog','Inteligencia artificial')}</div>
    <p class="hint">Lee la foto del recibo y archivos de Excel para llenar las cuentas por ti. Siempre revisas antes de guardar.</p><p class="hint">Si en algún momento no está disponible, la app te avisa y llenas la cuenta a mano.</p></div>
   <div class="card"><div style="display:flex;gap:10px;align-items:center"><span class="mi" style="width:38px;height:38px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--brand)">${I.info}</span><b>Acerca de</b></div>
-   <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION} · ${FECHA_VERSION}</span></span></div>
+   <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
     <li><b>Conectada a la nube</b>: las cuentas se comparten entre los dos celulares, los recibos se guardan en Google Drive y hay copia cada noche.</li>
-    <li>La IA queda lista para leer recibos y archivos de Excel.</li></ul></details>
-   <details class="feat"><summary>Lo que trajo la versión 1.0.0</summary><ul>
-    <li>Cuentas <b>compartidas</b> y <b>solo mías</b>, con la parte de cada uno (mitad, porcentaje o valor fijo).</li>
-    <li>Aporte parcial, pago completo a medias y pago completo.</li>
-    <li>Aviso a la otra persona cuando alguien paga.</li>
-    <li>Fecha de corte y fecha límite, con recordatorios. Vista mensual o por quincena.</li>
-    <li>Recibos por foto, galería, PDF o desde "Compartir", en calidad original.</li>
-    <li>Importar y exportar cuentas en Excel.</li>
-    <li>Entrar con correo, PIN o huella. Funciona sin internet.</li>
-    <li><b>IA</b>: llena cuentas con la foto del recibo y acomoda archivos de Excel.</li></ul></details></div>
+    <li>La IA queda lista para leer recibos y archivos de Excel.</li>
+    <li>🗑️ Para eliminar un comprobante, <b>deslízalo a la izquierda</b> y toca Eliminar. Si fue sin querer, toca <b>Deshacer</b>.</li>
+    <li>"Acerca de" muestra solo lo nuevo de esta versión.</li></ul></details>
+</div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
 

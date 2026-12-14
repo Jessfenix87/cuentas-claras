@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.0.1 arreglo 1 · 14/12/2026
+- Eliminar un comprobante deslizándolo a la izquierda (con "Deshacer"; el archivo queda guardado en Drive).
+- "Acerca de" muestra solo las novedades de la versión actual.
+
 ## 1.0.1 · 14/12/2026
 - Conectada al Cerebro en la nube (Google Apps Script de Jei): cuentas compartidas entre los dos celulares, recibos en Drive, copia nocturna e IA.
 
