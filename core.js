@@ -1,0 +1,200 @@
+/* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
+'use strict';
+const VERSION='1.0.0',FECHA_VERSION='14/12/2026';
+/* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
+const NUBE_URL0='';
+const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
+
+/* ---------- utilidades ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=v=>(v<0?'-':'')+'$ '+String(Math.round(Math.abs(+v||0))).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,'').slice(0,16);
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const MES3=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const pad=n=>String(n).padStart(2,'0');
+const isoOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hoyISO=()=>isoOf(new Date());
+const pISO=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const dias=(a,b)=>Math.round((pISO(b)-pISO(a))/864e5); /* b - a */
+const fDia=s=>{if(!s)return'';const d=pISO(s);return d.getDate()+' '+MES3[d.getMonth()]};
+const fDiaA=s=>{if(!s)return'';const d=pISO(s);return d.getDate()+' '+MES3[d.getMonth()]+' '+d.getFullYear()};
+const ym=s=>String(s).slice(0,7);
+const ymHoy=()=>hoyISO().slice(0,7);
+const ymAdd=(y,n)=>{const [a,b]=y.split('-').map(Number);const d=new Date(a,b-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const ymNombre=y=>{const [a,b]=y.split('-').map(Number);return MESES[b-1]+' '+a};
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function addMonthsISO(s,n){if(!s)return s;const d=pISO(s),day=d.getDate();const t=new Date(d.getFullYear(),d.getMonth()+n,1);const last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(day,last));return isoOf(t)}
+const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();
+function money(v){if(typeof v==='number')return v;let s=String(v??'').replace(/[^\d.,-]/g,'');if(!s)return 0;
+  const last=Math.max(s.lastIndexOf('.'),s.lastIndexOf(','));
+  if(last>=0){const tail=s.length-last-1; /* 3 cifras después del último separador = miles; si no, decimales */
+    s=tail===3?s.replace(/[.,]/g,''):s.slice(0,last).replace(/[.,]/g,'')+'.'+s.slice(last+1)}
+  return Math.round(parseFloat(s)||0)}
+function fechaDe(v){if(v===null||v===undefined||v==='')return'';
+  if(typeof v==='number'){if(v>20000&&v<80000){return isoOf(new Date(Math.round((v-25569)*864e5)+new Date().getTimezoneOffset()*6e4))}if(v>=1&&v<=31){const h=new Date();return isoOf(new Date(h.getFullYear(),h.getMonth(),Math.min(v,new Date(h.getFullYear(),h.getMonth()+1,0).getDate())))}return''}
+  const s=String(v).trim();let m;
+  if((m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s)))return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
+  if((m=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/.exec(s))){const y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+pad(m[2])+'-'+pad(m[1])}
+  if((m=/^(\d{1,2})$/.exec(s)))return fechaDe(+m[1]);
+  const mm=norm(s).match(/(\d{1,2})\s*(?:de\s*)?([a-z]{3})[a-z]*\.?\s*(?:de\s*)?(\d{4})?/);
+  if(mm){const i=MES3.indexOf(mm[2]);if(i>=0){const y=mm[3]||new Date().getFullYear();return y+'-'+pad(i+1)+'-'+pad(mm[1])}}
+  return''}
+const store={get(k,d=null){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},del(k){localStorage.removeItem(k)}};
+
+/* ---------- archivos (recibos) en IndexedDB, en calidad original ---------- */
+const idb={db:null,open(){return this.db?Promise.resolve(this.db):new Promise((ok,ko)=>{const r=indexedDB.open('cuentas-claras',1);r.onupgradeneeded=()=>r.result.createObjectStore('archivos');r.onsuccess=()=>{this.db=r.result;ok(r.result)};r.onerror=()=>ko(r.error)})},
+  async tx(mode,fn){const db=await this.open();return new Promise((ok,ko)=>{const t=db.transaction('archivos',mode);const st=t.objectStore('archivos');const r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>ko(t.error)})},
+  get(k){return this.tx('readonly',s=>s.get(k))},set(k,v){return this.tx('readwrite',s=>s.put(v,k))},del(k){return this.tx('readwrite',s=>s.delete(k))},keys(){return this.tx('readonly',s=>s.getAllKeys())},clear(){return this.tx('readwrite',s=>s.clear())}};
+const blobToB64=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=ko;r.readAsDataURL(b)});
+const b64ToBlob=(b,t)=>{const s=atob(b);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new Blob([u],{type:t})};
+
+/* ---------- estado guardado ---------- */
+const COLS=['cuentas','pagos','recibos','avisos'];
+let CFG=Object.assign({tema:'auto',letra:16,pin:null,sal:null,huella:null,ia:true,notifOtro:true,notifRec:true,hora:8,nubeUrl:'',ultimoSync:0,bkfreq:7,accesoListo:false},store.get('cc-cfg')||{});
+let SES=store.get('cc-ses');       /* {correo,nombre,pid,token,local} */
+let DB=store.get('cc-db');         /* {hogar:{...},cuentas:[],pagos:[],recibos:[],avisos:[]} */
+let COLA=store.get('cc-cola')||{}; /* cambios por subir: {"col:id":1} */
+let LEIDOS=store.get('cc-leidos')||{};
+const saveCfg=()=>store.set('cc-cfg',CFG);
+const saveDB=()=>{if(!store.set('cc-db',DB))toast('La memoria del celular está llena: descarga una copia de seguridad.')};
+const nubeUrl=()=>CFG.nubeUrl||NUBE_URL0;
+const enNube=()=>!!(nubeUrl()&&SES&&SES.token&&!SES.local);
+
+function nuevoDB(personas){return{hogar:{id:uid(),codigo:'',personas,cfg:{q1d:1,q1h:15,q2d:16},mod:Date.now()},cuentas:[],pagos:[],recibos:[],avisos:[]}}
+const vivos=col=>(DB&&DB[col]||[]).filter(r=>!r.borrado);
+const porId=(col,id)=>(DB[col]||[]).find(r=>r.id===id);
+function guardar(col,rec,{silencio}={}){rec.mod=Date.now();
+  if(col==='hogar'){DB.hogar=rec}else{const a=DB[col];const i=a.findIndex(r=>r.id===rec.id);if(i>=0)a[i]=rec;else a.push(rec)}
+  COLA[col+':'+(col==='hogar'?'h':rec.id)]=1;store.set('cc-cola',COLA);saveDB();if(!silencio)programarSync();return rec}
+
+/* ---------- personas ---------- */
+const personas=()=>DB.hogar.personas;
+const yo=()=>personas().find(p=>p.id===SES.pid)||personas()[0];
+const otro=()=>personas().find(p=>p.id!==yo().id)||{id:'_b',nombre:'Persona B'};
+const pIdx=pid=>Math.max(0,personas().findIndex(p=>p.id===pid));
+const nombreDe=pid=>(personas().find(p=>p.id===pid)||{nombre:'Persona B'}).nombre;
+const iniDe=pid=>(nombreDe(pid).trim()[0]||'?').toUpperCase();
+const dotCls=pid=>pIdx(pid)===0?'dotJ':'dotB';
+
+/* ---------- cálculos de una cuenta ---------- */
+function parte(c,pid){
+  if(!c.compartida)return c.duenio===pid?c.valor:0;
+  const d=c.division||{tipo:'mitad'};let p1;
+  if(d.tipo==='porc')p1=Math.round(c.valor*(+d.a||0)/100);else if(d.tipo==='fijo')p1=Math.min(c.valor,+d.a||0);else p1=Math.round(c.valor/2);
+  return pIdx(pid)===0?p1:c.valor-p1}
+function calc(c){
+  const ps=vivos('pagos').filter(p=>p.cuentaId===c.id);
+  const pagos=ps.filter(p=>p.tipo!=='devolucion');
+  const ap={};personas().forEach(p=>ap[p.id]=0);pagos.forEach(p=>ap[p.pid]=(ap[p.pid]||0)+p.valor);
+  const total=pagos.reduce((t,p)=>t+p.valor,0);
+  const completo=pagos.some(p=>p.tipo==='medias'||p.tipo==='completo')||total>=c.valor-0.5;
+  const falta={};personas().forEach(p=>falta[p.id]=completo?0:Math.max(0,parte(c,p.id)-(ap[p.id]||0)));
+  /* deudas de pagos "completo a medias", menos lo que ya se devolvió */
+  const deudas=[];
+  pagos.filter(p=>p.tipo==='medias'&&p.deuda&&p.deuda.valor>0).forEach(p=>{
+    const dev=ps.filter(x=>x.tipo==='devolucion'&&x.pid===p.deuda.de&&x.para===p.deuda.para).reduce((t,x)=>t+x.valor,0);
+    deudas.push({de:p.deuda.de,para:p.deuda.para,valor:p.deuda.valor,pendiente:Math.max(0,p.deuda.valor-dev)})});
+  const hoy=hoyISO();let k;
+  if(completo)k='pagado';else if(c.limite&&c.limite<hoy)k='vencida';else if(c.limite&&dias(hoy,c.limite)<=ACERCA_DIAS)k='acerca';else k='pendiente';
+  const ult=pagos.map(p=>p.fecha).sort().pop();
+  return{pagos:ps,ap,total,completo,falta,deudas,k,ult,resta:Math.max(0,c.valor-total)}}
+const ESTADO={pagado:'Pagado',pendiente:'Pendiente',acerca:'Se acerca',vencida:'Vencida'};
+function subLinea(c,x){const quien=c.compartida?'Compartida':(c.duenio===yo().id?'Solo mía':'Solo de '+nombreDe(c.duenio));
+  if(x.k==='pagado')return quien+(x.ult?' · pagado el '+fDia(x.ult):' · pagado');
+  if(x.k==='vencida')return quien+' · venció el '+fDia(c.limite);
+  const f=Object.values(x.falta).reduce((a,b)=>a+b,0);
+  if(c.compartida&&x.total>0&&x.falta[yo().id]>0)return quien+' · te faltan '+fmt(x.falta[yo().id]);
+  return quien+(c.limite?' · pagar hasta '+fDia(c.limite):'')+(f&&x.total>0&&!c.compartida?' · faltan '+fmt(f):'')}
+function iniciales(n){const w=norm(n).replace(/[^a-z0-9 ]/g,'').split(' ').filter(Boolean);if(!w.length)return'?';if(w.length===1)return w[0].slice(0,3).toUpperCase();return w.slice(0,3).map(x=>x[0]).join('').toUpperCase()}
+function quincenaDe(c){if(c.periodo!=='quincenal')return'mes';return c.quincena===2?'q2':'q1'}
+
+/* ---------- cuentas que se repiten cada mes ---------- */
+function asegurarRecurrentes(){
+  if(!DB)return;const hoyM=ymHoy();const series={};
+  vivos('cuentas').forEach(c=>{if(!c.serie)return;const s=series[c.serie];if(!s||c.limite>s.limite)series[c.serie]=c});
+  let n=0;
+  Object.values(series).forEach(u=>{let ult=u;let guard=0;
+    while(ult.recurrente&&ult.limite&&ym(ult.limite)<hoyM&&guard++<24){
+      const lim=addMonthsISO(ult.limite,1);const id=ult.serie+'-'+ym(lim);
+      if(porId('cuentas',id)){ult=porId('cuentas',id);continue}
+      const nc=Object.assign({},ult,{id,limite:lim,corte:addMonthsISO(ult.corte,1),creadoPor:ult.creadoPor,creada:Date.now()});delete nc.borrado;
+      guardar('cuentas',nc,{silencio:true});ult=nc;n++}});
+  if(n)programarSync();}
+
+/* ---------- textos de avisos (con «pid» que se cambia por el nombre al mostrar) ---------- */
+const T=pid=>'«'+pid+'»';
+function textoAviso(s,enT2){return esc(s).replace(/«([^»]+)»/g,(m,pid)=>esc(nombreDe(pid))+(enT2&&pid===yo().id?' (tú)':''))}
+function faltasTexto(c,faltaTras){const fs=personas().filter(p=>faltaTras[p.id]>0).map(p=>fmt(faltaTras[p.id])+' por parte de '+T(p.id));
+  if(!fs.length)return'Cada uno ya puso su parte: recibo pagado completo ✓';return'Falta '+fs.join(' y ')+'.'}
+
+/* ---------- nube (Google Apps Script) ---------- */
+async function api(accion,datos={},{timeout=45000}={}){
+  const url=nubeUrl();if(!url)throw new Error('sin-nube');
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),timeout);
+  try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({accion,token:SES&&SES.token,version:VERSION},datos)),signal:ctl.signal});
+    const j=await r.json();if(!j.ok){const e=new Error(j.error||'error');e.code=j.codigo;throw e}return j}
+  finally{clearTimeout(t)}}
+let syncTimer=null,syncando=false;
+function programarSync(){if(!enNube())return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>sincronizar(),1500)}
+async function sincronizar({forzar}={}){
+  if(!enNube()||syncando)return false;if(!navigator.onLine&&!forzar)return false;syncando=true;
+  try{
+    const enviar={};const llaves=Object.keys(COLA);
+    for(const k of llaves){const [col,id]=k.split(':');if(col==='hogar'){enviar.hogar=[DB.hogar];continue}const r=porId(col,id);if(r)(enviar[col]=enviar[col]||[]).push(r)}
+    const modEnviado={};llaves.forEach(k=>{const [col,id]=k.split(':');const r=col==='hogar'?DB.hogar:porId(col,id);modEnviado[k]=r&&r.mod});
+    const res=await api('sync',{desde:CFG.ultimoSync||0,cambios:enviar});
+    llaves.forEach(k=>{const [col,id]=k.split(':');const r=col==='hogar'?DB.hogar:porId(col,id);if(!r||r.mod===modEnviado[k])delete COLA[k]});
+    const nuevosAvisos=[];
+    for(const col of Object.keys(res.cambios||{})){
+      for(const rec of res.cambios[col]){
+        if(col==='hogar'){if(!COLA['hogar:h']||rec.mod>=DB.hogar.mod)DB.hogar=rec;continue}
+        if(!DB[col])continue;const a=DB[col];const i=a.findIndex(r=>r.id===rec.id);
+        if(i<0){a.push(rec);if(col==='avisos'&&rec.pid!==SES.pid&&!rec.privado)nuevosAvisos.push(rec)}
+        else if(!COLA[col+':'+rec.id]||rec.mod>=a[i].mod)a[i]=rec}}
+    CFG.ultimoSync=res.ahora;saveCfg();store.set('cc-cola',COLA);saveDB();
+    if(nuevosAvisos.length&&CFG.notifOtro&&CFG.ultimoSyncPrevio)nuevosAvisos.slice(-3).forEach(a=>notificar(textoPlano(a.t1),textoPlano(a.t2),{go:'#detalle/'+a.cuentaId}));
+    CFG.ultimoSyncPrevio=1;saveCfg();
+    await subirRecibosPendientes();
+    asegurarRecurrentes();
+    if(typeof refrescar==='function')refrescar();
+    return true}
+  catch(e){if(e.code==='sesion'){toast('Tu sesión venció: vuelve a iniciar sesión.');cerrarSesion(true)}return false}
+  finally{syncando=false}}
+const textoPlano=s=>String(s||'').replace(/«([^»]+)»/g,(m,pid)=>nombreDe(pid));
+async function subirRecibosPendientes(){
+  for(const r of vivos('recibos').filter(r=>!r.driveId&&r.pid===SES.pid)){
+    const b=await idb.get(r.id).catch(()=>null);if(!b)continue;
+    try{const j=await api('subirRecibo',{id:r.id,nombre:r.nombre,mime:r.mime,b64:await blobToB64(b)},{timeout:120000});r.driveId=j.driveId;guardar('recibos',r,{silencio:true})}catch(e){break}}
+  if(Object.keys(COLA).length){const res=await api('sync',{desde:CFG.ultimoSync,cambios:colaEnviar()}).catch(()=>null);if(res){COLA={};store.set('cc-cola',COLA);CFG.ultimoSync=res.ahora;saveCfg()}}}
+function colaEnviar(){const e={};Object.keys(COLA).forEach(k=>{const [col,id]=k.split(':');if(col==='hogar'){e.hogar=[DB.hogar];return}const r=porId(col,id);if(r)(e[col]=e[col]||[]).push(r)});return e}
+async function archivoDe(r){let b=await idb.get(r.id).catch(()=>null);if(b)return b;
+  if(r.driveId&&enNube()){const j=await api('bajarRecibo',{id:r.id},{timeout:120000});b=b64ToBlob(j.b64,r.mime);await idb.set(r.id,b);return b}
+  return null}
+
+/* ---------- seguridad: contraseña, PIN y huella ---------- */
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function hashClave(clave,sal){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(clave),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(sal),iterations:150000,hash:'SHA-256'},k,256);return b64u(bits)}
+const huellaPosible=async()=>{try{return!!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}};
+async function crearHuella(){const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Cuentas Claras'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:(SES&&SES.correo)||'cuentas-claras',displayName:(SES&&SES.nombre)||'Cuentas Claras'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
+  return b64u(c.rawId)}
+async function pedirHuella(){await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unb64u(CFG.huella)}],userVerification:'required',timeout:60000}});return true}
+
+/* ---------- notificaciones ---------- */
+async function notificar(titulo,cuerpo,data={}){
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  try{const r=await navigator.serviceWorker.ready;await r.showNotification(titulo,{body:cuerpo,icon:'icon-192.png',badge:'badge-96.png',tag:data.tag||undefined,data})}
+  catch(e){try{new Notification(titulo,{body:cuerpo,icon:'icon-192.png'})}catch(_){}}}
+function revisarRecordatorios(){
+  if(!DB||!CFG.notifRec)return;const ahora=new Date();if(ahora.getHours()<CFG.hora||ahora.getHours()>=21)return;
+  const hoy=hoyISO();const env=store.get('cc-rec-env')||{};let cambio=false;
+  vivos('cuentas').forEach(c=>{if(!c.limite)return;if(!c.compartida&&c.duenio!==yo().id)return;const x=calc(c);if(x.completo)return;
+    const r=c.recordar||{};const d=dias(hoy,c.limite);let key=null,t=null;
+    if(r.d3&&d===3){key='d3';t='Faltan 3 días para pagar '+c.nombre}
+    else if(r.dia&&d===0){key='dia';t='Hoy vence '+c.nombre}
+    else if(r.vence&&d<0){key='vence';t=c.nombre+' está vencida'}
+    if(!key)return;const k=c.id+':'+key+(key==='vence'?':'+hoy:'');if(env[k])return;
+    env[k]=1;cambio=true;const f=x.falta[yo().id];notificar(t,(f?'Te faltan '+fmt(f):'Valor '+fmt(c.valor))+' · pagar hasta '+fDia(c.limite),{go:'#detalle/'+c.id,tag:c.id})});
+  if(cambio)store.set('cc-rec-env',env)}

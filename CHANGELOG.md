@@ -1,0 +1,17 @@
+# Novedades
+
+## 1.0.0 · 14/12/2026 — primera versión construida
+- Cuentas **compartidas** y **solo mías**, con la parte de cada uno (mitad, porcentaje o valor fijo).
+- Tres formas de pagar una cuenta compartida: **aporte parcial**, **pago completo a medias** (queda quién debe a quién en ESE pago) y **pago completo**. Registro de devolución de la parte.
+- **Fecha de corte** y **fecha límite** ("pagar hasta"); estados Pagado / Pendiente / Se acerca (5 días o menos) / Vencida.
+- Vista **Mensual** o **Por quincena** (rangos editables); cada cuenta se marca mensual o quincenal.
+- Cuentas que **se repiten cada mes** (se crean solas).
+- **Avisos** a la otra persona cuando alguien paga o crea una cuenta; recordatorios 3 días antes, el día y si se vence.
+- **Recibos** por foto, galería, PDF o desde el menú **Compartir** de otra app; visor en calidad original con zoom, descargar y compartir.
+- **Calendario**, **Resumen del mes** y **Lo que pagó cada uno**.
+- **Excel**: descargar formato, importar (con revisión antes de agregar y detección de repetidas) y exportar (mes o todo).
+- Entrada con **correo**, **PIN** y/o **huella**; recuperar contraseña por código al correo (con la nube).
+- **Nube** opcional (Google Apps Script + Sheets + Drive) con sincronización y modo sin conexión; copia nocturna a las 3 a. m.
+- **IA** (con la nube): llenar una cuenta con la foto del recibo y acomodar columnas de un Excel con otro formato.
+- Copia de seguridad descargable y restaurable; descargar todos los recibos en un .zip.
+- Tema claro/oscuro y tamaño de letra.

@@ -1,0 +1,360 @@
+/**
+ * Cuentas Claras · Cerebro en la nube (Google Apps Script)
+ * Versión 1.0.0
+ *
+ * Guarda las cuentas en Google Sheets, los recibos en Google Drive
+ * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
+ *
+ * Primera vez: ejecuta la función `configurar` una sola vez desde el editor.
+ * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
+ */
+
+const VERSION = '1.0.0';
+const PROP = PropertiesService.getScriptProperties();
+const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
+const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
+
+/* ====================== CONFIGURACIÓN INICIAL ====================== */
+function configurar() {
+  let ssId = PROP.getProperty('HOJA_ID');
+  if (!ssId) {
+    const ss = SpreadsheetApp.create('Cuentas Claras – Base de datos');
+    ss.getSheets()[0].setName('Usuarios').appendRow(['correo', 'nombre', 'sal', 'hash', 'hogar', 'pid', 'tokenHash', 'creado', 'recHash', 'recVence']);
+    ss.insertSheet('Hogares').appendRow(['id', 'codigo', 'json', 'srv']);
+    ss.insertSheet('Datos').appendRow(['col', 'id', 'hogar', 'mod', 'srv', 'json']);
+    ssId = ss.getId();
+    PROP.setProperty('HOJA_ID', ssId);
+  }
+  if (!PROP.getProperty('CARPETA_ID')) {
+    const raiz = DriveApp.createFolder('Cuentas Claras – App');
+    PROP.setProperty('CARPETA_ID', raiz.getId());
+    PROP.setProperty('RECIBOS_ID', raiz.createFolder('Recibos').getId());
+    PROP.setProperty('RESPALDOS_ID', raiz.createFolder('Respaldos').getId());
+    DriveApp.getFileById(ssId).moveTo(raiz);
+  }
+  if (!PROP.getProperty('AZURE_ACTIVO')) PROP.setProperty('AZURE_ACTIVO', 'no');
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'respaldoNocturno').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('respaldoNocturno').timeBased().everyDays(1).atHour(3).inTimezone('America/Bogota').create();
+  Logger.log('Listo. Hoja: https://docs.google.com/spreadsheets/d/' + ssId);
+}
+
+/* ====================== ENTRADA WEB ====================== */
+function doGet() { return salida({ ok: true, app: 'cuentas-claras', version: VERSION }); }
+
+function doPost(e) {
+  try {
+    const q = JSON.parse(e.postData.contents);
+    const fn = ACCIONES[q.accion];
+    if (!fn) throw fallo('accion');
+    return salida(Object.assign({ ok: true }, fn(q) || {}));
+  } catch (err) {
+    return salida({ ok: false, error: err.codigo || 'error', detalle: err.codigo ? undefined : String(err.message || err), codigo: err.codigo === 'sesion' ? 'sesion' : undefined });
+  }
+}
+function salida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function fallo(codigo) { const e = new Error(codigo); e.codigo = codigo; return e; }
+
+const ACCIONES = {
+  estado: () => ({ version: VERSION }),
+  registrar, entrar, unirse, recuperar, restablecer,
+  sync, subirRecibo, bajarRecibo, ia
+};
+
+/* ====================== HOJAS ====================== */
+function hoja(n) { return SpreadsheetApp.openById(PROP.getProperty('HOJA_ID')).getSheetByName(n); }
+function filas(n) { const sh = hoja(n); const v = sh.getDataRange().getValues(); return { sh, v }; }
+function buscarUsuario(correo) {
+  const { sh, v } = filas('Usuarios');
+  for (let i = 1; i < v.length; i++) if (v[i][0] === correo) return { fila: i + 1, sh, u: { correo: v[i][0], nombre: v[i][1], sal: v[i][2], hash: v[i][3], hogar: v[i][4], pid: v[i][5], tokenHash: v[i][6], recHash: v[i][8], recVence: v[i][9] } };
+  return null;
+}
+function leerHogar(id) {
+  const { sh, v } = filas('Hogares');
+  for (let i = 1; i < v.length; i++) if (v[i][0] === id) return { fila: i + 1, sh, h: JSON.parse(v[i][2]) };
+  return null;
+}
+function guardarHogar(h, fila) {
+  const sh = hoja('Hogares'); const srv = Date.now(); h.srv = srv;
+  const row = [h.id, h.codigo, JSON.stringify(h), srv];
+  if (fila) sh.getRange(fila, 1, 1, 4).setValues([row]); else sh.appendRow(row);
+}
+
+/* ====================== CUENTAS DE USUARIO ====================== */
+function hashClave(clave, sal) {
+  let h = Utilities.computeHmacSha256Signature(clave, sal);
+  for (let i = 0; i < 2000; i++) h = Utilities.computeHmacSha256Signature(h, Utilities.newBlob(sal).getBytes());
+  return Utilities.base64Encode(h);
+}
+const sha = s => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s));
+function nuevoToken(fila, sh) { const t = Utilities.getUuid() + Utilities.getUuid(); sh.getRange(fila, 7).setValue(sha(t)); return t; }
+function validarCorreo(c) { c = String(c || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) throw fallo('correo'); return c; }
+function validarClave(c) { if (String(c || '').length < 8) throw fallo('clave'); return String(c); }
+function intentos(correo, sumar) {
+  const cache = CacheService.getScriptCache(); const k = 'f:' + correo; const n = +(cache.get(k) || 0);
+  if (sumar) cache.put(k, String(n + 1), 600);
+  if (n >= 6) throw fallo('bloqueo');
+}
+function codigoHogar() {
+  const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const usados = filas('Hogares').v.map(r => r[1]);
+  for (;;) { let c = ''; for (let i = 0; i < 6; i++) c += L[Math.floor(Math.random() * L.length)]; if (usados.indexOf(c) < 0) return c; }
+}
+function respuestaSesion(u, token) { const h = leerHogar(u.hogar).h; return { token, pid: u.pid, nombre: u.nombre, hogar: h }; }
+
+function registrar(q) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const correo = validarCorreo(q.correo), clave = validarClave(q.clave), nombre = String(q.nombre || '').trim().slice(0, 30);
+    if (!nombre) throw fallo('nombre');
+    if (buscarUsuario(correo)) throw fallo('existe');
+    const pid = Utilities.getUuid().replace(/-/g, '').slice(0, 16), sal = Utilities.getUuid();
+    const h = { id: Utilities.getUuid(), codigo: codigoHogar(), personas: [{ id: pid, nombre, correo, unido: true }], cfg: { q1d: 1, q1h: 15, q2d: 16 }, mod: Date.now() };
+    guardarHogar(h);
+    const sh = hoja('Usuarios'); sh.appendRow([correo, nombre, sal, hashClave(clave, sal), h.id, pid, '', new Date(), '', '']);
+    const token = nuevoToken(sh.getLastRow(), sh);
+    return { token, pid, nombre, hogar: h };
+  } finally { lock.releaseLock(); }
+}
+function entrar(q) {
+  const correo = validarCorreo(q.correo); intentos(correo, false);
+  const r = buscarUsuario(correo);
+  if (!r || hashClave(String(q.clave || ''), r.u.sal) !== r.u.hash) { intentos(correo, true); throw fallo('credenciales'); }
+  return respuestaSesion(r.u, nuevoToken(r.fila, r.sh));
+}
+function unirse(q) {
+  const correo = validarCorreo(q.correo);
+  const ya = buscarUsuario(correo);
+  if (ya) return entrar(q); // ya tiene cuenta: entra normal
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const clave = validarClave(q.clave), nombre = String(q.nombre || '').trim().slice(0, 30) || correo.split('@')[0];
+    const codigo = String(q.codigo || '').trim().toUpperCase();
+    const { v } = filas('Hogares'); let fila = -1;
+    for (let i = 1; i < v.length; i++) if (v[i][1] === codigo) fila = i + 1;
+    if (fila < 0) throw fallo('codigo');
+    const h = JSON.parse(v[fila - 1][2]);
+    if (h.personas.length >= 2) throw fallo('lleno');
+    const pid = Utilities.getUuid().replace(/-/g, '').slice(0, 16), sal = Utilities.getUuid();
+    h.personas.push({ id: pid, nombre, correo, unido: true }); h.mod = Date.now();
+    guardarHogar(h, fila);
+    const sh = hoja('Usuarios'); sh.appendRow([correo, nombre, sal, hashClave(clave, sal), h.id, pid, '', new Date(), '', '']);
+    const token = nuevoToken(sh.getLastRow(), sh);
+    return { token, pid, nombre, hogar: h };
+  } finally { lock.releaseLock(); }
+}
+function recuperar(q) {
+  const correo = validarCorreo(q.correo); const r = buscarUsuario(correo);
+  if (!r) return {}; // no revela si el correo existe
+  const cache = CacheService.getScriptCache(); if (cache.get('rc:' + correo)) return {};
+  cache.put('rc:' + correo, '1', 60);
+  const cod = String(Math.floor(100000 + Math.random() * 900000));
+  r.sh.getRange(r.fila, 9, 1, 2).setValues([[sha(cod + r.u.sal), Date.now() + 15 * 60e3]]);
+  MailApp.sendEmail(correo, 'Tu código de Cuentas Claras', 'Hola ' + r.u.nombre + ',\n\nTu código para cambiar la contraseña es: ' + cod + '\n\nVence en 15 minutos. Si no lo pediste, ignora este correo.\n\nCuentas Claras');
+  return {};
+}
+function restablecer(q) {
+  const correo = validarCorreo(q.correo); intentos(correo, false); const r = buscarUsuario(correo);
+  if (!r || !r.u.recHash || Date.now() > +r.u.recVence || sha(String(q.codigo || '') + r.u.sal) !== r.u.recHash) { intentos(correo, true); throw fallo('codigo-recuperar'); }
+  const sal = Utilities.getUuid();
+  r.sh.getRange(r.fila, 3, 1, 2).setValues([[sal, hashClave(validarClave(q.clave), sal)]]);
+  r.sh.getRange(r.fila, 7).setValue(''); r.sh.getRange(r.fila, 9, 1, 2).setValues([['', '']]);
+  return {};
+}
+function autenticar(q) {
+  if (!q.token) throw fallo('sesion');
+  const th = sha(String(q.token)); const { v } = filas('Usuarios');
+  for (let i = 1; i < v.length; i++) if (v[i][6] && v[i][6] === th) return { correo: v[i][0], nombre: v[i][1], hogar: v[i][4], pid: v[i][5] };
+  throw fallo('sesion');
+}
+
+/* ====================== SINCRONIZAR ====================== */
+function sync(q) {
+  const u = autenticar(q);
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const ahora = Date.now();
+    const sh = hoja('Datos'); const v = sh.getDataRange().getValues(); const idx = {};
+    for (let i = 1; i < v.length; i++) if (v[i][2] === u.hogar) idx[v[i][0] + ':' + v[i][1]] = i;
+    const nuevas = [];
+    const cambios = q.cambios || {};
+    COLECCIONES.forEach(col => (cambios[col] || []).forEach(rec => {
+      if (!rec || typeof rec.id !== 'string' || rec.id.length > 64) return;
+      const json = JSON.stringify(rec); if (json.length > 45000) return;
+      const k = col + ':' + rec.id; const i = idx[k];
+      if (i !== undefined) {
+        if (+rec.mod >= +v[i][3]) { v[i][3] = +rec.mod; v[i][4] = ahora; v[i][5] = json; sh.getRange(i + 1, 4, 1, 3).setValues([[+rec.mod, ahora, json]]); }
+      } else { nuevas.push([col, rec.id, u.hogar, +rec.mod || ahora, ahora, json]); idx[k] = -1; }
+    }));
+    if (nuevas.length) sh.getRange(sh.getLastRow() + 1, 1, nuevas.length, 6).setValues(nuevas);
+    if (cambios.hogar && cambios.hogar[0]) {
+      const hh = leerHogar(u.hogar); const llega = cambios.hogar[0];
+      (llega.personas || []).forEach(p => { const m = hh.h.personas.filter(x => x.id === p.id)[0]; if (m && p.nombre) m.nombre = String(p.nombre).slice(0, 30); });
+      if (llega.cfg) hh.h.cfg = { q1d: +llega.cfg.q1d || 1, q1h: +llega.cfg.q1h || 15, q2d: +llega.cfg.q2d || 16 };
+      hh.h.mod = ahora; guardarHogar(hh.h, hh.fila);
+    }
+    const desde = +q.desde || 0; const sale = {};
+    const v2 = sh.getDataRange().getValues();
+    for (let i = 1; i < v2.length; i++) {
+      if (v2[i][2] !== u.hogar || +v2[i][4] <= desde) continue;
+      (sale[v2[i][0]] = sale[v2[i][0]] || []).push(JSON.parse(v2[i][5]));
+    }
+    const h = leerHogar(u.hogar).h;
+    if (+h.srv > desde) sale.hogar = [h];
+    return { ahora, cambios: sale };
+  } finally { lock.releaseLock(); }
+}
+
+/* ====================== RECIBOS EN DRIVE (calidad original) ====================== */
+function carpetaHogar(hogar) {
+  const raiz = DriveApp.getFolderById(PROP.getProperty('RECIBOS_ID'));
+  const it = raiz.getFoldersByName(hogar); return it.hasNext() ? it.next() : raiz.createFolder(hogar);
+}
+function subirRecibo(q) {
+  const u = autenticar(q);
+  if (!/^[a-z0-9]{6,32}$/i.test(q.id || '')) throw fallo('id');
+  const bytes = Utilities.base64Decode(q.b64); if (bytes.length > 20e6) throw fallo('grande');
+  const c = carpetaHogar(u.hogar); const ya = c.getFilesByName(q.id);
+  if (ya.hasNext()) return { driveId: ya.next().getId() };
+  const f = c.createFile(Utilities.newBlob(bytes, q.mime || 'application/octet-stream', q.id));
+  f.setDescription(String(q.nombre || '').slice(0, 200));
+  return { driveId: f.getId() };
+}
+function bajarRecibo(q) {
+  const u = autenticar(q);
+  const it = carpetaHogar(u.hogar).getFilesByName(String(q.id || ''));
+  if (!it.hasNext()) throw fallo('no-existe');
+  const f = it.next(); return { b64: Utilities.base64Encode(f.getBlob().getBytes()), mime: f.getMimeType() };
+}
+
+/* ====================== RESPALDO CADA NOCHE (3 a. m.) ====================== */
+function respaldoNocturno() {
+  const carpeta = DriveApp.getFolderById(PROP.getProperty('RESPALDOS_ID'));
+  const nombre = 'Respaldo Cuentas Claras ' + Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd');
+  DriveApp.getFileById(PROP.getProperty('HOJA_ID')).makeCopy(nombre, carpeta);
+  const todos = []; const it = carpeta.getFiles(); while (it.hasNext()) todos.push(it.next());
+  todos.sort((a, b) => b.getDateCreated() - a.getDateCreated()).slice(30).forEach(f => f.setTrashed(true)); // guarda los últimos 30
+}
+
+/* ====================== INTELIGENCIA ARTIFICIAL (rotación interna) ======================
+ * Orden: 1 Gemini → 2 Mistral → 3 Groq → 4 Azure OpenAI (solo si AZURE_ACTIVO = si).
+ * Si uno no tiene llave, se agotó el cupo o falla, pasa al siguiente.
+ * La app nunca muestra qué proveedor respondió.
+ * ⚠ Azure es SOLO para la versión personal de Jei: quitar antes de publicar en Play Store.
+ */
+const PROMPTS = {
+  recibo: 'Lee este recibo o factura colombiana y responde SOLO un objeto JSON con estas llaves: ' +
+    '"nombre" (servicio o empresa en pocas palabras, ej. "Energía", "Internet Claro"), "empresa", ' +
+    '"valor" (número entero en pesos, el total a pagar, sin puntos ni signos), ' +
+    '"fechaCorte" (AAAA-MM-DD o null), "pagarHasta" (fecha límite de pago AAAA-MM-DD o null), ' +
+    '"referencia" (número de referencia o contrato, o null), ' +
+    '"categoria" (una de: Hogar, Servicios, Créditos, Celular, Otros), "paginaPago" (URL de pago si aparece, o null). ' +
+    'Si un dato no aparece, usa null. No inventes datos.',
+  columnas: function (q) {
+    return 'Tengo una tabla de cuentas por pagar. Encabezados (con su índice desde 0): ' +
+      JSON.stringify((q.encabezados || []).map((h, i) => i + ': ' + h)) + '. Primeras filas: ' + JSON.stringify(q.muestra || []) +
+      '. Responde SOLO un objeto JSON que diga en qué índice de columna está cada dato, o -1 si no está: ' +
+      '{"nombre":, "categoria":, "valor":, "corte":, "limite":, "compartida":, "parte":, "link":, "periodo":, "quincena":, "repite":, "nota":}. ' +
+      '"limite" es la fecha límite de pago; "corte" la fecha de corte; "parte" cómo se divide entre dos personas; "periodo" si es mensual o quincenal. No inventes.';
+  }
+};
+
+function ia(q) {
+  const u = autenticar(q);
+  const hoyK = 'ia:' + u.hogar + ':' + Utilities.formatDate(new Date(), 'America/Bogota', 'yyyyMMdd');
+  const usados = +(PROP.getProperty(hoyK) || 0); if (usados >= IA_POR_DIA) throw fallo('ia-agotada');
+  PROP.setProperty(hoyK, String(usados + 1));
+  const prompt = q.tarea === 'recibo' ? PROMPTS.recibo : q.tarea === 'columnas' ? PROMPTS.columnas(q) : null;
+  if (!prompt) throw fallo('tarea');
+  const archivo = q.tarea === 'recibo' ? { mime: String(q.mime || 'image/jpeg'), b64: q.b64 } : null;
+  if (archivo && !archivo.b64) throw fallo('archivo');
+  const datos = rotarIA(prompt, archivo);
+  if (!datos) throw fallo('ia-agotada');
+  return { datos };
+}
+
+function rotarIA(prompt, archivo) {
+  const cache = CacheService.getScriptCache();
+  const orden = [
+    ['gemini', llamarGemini],
+    ['mistral', llamarMistral],
+    ['groq', llamarGroq],
+    ['azure', llamarAzure]
+  ];
+  for (let i = 0; i < orden.length; i++) {
+    const nombre = orden[i][0], fn = orden[i][1];
+    if (cache.get('ia-pausa:' + nombre)) continue;
+    try {
+      const txt = fn(prompt, archivo);
+      if (txt === null) continue; // sin llave, apagado o no admite este archivo
+      const j = extraerJSON(txt);
+      if (j) return j;
+    } catch (e) {
+      const s = String(e.message || e);
+      const pausa = /429|quota|rate|exhaust|limit/i.test(s) ? 600 : 120; // cupo agotado: 10 min; otro error: 2 min
+      cache.put('ia-pausa:' + nombre, '1', pausa);
+      console.warn('IA ' + nombre + ': ' + s.slice(0, 300));
+    }
+  }
+  return null;
+}
+function extraerJSON(t) {
+  t = String(t || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```json|```/g, '');
+  const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b < a) return null;
+  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+}
+function pedir(url, headers, cuerpo) {
+  const r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers, payload: JSON.stringify(cuerpo), muteHttpExceptions: true });
+  const code = r.getResponseCode(), txt = r.getContentText();
+  if (code >= 300) throw new Error(code + ' ' + txt.slice(0, 300));
+  return JSON.parse(txt);
+}
+function mensajesOpenAI(prompt, archivo, comoObjeto) {
+  const content = [{ type: 'text', text: prompt }];
+  if (archivo) { const url = 'data:' + archivo.mime + ';base64,' + archivo.b64; content.push({ type: 'image_url', image_url: comoObjeto ? { url } : url }); }
+  return [{ role: 'user', content }];
+}
+const esImagen = a => !a || /^image\//.test(a.mime);
+
+function llamarGemini(prompt, archivo) {
+  const key = PROP.getProperty('GEMINI_LLAVE'); if (!key) return null;
+  const modelos = (PROP.getProperty('GEMINI_MODELOS') || 'gemini-2.5-flash,gemini-3.5-flash,gemini-3.1-flash-lite').split(',');
+  const parts = [{ text: prompt }]; if (archivo) parts.unshift({ inline_data: { mime_type: archivo.mime, data: archivo.b64 } });
+  let ultimo;
+  for (let i = 0; i < modelos.length; i++) {
+    try {
+      const j = pedir('https://generativelanguage.googleapis.com/v1beta/models/' + modelos[i].trim() + ':generateContent', { 'x-goog-api-key': key },
+        { contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } });
+      return ((j.candidates || [])[0] || {}).content.parts.map(p => p.text || '').join('');
+    } catch (e) { ultimo = e; if (!/^404|^400/.test(String(e.message))) throw e; } // modelo no disponible: prueba el siguiente
+  }
+  throw ultimo;
+}
+function llamarMistral(prompt, archivo) {
+  const key = PROP.getProperty('MISTRAL_LLAVE'); if (!key || !esImagen(archivo)) return null;
+  const j = pedir('https://api.mistral.ai/v1/chat/completions', { Authorization: 'Bearer ' + key },
+    { model: PROP.getProperty('MISTRAL_MODELO') || 'mistral-small-2506', messages: mensajesOpenAI(prompt, archivo, false), response_format: { type: 'json_object' }, temperature: 0 });
+  return j.choices[0].message.content;
+}
+function llamarGroq(prompt, archivo) {
+  const key = PROP.getProperty('GROQ_LLAVE'); if (!key || !esImagen(archivo)) return null;
+  const j = pedir('https://api.groq.com/openai/v1/chat/completions', { Authorization: 'Bearer ' + key },
+    { model: PROP.getProperty('GROQ_MODELO') || 'qwen/qwen3.8-27b', messages: mensajesOpenAI(prompt, archivo, true), temperature: 0 });
+  return j.choices[0].message.content;
+}
+/* ⚠ SOLO versión personal: borrar esta función y su línea en `rotarIA` antes de Play Store */
+function llamarAzure(prompt, archivo) {
+  if (PROP.getProperty('AZURE_ACTIVO') !== 'si') return null;
+  const ep = PROP.getProperty('AZURE_ENDPOINT'), key = PROP.getProperty('AZURE_LLAVE'), dep = PROP.getProperty('AZURE_DESPLIEGUE');
+  if (!ep || !key || !dep || !esImagen(archivo)) return null;
+  const j = pedir(ep.replace(/\/+$/, '').replace(/\/openai\/v1$/, '') + '/openai/v1/chat/completions', { 'api-key': key },
+    { model: dep, messages: mensajesOpenAI(prompt, archivo, true) });
+  return j.choices[0].message.content;
+}
+
+/* Prueba rápida desde el editor: dice qué IA responde (sin gastar el cupo diario de la app) */
+function probarIA() {
+  const prueba = 'Responde solo este JSON: {"ok": true}';
+  [['Gemini', llamarGemini], ['Mistral', llamarMistral], ['Groq', llamarGroq], ['Azure', llamarAzure]].forEach(p => {
+    try { const t = p[1](prueba, null); Logger.log(p[0] + ': ' + (t === null ? 'sin llave o apagado' : 'responde ✓ ' + String(t).slice(0, 60))); }
+    catch (e) { Logger.log(p[0] + ': ERROR ' + String(e.message).slice(0, 200)); }
+  });
+}
