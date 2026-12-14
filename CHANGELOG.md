@@ -1,5 +1,8 @@
 # Novedades
 
+## 1.0.1 arreglo 2 · 14/12/2026
+- Comprobantes unificados: siempre quedan pegados a un pago. Se quita el botón suelto "Agregar comprobante"; cada pago sin recibo muestra "Adjuntar comprobante a este pago" en el Historial.
+
 ## 1.0.1 arreglo 1 · 14/12/2026
 - Eliminar un comprobante deslizándolo a la izquierda (con "Deshacer"; el archivo queda guardado en Drive).
 - "Acerca de" muestra solo las novedades de la versión actual.
