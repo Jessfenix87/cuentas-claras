@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 1.4.0 · 15/12/2026
+- Detalle: tira con todas las **cuotas** de la cuenta y flechas ‹ › (sin apilar historial).
+- Calendario: iniciales de la cuenta en los días de **corte** y lista "Cortes del mes".
+- Avisos: agrupados **por fecha**, **vista previa** con datos y comprobante, **eliminar** (solo para quien lo elimina, con Deshacer). Los avisos nuevos guardan el pago al que pertenecen.
+- Detalle: **Descargar todos** los comprobantes de la cuenta (zip).
+
 ## 1.3.0 arreglo 2 · 15/12/2026
 - Los campos de valor (crear cuenta y registrar pago) muestran el $ y separan los miles mientras se escribe.
 

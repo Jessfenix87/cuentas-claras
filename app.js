@@ -279,14 +279,23 @@ VISTAS.detalle=id=>{
    <b style="font-size:1.4rem">${fmt(c.valor)}</b>${c.nota?`<p class="hint">${esc(c.nota)}</p>`:''}</div>
   ${aportes}
   ${x.completo?'':`<button class="btn m" data-go="#pagar/${c.id}">Registrar pago</button>`}
+  ${tiraCuotas(c)}
   ${bloqueRepite(c,x)}
   ${c.link?`<button class="btn o" data-act="irPagar" data-u="${esc(c.link)}">Ir a pagar ↗</button><p class="hint">"Ir a pagar" abre la página de pagos de la empresa.</p>`:''}
-  <p class="sec">Recibos adjuntos</p><div class="recs">${recHtml}</div><p class="hint">Cada comprobante queda pegado a su pago. Para agregar uno, búscalo en el Historial.</p>
+  <div class="line"><p class="sec" style="margin:0">Recibos adjuntos</p>${recs.length?`<button class="btn o sm" style="min-height:34px" data-act="bajarRecibos" data-c="${c.id}">⬇ Descargar todos (${recs.length})</button>`:''}</div><div class="recs">${recHtml}</div><p class="hint">Cada comprobante queda pegado a su pago. Para agregar uno, búscalo en el Historial.</p>
   <p class="sec">Historial</p><div class="card hist">${hist}</div>
   <button class="btn d sm" data-act="borrarCuenta" data-id="${c.id}" style="align-self:center;margin-top:8px">Eliminar esta cuenta</button></main>`};
-POST.detalle=()=>{miniaturas();deslizables()};
+POST.detalle=()=>{miniaturas();deslizables();const on=document.querySelector('.cuo.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'})};
 POST.inicio=()=>deslizables();
 /* cuentas que se repiten: aviso de la siguiente cuota y botón Terminar */
+/* todas las cuotas de la misma cuenta, para ir y volver (‹ ›) */
+function tiraCuotas(c){if(!c.serie)return'';const cs=vivos('cuentas').filter(o=>o.serie===c.serie).sort((a,b)=>a.limite.localeCompare(b.limite));if(cs.length<2)return'';
+  const i=cs.findIndex(o=>o.id===c.id),ant=cs[i-1],sig=cs[i+1];
+  const et=o=>{const d=pISO(o.limite);return(repiteDe(o)==='quincena'?d.getDate()+' ':'')+MESES[d.getMonth()].slice(0,3)+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():'')};
+  return`<div class="card cuotas"><div class="line"><b>Cuotas de ${esc(c.nombre)}</b><span class="small">${i+1} de ${cs.length}${c.cuotas?' · '+cuotaTexto(c):''}</span></div>
+   <div class="cuo-nav"><button class="ib" data-act="irSin" data-h="#detalle/${ant?ant.id:''}" ${ant?'':'disabled'} aria-label="Cuota anterior">‹</button>
+   <div class="cuo-lista">${cs.map(o=>{const k=calc(o).k;return`<button class="cuo ${o.id===c.id?'on':''} k-${k}" data-act="irSin" data-h="#detalle/${o.id}"><b>${et(o)}</b><span>${ESTADO[k]}</span></button>`}).join('')}</div>
+   <button class="ib" data-act="irSin" data-h="#detalle/${sig?sig.id:''}" ${sig?'':'disabled'} aria-label="Cuota siguiente">›</button></div></div>`}
 function bloqueRepite(c,x){const r=repiteDe(c);if(r==='no'&&!c.fin)return'';
   const sg=siguienteDe(c);let h='';
   if(x.completo&&sg)h+=`<div class="msg"><b>✓ Pagada. La siguiente ya está lista</b><span>${sg.cuotas?cuotaTexto(sg).replace(/^c/,'C')+' · ':''}pagar hasta ${fDia(sg.limite)} · ${fmt(sg.valor)}</span><button class="btn o sm" style="margin-top:6px" data-act="irSin" data-h="#detalle/${sg.id}">Ver la siguiente cuota</button></div>`;
@@ -387,7 +396,7 @@ ACT.pGuardar=async a=>{const r=calcPago();if(!r)return;if(!(r.valor>0))return to
   a.disabled=true;
   const p={id:uid(),cuentaId:r.c.id,pid:r.q,tipo:r.tipo,valor:r.valor,fecha:hoyISO(),deuda:r.deuda,creadoPor:yo().id};guardar('pagos',p);
   for(const f of F.archivos||[])await guardarRecibo(f,r.c.id,p.id);
-  guardar('avisos',{id:uid(),tipo:'pago',pid:r.q,cuentaId:r.c.id,t1:r.t1,t2:r.t2,tag:r.tag,fecha:Date.now(),privado:!r.c.compartida,recibo:(F.archivos||[]).length>0});
+  guardar('avisos',{id:uid(),tipo:'pago',pid:r.q,cuentaId:r.c.id,pagoId:p.id,t1:r.t1,t2:r.t2,tag:r.tag,fecha:Date.now(),privado:!r.c.compartida,recibo:(F.archivos||[]).length>0});
   LEIDOS[DB.avisos[DB.avisos.length-1].id]=1;store.set('cc-leidos',LEIDOS);
   if(rutaActual().v==='elegir')limpiarCompartidos();
   toast(r.c.compartida?'Pago guardado. Se le avisa a '+nombreDe(r.o.id)+'.':'Pago guardado.');
@@ -467,17 +476,27 @@ ACT.iaRecibo=async()=>{
 
 /* =================== AVISOS =================== */
 VISTAS.avisos=()=>{
-  const me=yo().id;const lista=vivos('avisos').filter(a=>!a.privado||a.pid===me).sort((a,b)=>b.fecha-a.fecha).slice(0,80);
+  const me=yo().id;const lista=vivos('avisos').filter(a=>(!a.privado||a.pid===me)&&!(a.ocultos||[]).includes(me)).sort((a,b)=>b.fecha-a.fecha).slice(0,80);
   const hoy=hoyISO();const prox=visibles().filter(c=>{if(!c.compartida&&c.duenio!==me)return false;const x=calc(c);return!x.completo&&c.limite&&dias(hoy,c.limite)<=ACERCA_DIAS}).sort((a,b)=>a.limite.localeCompare(b.limite));
   const perm=('Notification' in window)?Notification.permission:'na';
   const hace=t=>{const m=Math.round((Date.now()-t)/6e4);if(m<1)return'ahora';if(m<60)return'hace '+m+' min';const h=Math.round(m/60);if(h<24)return'hace '+h+' h';const d=Math.round(h/24);return d===1?'ayer':'hace '+d+' días'};
   const tagCls={'Aporte parcial':'k-pendiente','Pago completo a medias':'k-acerca','Pago completo':'k-pagado','Cuenta nueva':'k-pendiente','Devolución':'k-pagado'};
-  const html=lista.map(a=>`<button class="bill" data-go="#detalle/${a.cuentaId}" style="align-items:flex-start">${avatar(a.pid)}<span class="mid"><span style="font-weight:${LEIDOS[a.id]||a.pid===me?500:700};white-space:normal">${textoAviso(a.t1)}</span><span class="small" style="white-space:normal">${textoAviso(a.t2,true)}</span><span class="small">${hace(a.fecha)}${a.recibo?' · con recibo':''}</span></span><span class="chip ${tagCls[a.tag]||'k-pagado'}" style="white-space:normal;text-align:center;max-width:96px">${esc(a.tag)}</span></button>`).join('')||'<div class="empty">Aún no hay avisos.</div>';
+  const grupoDe=t=>{const d=new Date(t),iso=isoOf(d);const n=dias(iso,hoy);return n===0?'Hoy':n===1?'Ayer':d.getDate()+' de '+MESES[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' de '+d.getFullYear():'')};
+  let gAnt='';const html=lista.map(a=>{const g=grupoDe(a.fecha);const cab=g!==gAnt?`<p class="sec">${g}</p>`:'';gAnt=g;return cab+`<div class="recw"><button class="recdel" data-act="borrarAviso" data-id="${a.id}" tabindex="-1">Eliminar</button><button class="bill" data-act="verAviso" data-id="${a.id}" data-swipe="${a.id}" data-swdel="borrarAviso" style="align-items:flex-start">${avatar(a.pid)}<span class="mid"><span style="font-weight:${LEIDOS[a.id]||a.pid===me?500:700};white-space:normal">${textoAviso(a.t1)}</span><span class="small" style="white-space:normal">${textoAviso(a.t2,true)}</span><span class="small">${hace(a.fecha)}${a.recibo?' · con recibo':''}</span></span><span class="chip ${tagCls[a.tag]||'k-pagado'}" style="white-space:normal;text-align:center;max-width:96px">${esc(a.tag)}</span></button></div>`}).join('')||'<div class="empty">Aún no hay avisos.</div>';
   return`<div class="bar"><h1 style="padding-left:8px">Avisos</h1></div><main>
    ${perm==='default'?`<div class="card"><b>Activa las notificaciones</b><p class="hint">Para enterarte cuando ${esc(otro().nombre)} pague y de tus fechas límite.</p><button class="btn p sm" data-act="permiso">Activar</button></div>`:''}
    ${prox.length?`<p class="sec">Próximos a vencer</p>${prox.map(c=>{const x=calc(c);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini">${esc(iniciales(c.nombre))}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${x.k==='vencida'?'Venció el '+fDia(c.limite):dias(hoy,c.limite)===0?'Vence hoy':'Faltan '+dias(hoy,c.limite)+' días · '+fDia(c.limite)}</span></span>${chip(x.k)}</button>`}).join('')}`:''}
-   <p class="sec">Movimientos</p>${html}</main>${tabs('avisos')}`};
-POST.avisos=()=>{let n=0;vivos('avisos').forEach(a=>{if(!LEIDOS[a.id]){LEIDOS[a.id]=1;n++}});if(n){store.set('cc-leidos',LEIDOS);const b=document.querySelector('nav .badge');if(b)b.remove()}};
+   ${lista.length?'<p class="hint" style="margin:0">Toca un aviso para ver el detalle y su comprobante · desliza ← para eliminarlo.</p>':''}${html}</main>${tabs('avisos')}`};
+POST.avisos=()=>{deslizables();let n=0;vivos('avisos').forEach(a=>{if(!LEIDOS[a.id]){LEIDOS[a.id]=1;n++}});if(n){store.set('cc-leidos',LEIDOS);const b=document.querySelector('nav .badge');if(b)b.remove()}};
+function reciboDeAviso(a){const rs=vivos('recibos');if(a.pagoId)return rs.find(r=>r.pagoId===a.pagoId);if(!a.recibo)return null;const d=isoOf(new Date(a.fecha));return rs.find(r=>r.cuentaId===a.cuentaId&&r.pid===a.pid&&r.fecha===d)}
+ACT.verAviso=a=>{if(swipeHecho)return;const av=porId('avisos',a.dataset.id);if(!av)return;const c=porId('cuentas',av.cuentaId);const r=reciboDeAviso(av);const p=av.pagoId?porId('pagos',av.pagoId):null;const f=new Date(av.fecha);
+  hoja(`<div class="line"><span class="chip k-pagado">${esc(av.tag)}</span><span class="small">${f.getDate()} de ${MESES[f.getMonth()]} · ${pad(f.getHours())}:${pad(f.getMinutes())}</span></div>
+   <h3 style="margin:6px 0 2px">${textoAviso(av.t1)}</h3><p class="hint" style="margin:0">${textoAviso(av.t2,true)}</p>
+   <div class="card" style="box-shadow:none;border:1px solid var(--line,rgba(0,0,0,.1))">${c?`<div class="line"><span>Cuenta</span><b>${esc(c.nombre)}</b></div><div class="line"><span>Pagar hasta</span><b>${fDia(c.limite)}</b></div><div class="line"><span>Valor de la cuenta</span><b>${fmt(c.valor)}</b></div>`:'<span class="small">La cuenta ya no existe.</span>'}${p?`<div class="line"><span>Valor de este pago</span><b>${fmt(p.valor)}</b></div>`:''}<div class="line"><span>Quién</span><b>${esc(nombreDe(av.pid))}</b></div></div>
+   ${r?`<button class="rec" data-go="#recibo/${r.id}" onclick="cerrarHoja()"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1"><b>Comprobante de pago</b><br><span class="small">Toca para verlo en grande o descargarlo</span></span></button>`:`<p class="hint">${av.tipo==='pago'?'Este pago no tiene comprobante.':''}</p>`}
+   ${c?`<button class="btn o" data-go="#detalle/${c.id}" onclick="cerrarHoja()">Ir a la cuenta</button>`:''}<button class="btn d sm" data-act="borrarAviso" data-id="${av.id}" onclick="cerrarHoja()">Eliminar este aviso</button>`);miniaturas()};
+ACT.borrarAviso=a=>{swipeAbierto=false;const av=porId('avisos',a.dataset.id);if(!av)return;const me=yo().id;av.ocultos=(av.ocultos||[]).concat(me);guardar('avisos',av);render();
+  toast('Aviso eliminado',6000,{texto:'Deshacer',fn:()=>{av.ocultos=(av.ocultos||[]).filter(x=>x!==me);guardar('avisos',av);render()}})};
 ACT.permiso=async()=>{if(!('Notification' in window))return toast('Este navegador no permite notificaciones.');const p=await Notification.requestPermission();toast(p==='granted'?'Notificaciones activadas':'No se activaron las notificaciones');render()};
 
 /* =================== CALENDARIO =================== */
@@ -486,13 +505,14 @@ VISTAS.calendario=()=>{
   const cs=visibles();const first=new Date(y,m-1,1),nd=new Date(y,m,0).getDate();const off=(first.getDay()+6)%7;
   let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
   for(let d=1;d<=nd;d++){const iso=mes+'-'+pad(d);const de=cs.filter(c=>c.limite===iso);const corte=cs.some(c=>c.corte===iso);
-    cells+=`<button class="${iso===sel?'sel':''} ${iso===hoy?'hoy':''} ${corte?'ring':''}" data-act="cDia" data-d="${iso}" aria-label="${d} de ${MESES[m-1]}${de.length?', '+de.length+' cuenta(s)':''}${corte?', corte':''}">${d}<span class="ds">${de.slice(0,3).map(c=>`<i class="c-${calc(c).k}"></i>`).join('')}</span></button>`}
+    const cortes=cs.filter(c=>c.corte===iso);cells+=`<button class="${iso===sel?'sel':''} ${iso===hoy?'hoy':''} ${corte?'ring':''}" data-act="cDia" data-d="${iso}" aria-label="${d} de ${MESES[m-1]}${de.length?', '+de.length+' cuenta(s)':''}${corte?', corte de '+cortes.map(c=>esc(c.nombre)).join(' y '):''}">${d}${corte?`<span class="ct">${esc(iniciales(cortes[0].nombre))}${cortes.length>1?'+':''}</span>`:''}<span class="ds">${de.slice(0,3).map(c=>`<i class="c-${calc(c).k}"></i>`).join('')}</span></button>`}
   const delDia=cs.filter(c=>c.limite===sel||c.corte===sel);
   return`<div class="bar"><button class="ib" data-act="cMes" data-d="-1" aria-label="Mes anterior">${I.back}</button><h1 style="text-align:center">${cap(ymNombre(mes))}</h1><button class="ib" data-act="cMes" data-d="1" aria-label="Mes siguiente" style="transform:scaleX(-1)">${I.back}</button></div>
   <main><div class="cal">${['L','M','M','J','V','S','D'].map(d=>`<span class="h">${d}</span>`).join('')}${cells}</div>
   <div class="legend"><span><i class="c-pagado"></i>Pagado</span><span><i class="c-acerca"></i>Se acerca</span><span><i class="c-pendiente"></i>Pendiente</span><span><i class="c-vencida"></i>Vencida</span><span><i style="border:2px dashed var(--sub);border-radius:3px"></i>Corte</span></div>
+  ${(()=>{const cm=cs.filter(c=>c.corte&&ym(c.corte)===mes).sort((a,b)=>a.corte.localeCompare(b.corte));return cm.length?`<div class="card cortes"><b>Cortes de ${MESES[m-1]}</b>${cm.map(c=>`<button class="line" data-act="cDia" data-d="${c.corte}"><span><span class="ct2">${esc(iniciales(c.nombre))}</span> ${esc(c.nombre)}</span><span class="small">corte ${fDia(c.corte)} · paga hasta ${fDia(c.limite)}</span></button>`).join('')}</div>`:''})()}
   <p class="sec">${pISO(sel).getDate()} de ${MESES[pISO(sel).getMonth()]}</p>
-  ${delDia.map(c=>{const x=calc(c);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini">${esc(iniciales(c.nombre))}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${c.limite===sel?(sel===hoy?'Pagar hasta hoy':'Pagar hasta este día'):'Fecha de corte'} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}</span>${modoPago(c)?`<span class="modo">${modoPago(c)}</span>`:''}</span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button>`}).join('')||'<div class="empty">No hay cuentas este día.</div>'}
+  ${delDia.map(c=>{const x=calc(c);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini">${esc(iniciales(c.nombre))}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${c.limite===sel?(sel===hoy?'Pagar hasta hoy':'Pagar hasta este día'):'✂ Fecha de corte'} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}</span>${modoPago(c)?`<span class="modo">${modoPago(c)}</span>`:''}</span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button>`}).join('')||'<div class="empty">No hay cuentas este día.</div>'}
   </main>${tabs('calendario')}`};
 ACT.cMes=a=>{F.mes=ymAdd(F.mes||ymHoy(),+a.dataset.d);F.dia=F.mes+'-01';render()};
 ACT.cDia=a=>{F.dia=a.dataset.d;render()};
@@ -571,10 +591,10 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li>🧭 <b>Barra lateral</b>: toca la pestaña verde del borde derecho para ir a Inicio, Calendario, Resumen, Avisos, Registrar pago, Nueva cuenta o el Menú desde cualquier pantalla.</li>
-    <li>📅 El Calendario muestra <b>cómo se paga</b> cada cuenta, por ejemplo "Cada mes · se paga en la 1.ª quincena".</li>
-    <li>Arreglo 1: en Inicio, <b>desliza una cuenta a la izquierda</b> para eliminarla (con Deshacer). La flecha de atrás ya no te devuelve a la cuota anterior ni al formulario de pago.</li>
-    <li>Arreglo 2: al escribir un valor aparece el <b>$ y los puntos de miles</b> ($ 1.000 → $ 10.000).</li></ul></details>
+    <li>🔁 <b>Cuotas de cada cuenta</b> con flechas ‹ › para ir a la anterior o la siguiente.</li>
+    <li>✂ El Calendario muestra <b>de qué cuenta es cada corte</b> y la lista de cortes del mes.</li>
+    <li>🔔 <b>Avisos por fecha</b>: tócalos para ver el detalle y su comprobante; deslízalos ← para eliminarlos.</li>
+    <li>⬇ <b>Descargar todos</b> los comprobantes de una cuenta desde su detalle.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
@@ -724,9 +744,9 @@ ACT.restaurar=async()=>{const f=await pedirArchivo('.json,application/json');if(
   let n=0;for(const col of COLS){for(const r of d[col]||[]){const o=fix(r);const cur=porId(col,o.id);if(!cur||o.mod>cur.mod){guardar(col,o,{silencio:true});const m=porId(col,o.id);m.mod=o.mod;n++}}}
   saveDB();for(const [id,b64] of Object.entries(d.archivos||{})){const r=porId('recibos',id);if(r)await idb.set(id,b64ToBlob(b64,r.mime))}
   programarSync();toast('Copia restaurada ('+n+' registros)');ir('#inicio')};
-ACT.bajarRecibos=async()=>{const rs=vivos('recibos');if(!rs.length)return toast('Aún no hay recibos.');toast('Preparando los recibos…',6000);const files=[];const usados={};
+ACT.bajarRecibos=async a=>{const cc=a&&a.dataset&&a.dataset.c?porId('cuentas',a.dataset.c):null;const rs=vivos('recibos').filter(r=>!cc||r.cuentaId===cc.id);if(!rs.length)return toast('Aún no hay recibos.');toast('Preparando los recibos…',6000);const files=[];const usados={};
   for(const r of rs){const b=await archivoDe(r).catch(()=>null);if(!b)continue;const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};let n=`${r.fecha} ${c.nombre} - ${nombreDe(r.pid)}`.replace(/[\\/:*?"<>|]/g,'-');const ext=(r.nombre.match(/\.[a-z0-9]{2,4}$/i)||[''])[0]||(/pdf/.test(r.mime)?'.pdf':'.jpg');let k=n,i=2;while(usados[k+ext])k=n+' ('+(i++)+')';usados[k+ext]=1;files.push({name:k+ext,data:new Uint8Array(await b.arrayBuffer())})}
-  if(!files.length)return toast('Los recibos aún no están en este celular.');descargar(Excel.zip(files),`Recibos Cuentas Claras ${hoyISO()}.zip`);toast(files.length+' recibos descargados')};
+  if(!files.length)return toast('Los recibos aún no están en este celular.');descargar(Excel.zip(files),`Recibos ${cc?cc.nombre.replace(/[\\/:*?"<>|]/g,'-')+' ':'Cuentas Claras '}${hoyISO()}.zip`);toast(files.length+' recibos descargados')};
 
 /* =================== ARRANQUE =================== */
 async function iniciar(){
