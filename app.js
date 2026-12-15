@@ -302,9 +302,9 @@ ACT.devolver=async a=>{const c=porId('cuentas',a.dataset.id),de=a.dataset.de,par
 ACT.borrarCuenta=async a=>{const c=porId('cuentas',a.dataset.id);
   /* si se repite, se borra toda la serie: esta cuota y las demás sin pagos; las pagadas quedan en el historial y la serie se detiene */
   const serie=c.serie?vivos('cuentas').filter(o=>o.serie===c.serie):[c];
-  const quitar=serie.filter(o=>o.id===c.id||!calc(o).pagos.length),quedan=serie.filter(o=>!quitar.includes(o));
-  const extra=quitar.length===2?' También se quita la otra cuota sin pagos de esta cuenta.':quitar.length>2?' También se quitan las otras '+(quitar.length-1)+' cuotas sin pagos de esta cuenta.':'';
-  if(!(await confirmar('¿Eliminar '+c.nombre+'?','Se quita de la lista con sus pagos y recibos.'+extra+(repiteDe(c)!=='no'?' No se crearán más.':'')+(quedan.length?' Las cuotas ya pagadas quedan en el historial.':''),'Eliminar',{peligro:true})))return;
+  const quitar=serie.filter(o=>o.id===c.id||!calc(o).completo),quedan=serie.filter(o=>!quitar.includes(o));
+  const extra=quitar.length===2?' También se quita la otra cuota sin pagar de esta cuenta.':quitar.length>2?' También se quitan las otras '+(quitar.length-1)+' cuotas sin pagar de esta cuenta.':'';
+  if(!(await confirmar('¿Eliminar '+c.nombre+'?','Se quita de la lista con sus pagos y recibos.'+extra+(repiteDe(c)!=='no'?' No se crearán más.':'')+(quedan.length?' Las cuotas pagadas completas quedan en el historial.':''),'Eliminar',{peligro:true})))return;
   quitar.forEach(o=>{o.borrado=true;o.fin=true;guardar('cuentas',o,{silencio:true});vivos('pagos').filter(p=>p.cuentaId===o.id).forEach(p=>{p.borrado=true;guardar('pagos',p,{silencio:true})});vivos('recibos').filter(r=>r.cuentaId===o.id).forEach(r=>{r.borrado=true;guardar('recibos',r,{silencio:true})})});
   quedan.forEach(o=>{o.fin=true;guardar('cuentas',o,{silencio:true})});programarSync();
   toast('Cuenta eliminada');ir('#inicio')};
@@ -547,7 +547,8 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
     <li>👤 Nueva forma de dividir: <b>"La paga una persona"</b>. Eliges quién la paga; la otra persona la ve y recibe los avisos, pero no aporta ni debe nada.</li>
-    <li>Se quita "Valor fijo" para cuentas nuevas (las que ya lo usan siguen igual). Para partes desiguales usa Porcentaje.</li></ul></details>
+    <li>Se quita "Valor fijo" para cuentas nuevas (las que ya lo usan siguen igual). Para partes desiguales usa Porcentaje.</li>
+    <li>Arreglo 1: las cuotas sobrantes de una cuenta eliminada ya no aparecen en "Registrar pago" ni al guardar un recibo.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};

@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='1.2.0',ARREGLO=0,FECHA_VERSION='15/12/2026';
+const VERSION='1.2.0',ARREGLO=1,FECHA_VERSION='15/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -125,8 +125,15 @@ function siguienteFecha(c){const r=repiteDe(c);if(r==='mes')return{limite:addMon
   const limite=isoOf(t);let corte=c.corte;if(corte){const x=pISO(corte);x.setDate(x.getDate()+dias(c.limite,limite));corte=isoOf(x)}
   return{limite,corte}}
 function siguienteDe(c){if(!c.serie)return null;return vivos('cuentas').filter(o=>o.serie===c.serie&&o.limite>c.limite).sort((a,b)=>a.limite.localeCompare(b.limite))[0]||null}
+/* limpieza: si una cuota de una cuenta que se repite fue eliminada, las cuotas de esa misma cuenta
+   con fecha posterior y sin ningún pago son sobrantes (versiones anteriores solo borraban una) */
+function limpiarHuerfanas(){
+  if(!DB)return 0;const bor={};(DB.cuentas||[]).forEach(c=>{if(c.borrado&&c.serie&&(!bor[c.serie]||c.limite<bor[c.serie]))bor[c.serie]=c.limite});
+  let n=0;vivos('cuentas').forEach(c=>{if(!c.serie||!bor[c.serie]||c.fin===false||!(c.limite>bor[c.serie]))return;
+    if(vivos('pagos').some(p=>p.cuentaId===c.id))return;c.borrado=true;c.fin=true;guardar('cuentas',c,{silencio:true});n++});
+  return n}
 function asegurarRecurrentes(){
-  if(!DB)return;const hoy=hoyISO(),hoyM=ymHoy();const series={};
+  if(!DB)return;const lh=limpiarHuerfanas();if(lh)programarSync();const hoy=hoyISO(),hoyM=ymHoy();const series={};
   vivos('cuentas').forEach(c=>{if(!c.serie)return;const s=series[c.serie];if(!s||c.limite>s.limite)series[c.serie]=c});
   /* una serie con alguna cuota eliminada después de la última viva no vuelve a crear cuotas */
   const borradas={};(DB.cuentas||[]).forEach(c=>{if(c.borrado&&c.serie&&(!borradas[c.serie]||c.limite>borradas[c.serie]))borradas[c.serie]=c.limite});
