@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.1.0 · 15/12/2026
+- **Tu foto en el círculo**: toca tu círculo (Lo que pagó cada uno) o ve a Menú › Personas para poner una foto de la galería o la cámara en vez de tu inicial. Se recorta en cuadrado pequeño, se guarda en la nube y la otra persona también la ve. Se puede quitar o deshacer.
+- **Borrar mi historial**: en tu pantalla de "Lo que pagó cada uno" limpia la lista de tus pagos (con confirmación y Deshacer). No borra pagos: las cuentas, los totales, el Resumen y los comprobantes no cambian.
+- **Menú por secciones**: cada opción del engranaje abre solo su sección (Nube, Personas, Apariencia, Notificaciones, Seguridad, Excel, Respaldo y la nueva Quincenas). Cerrar sesión quedó en Seguridad.
+- Cerebro 2.1.0: guarda la foto y el historial de cada persona. Hay que pegar el código nuevo y publicar una nueva versión; mientras tanto la foto solo se ve en tu celular.
+
 ## 2.0.0 arreglo 1 · 15/12/2026
 - APK: la capa nativo.js se detenía al empezar (Capacitor sin @capacitor/core no devuelve promesa en addListener), por eso no funcionaban las notificaciones, la huella, Compartir, Atrás ni las actualizaciones. Ahora cada escucha va protegida.
 

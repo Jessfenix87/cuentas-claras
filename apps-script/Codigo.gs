@@ -1,6 +1,6 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.0.0 (avisos push al otro celular con Firebase)
+ * Versión 2.1.0 (foto de perfil e historial por persona; avisos push con Firebase)
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
@@ -9,7 +9,7 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
@@ -196,7 +196,16 @@ function sync(q) {
     if (nuevas.length) sh.getRange(sh.getLastRow() + 1, 1, nuevas.length, 6).setValues(nuevas);
     if (cambios.hogar && cambios.hogar[0]) {
       const hh = leerHogar(u.hogar); const llega = cambios.hogar[0];
-      (llega.personas || []).forEach(p => { const m = hh.h.personas.filter(x => x.id === p.id)[0]; if (m && p.nombre) m.nombre = String(p.nombre).slice(0, 30); });
+      (llega.personas || []).forEach(p => {
+        const m = hh.h.personas.filter(x => x.id === p.id)[0]; if (!m) return;
+        if (p.nombre) m.nombre = String(p.nombre).slice(0, 30);
+        // perfil (foto e historial): solo cada persona cambia el suyo, y gana el más reciente
+        if (p.id === u.pid && +p.pmod > (+m.pmod || 0)) {
+          const f = String(p.foto || '');
+          m.foto = (f.length < 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(f)) ? f : '';
+          m.hist = +p.hist || 0; m.pmod = +p.pmod;
+        }
+      });
       if (llega.cfg) hh.h.cfg = { q1d: +llega.cfg.q1d || 1, q1h: +llega.cfg.q1h || 15, q2d: +llega.cfg.q2d || 16 };
       hh.h.mod = ahora; guardarHogar(hh.h, hh.fila);
     }

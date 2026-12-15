@@ -1,6 +1,7 @@
 /* Cuentas Claras · pantallas */
 'use strict';
 const I={
+ cam:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
  back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
  gear:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
  plus:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
@@ -49,7 +50,14 @@ async function cargarJsQR(){if(window.jsQR)return;await new Promise((ok,no)=>{co
 const fmtIn=v=>{const n=money(v);return n?fmt(n):''};
 const sw=(on,act,lab)=>`<button type="button" class="sw ${on?'on':''}" role="switch" aria-checked="${on}" aria-label="${esc(lab)}" data-act="${act}"><i></i></button>`;
 const chip=k=>`<span class="chip k-${k}">${ESTADO[k]}</span>`;
-const avatar=(pid,cls='')=>`<span class="av ${dotCls(pid)} ${cls}">${esc(iniDe(pid))}</span>`;
+/* perfil: foto y desde cuándo se muestra el historial. Lo mío se guarda también en el celular
+   (cc-perfil) por si la nube todavía no lo devuelve; gana el más reciente (pmod). */
+function perfilDe(pid){const p=personas().find(x=>x.id===pid)||{};const l=pid===SES.pid?store.get('cc-perfil'):null;
+  return l&&(+l.pmod||0)>(+p.pmod||0)?{foto:l.foto||'',hist:+l.hist||0}:{foto:p.foto||'',hist:+p.hist||0}}
+function guardarPerfil(cambio){const p=yo();const ant=perfilDe(p.id);const n=Object.assign({},ant,cambio,{pmod:Date.now()});
+  p.foto=n.foto;p.hist=n.hist;p.pmod=n.pmod;store.set('cc-perfil',n);guardar('hogar',DB.hogar);return ant}
+const avIn=pid=>{const f=perfilDe(pid).foto;return f&&/^data:image\/(jpeg|png|webp);base64,/.test(f)?`<img src="${f}" alt="">`:esc(iniDe(pid))};
+const avatar=(pid,cls='')=>`<span class="av ${dotCls(pid)} ${cls}">${avIn(pid)}</span>`;
 function descargar(blob,nombre){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 function pedirArchivo(accept,capture){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept=accept;if(capture)i.capture='environment';i.onchange=()=>ok(i.files&&i.files[0]);i.click()})}
 function visibles(){return vivos('cuentas').filter(c=>c.compartida||c.duenio===yo().id||SES.local)}
@@ -218,7 +226,7 @@ let pinBuf='',intentos=0;
 function bloquear(){
   if(!SES||!CFG.accesoListo||(!CFG.pin&&!CFG.huella))return;if(sessionStorage.getItem('cc-ok'))return;
   const L=$('#lock');L.hidden=false;pinBuf='';
-  L.innerHTML=`<div class="logo" aria-hidden="true">$</div><div style="display:flex;align-items:center;gap:10px"><span class="av avJ">${esc(iniDe(yo().id))}</span><b>${esc(yo().nombre)}</b></div>
+  L.innerHTML=`<div class="logo" aria-hidden="true">$</div><div style="display:flex;align-items:center;gap:10px"><span class="av avJ">${avIn(yo().id)}</span><b>${esc(yo().nombre)}</b></div>
    <h2 id="lkT" style="margin:6px 0 0;font-size:1.2rem">${CFG.pin?'Ingresa tu PIN':'Usa tu huella para entrar'}</h2>
    ${CFG.pin?`<div class="dots" id="lkD">${'<i></i>'.repeat(4)}</div><p id="lkM" role="status" style="min-height:20px;margin:0;font-size:.85rem"></p>
    <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button class="t" data-k="bio" ${CFG.huella?'':'disabled style="visibility:hidden"'} aria-label="Usar huella">${I.fp}</button><button data-k="0">0</button><button class="t" data-k="del">Borrar</button></div>`:`<button class="ib" style="width:96px;height:96px;color:#fff" data-k="bio" aria-label="Usar huella">${I.fp}</button><p id="lkM" role="status" style="margin:0;font-size:.85rem">Toca la huella para entrar</p>`}
@@ -257,7 +265,7 @@ VISTAS.inicio=()=>{
   if(!list.length)html=`<div class="empty">${cs.length?'No hay cuentas en este filtro.':'Aún no hay cuentas en '+ymNombre(mes)+'.<br>Toca <b>+</b> para agregar la primera.'}</div>`;
   const ps=personas();
   return`<div class="top"><div class="line"><div><span style="font-size:.82rem;opacity:.85">Hola,</span><h1 style="margin:0;font-size:1.4rem">${esc(yo().nombre)}</h1></div>
-   <div style="display:flex;align-items:center;gap:2px">${ps.map((p,i)=>`<a class="ib" href="#persona/${p.id}" aria-label="Ver lo que pagó ${esc(p.nombre)}"><span class="av ${i===0?'avJ':'avB'}">${esc(iniDe(p.id))}</span></a>`).join('')}<a class="ib" href="#menu" aria-label="Menú" style="color:#fff">${I.gear}</a></div></div>
+   <div style="display:flex;align-items:center;gap:2px">${ps.map((p,i)=>`<a class="ib" href="#persona/${p.id}" aria-label="Ver lo que pagó ${esc(p.nombre)}"><span class="av ${i===0?'avJ':'avB'}">${avIn(p.id)}</span></a>`).join('')}<a class="ib" href="#menu" aria-label="Menú" style="color:#fff">${I.gear}</a></div></div>
    <div class="stats"><div><span>Pendientes</span><b>${n.pend}</b></div><div><span>Se acercan</span><b>${n.ac}</b></div><div><span>Pagadas</span><b>${n.pag}</b></div></div></div>
   <main>${bannerRespaldo()}
    <div class="line" style="margin:-4px 0 -6px"><button class="ib" data-act="mes" data-d="-1" aria-label="Mes anterior">${I.back}</button><b style="font-size:.95rem">${cap(ymNombre(mes))}</b><button class="ib" data-act="mes" data-d="1" aria-label="Mes siguiente" style="transform:scaleX(-1)">${I.back}</button></div>
@@ -352,7 +360,7 @@ async function miniaturas(){for(const el of document.querySelectorAll('[data-thu
 ACT.irPagar=a=>{const u=a.dataset.u;const url=/^https?:\/\//i.test(u)?u:'https://'+u;window.open(url,'_blank','noopener')};
 ACT.devolver=async a=>{const c=porId('cuentas',a.dataset.id),de=a.dataset.de,para=a.dataset.para,v=+a.dataset.v;
   if(!(await confirmar('¿Registrar devolución?',`${esc(nombreDe(de))} le devolvió a ${esc(nombreDe(para))} ${fmt(v)}, su parte de ${esc(c.nombre)}.`,'Sí, registrar')))return;
-  const p={id:uid(),cuentaId:c.id,pid:de,para,tipo:'devolucion',valor:v,fecha:hoyISO(),creadoPor:yo().id};guardar('pagos',p);
+  const p={id:uid(),cuentaId:c.id,pid:de,para,tipo:'devolucion',valor:v,fecha:hoyISO(),creadoPor:yo().id,creada:Date.now()};guardar('pagos',p);
   guardar('avisos',{id:uid(),tipo:'devolucion',pid:de,cuentaId:c.id,t1:`${T(de)} le devolvió a ${T(para)} su parte de ${c.nombre}: ${fmt(v)}`,t2:'Ya nadie debe nada en este pago.',tag:'Devolución',fecha:Date.now()});
   toast('Devolución registrada');render()};
 /* eliminar una cuenta: si se repite, se van también sus otras cuotas sin pagar completas; las pagadas quedan en el historial y la serie se detiene */
@@ -424,7 +432,7 @@ ACT.pFile=async a=>{const k=a.dataset.k;const f=await pedirArchivo(k==='p'?'appl
 ACT.pQuitar=a=>{F.archivos.splice(+a.dataset.i,1);render()};
 ACT.pGuardar=async a=>{const r=calcPago();if(!r)return;if(!(r.valor>0))return toast('Escribe el valor que pagaste.');
   a.disabled=true;
-  const p={id:uid(),cuentaId:r.c.id,pid:r.q,tipo:r.tipo,valor:r.valor,fecha:hoyISO(),deuda:r.deuda,creadoPor:yo().id};guardar('pagos',p);
+  const p={id:uid(),cuentaId:r.c.id,pid:r.q,tipo:r.tipo,valor:r.valor,fecha:hoyISO(),deuda:r.deuda,creadoPor:yo().id,creada:Date.now()};guardar('pagos',p);
   for(const f of F.archivos||[])await guardarRecibo(f,r.c.id,p.id);
   guardar('avisos',{id:uid(),tipo:'pago',pid:r.q,cuentaId:r.c.id,pagoId:p.id,t1:r.t1,t2:r.t2,tag:r.tag,fecha:Date.now(),privado:!r.c.compartida,recibo:(F.archivos||[]).length>0});
   LEIDOS[DB.avisos[DB.avisos.length-1].id]=1;store.set('cc-leidos',LEIDOS);
@@ -574,15 +582,25 @@ VISTAS.persona=pid=>{
   const ps=personas();const p=ps.find(x=>x.id===pid)||ps[0];const mes=ymHoy();const d=datosMes(mes);const sumAp=Object.values(d.ap).reduce((a,b)=>a+b,0);
   const faltas=d.cs.filter(c=>c.compartida).map(c=>({c,f:calc(c).falta[p.id]||0})).filter(o=>o.f>0);
   const debe=visibles().flatMap(c=>calc(c).deudas.filter(x=>x.de===p.id&&x.pendiente>0).map(x=>({c,x})));
-  const pagos=vivos('pagos').filter(x=>x.pid===p.id).sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).slice(0,60);
+  const esYo=p.id===yo().id,pf=perfilDe(p.id);const pagos=vivos('pagos').filter(x=>x.pid===p.id&&(x.creada||x.mod||0)>pf.hist).sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).slice(0,60);
   const tipoTxt=(x,c)=>({aporte:x.valor>=parte(c,x.pid)?'Aporte (su parte completa)':'Aporte parcial',medias:'Pago completo a medias',completo:'Pago completo',individual:'Pago · solo '+(x.pid===yo().id?'tuya':'suya'),devolucion:'Devolución a '+nombreDe(x.para)})[x.tipo];
   return`${bar('Lo que pagó cada uno')}<main><div class="segc">${ps.map(q=>`<button class="${q.id===p.id?'on':''}" data-go="#persona/${q.id}">${esc(q.nombre)}</button>`).join('')}</div>
+  ${esYo?`<div class="card perfil"><button class="avbtn" data-act="fotoPerfil" aria-label="Cambiar mi foto">${avatar(p.id,'grande')}<span class="cam">${I.cam}</span></button><span style="flex:1"><b>${esc(p.nombre)} (tú)</b><br><span class="small">Toca tu círculo para ${pf.foto?'cambiar tu foto':'poner tu foto'}</span>${pf.foto?'<br><button class="lnk" data-act="quitarFoto">Quitar foto</button>':''}</span></div>`:''}
   <div class="card"><div style="display:flex;gap:10px;align-items:center">${avatar(p.id)}<span class="small">${esc(p.nombre)} aportó a cuentas compartidas en ${MESES[+mes.slice(5)-1]}</span></div><b style="font-size:1.6rem">${fmt(d.ap[p.id]||0)}</b><span class="small">${sumAp?Math.round((d.ap[p.id]||0)/sumAp*100):0} % de lo pagado entre los dos</span></div>
   ${faltas.length?`<div class="msg w"><span>Le falta a ${esc(p.nombre)}:</span><b style="font-size:1.2rem">${fmt(faltas.reduce((t,o)=>t+o.f,0))}</b><span>de su parte de ${faltas.map(o=>esc(o.c.nombre)).join(', ')}.</span></div>`:''}
   ${debe.map(o=>`<div class="msg w"><span>${esc(p.nombre)} le debe a ${esc(nombreDe(o.x.para))} <b>${fmt(o.x.pendiente)}</b> de ${esc(o.c.nombre)} (pago completo a medias).</span></div>`).join('')}
-  <p class="sec">Historial de ${esc(p.nombre)}</p>
+  <div class="sech"><p class="sec">Historial de ${esc(p.nombre)}</p>${esYo&&pagos.length?'<button class="lnk d" data-act="borrarHist">Borrar mi historial</button>':''}</div>
+  ${pf.hist?`<p class="hint">Historial borrado el ${new Date(pf.hist).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'})}. Solo se ven los pagos de ahí en adelante.</p>`:''}
   ${pagos.map(x=>{const c=porId('cuentas',x.cuentaId);if(!c)return'';return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${fDia(x.fecha)} · ${esc(tipoTxt(x,c))}</span></span><b style="font-size:.9rem">${fmt(x.valor)}</b></button>`}).join('')||'<div class="empty">Aún no hay pagos.</div>'}
   </main>`};
+async function fotoCuadrada(file,lado=192){const bmp=await createImageBitmap(file);const m=Math.min(bmp.width,bmp.height);const cv=document.createElement('canvas');cv.width=cv.height=lado;
+  const x=cv.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(bmp,(bmp.width-m)/2,(bmp.height-m)/2,m,m,0,0,lado,lado);return cv.toDataURL('image/jpeg',.82)}
+ACT.fotoPerfil=async()=>{const f=await pedirArchivo('image/*');if(!f)return;if(!/^image\//.test(f.type))return toast('Elige una foto.');
+  try{const foto=await fotoCuadrada(f);const ant=guardarPerfil({foto});render();toast('Foto lista: la otra persona la verá al sincronizar',6000,{texto:'Deshacer',fn:()=>{guardarPerfil({foto:ant.foto});render()}})}catch(e){toast('No se pudo leer esa foto.')}};
+ACT.quitarFoto=()=>{const ant=guardarPerfil({foto:''});render();toast('Foto quitada: vuelve tu inicial',6000,{texto:'Deshacer',fn:()=>{guardarPerfil({foto:ant.foto});render()}})};
+ACT.borrarHist=async()=>{const n=vivos('pagos').filter(x=>x.pid===yo().id&&(x.creada||x.mod||0)>perfilDe(yo().id).hist).length;
+  if(!(await confirmar('¿Borrar tu historial?',`Se limpia la lista de tus ${n} pago(s) en esta pantalla, en los dos celulares.<br><br><b>Las cuentas y los totales no cambian:</b> lo que pagaste sigue contando en cada cuenta y en el Resumen, y los comprobantes se quedan en su cuenta.`,'Borrar historial',{peligro:true})))return;
+  const ant=guardarPerfil({hist:Date.now()});render();toast('Historial borrado',8000,{texto:'Deshacer',fn:()=>{guardarPerfil({hist:ant.hist});render();toast('Historial recuperado')}})};
 
 /* =================== VER COMPROBANTE =================== */
 VISTAS.recibo=id=>{const r=porId('recibos',id);if(!r)return bar('Comprobante')+'<main><div class="empty">No se encontró el comprobante.</div></main>';
@@ -630,8 +648,9 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    ${it('#ajustes/apariencia',I.sun,'Apariencia','Tema claro u oscuro, tamaño de letra')}
    ${it('#ajustes/avisos',I.bell,'Notificaciones','Avisos de pagos y recordatorios')}
    ${it('#ajustes/seguridad',I.lock,'Seguridad','Correo, PIN y huella')}
-   ${it('#ajustes/datos',I.xls,'Excel','Importar y exportar cuentas')}
-   ${it('#ajustes/datos',I.save,'Respaldo','Copia de seguridad y recibos')}
+   ${it('#ajustes/excel',I.xls,'Excel','Importar y exportar cuentas')}
+   ${it('#ajustes/respaldo',I.save,'Respaldo','Copia de seguridad y recibos')}
+   ${it('#ajustes/quincenas',I.cal,'Quincenas','Días de la 1.ª y la 2.ª quincena')}
   </div>
   <div class="card"><div class="line"><span style="display:flex;gap:10px;align-items:center"><span class="mi" style="width:38px;height:38px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--brand)">${I.ia}</span><b>Inteligencia artificial</b></span>${sw(CFG.ia,'iaTog','Inteligencia artificial')}</div>
    <p class="hint">Lee la foto del recibo y archivos de Excel para llenar las cuentas por ti. Siempre revisas antes de guardar.</p><p class="hint">Si en algún momento no está disponible, la app te avisa y llenas la cuenta a mano.</p></div>
@@ -639,20 +658,26 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li>📱 <b>App de Android (APK)</b>: se instala como cualquier app y se actualiza sola, igual que Kernel soft.</li>
-    <li>🔔 <b>Avisos con la app cerrada</b>: cuando la otra persona paga, te llega el aviso al celular; los recordatorios de fechas quedan programados en Android.</li>
-    <li>📤 <b>Compartir a Cuentas Claras</b>: desde la app del banco, comparte la foto o el PDF del comprobante y elige la cuenta.</li>
-    <li>👆 <b>Huella del celular</b>, botón Atrás de Android y archivos guardados en Documentos › Cuentas Claras.</li></ul></details>
+    <li>🖼️ <b>Tu foto en el círculo</b>: toca tu círculo para poner una foto en vez de tu inicial. La otra persona también la ve.</li>
+    <li>🧹 <b>Borrar mi historial</b>: limpia la lista de tus pagos sin cambiar las cuentas ni los totales.</li>
+    <li>☰ <b>Menú por secciones</b>: cada opción abre solo lo suyo, en el orden del menú.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
 
 /* =================== AJUSTES =================== */
-VISTAS.ajustes=()=>{const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};const cola=Object.keys(COLA).length;
+/* cada opción del menú abre solo su sección, en el orden del menú; #ajustes sin sección las muestra todas */
+const SECC_AJ=[['nube','Nube'],['personas','Personas'],['apariencia','Apariencia'],['avisos','Notificaciones'],['seguridad','Seguridad'],['excel','Excel'],['respaldo','Respaldo'],['quincenas','Quincenas']];
+VISTAS.ajustes=sec=>{const html=ajustesTodo();const i=html.indexOf('<main>')+6,j=html.lastIndexOf('</main>');const cuerpo=html.slice(i,j);
+  const bloques={};cuerpo.split(/(?=<p class="sec" id="s-)/).forEach(b=>{const m=/^<p class="sec" id="s-([a-z]+)"/.exec(b);if(m)bloques[m[1]]=b});
+  const una=SECC_AJ.find(x=>x[0]===sec);
+  if(una)return`${bar(una[1],'#menu')}<main class="solo">${bloques[sec].replace(/^<p class="sec"[^>]*>.*?<\/p>/,'')}</main>`;
+  return`${bar('Ajustes','#menu')}<main>${SECC_AJ.map(x=>bloques[x[0]]||'').join('')}</main>`};
+function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};const cola=Object.keys(COLA).length;
   const perm=('Notification' in window)?Notification.permission:'na';
   return`${bar('Ajustes','#menu')}<main>
   <p class="sec" id="s-personas">Quién usa la app</p><div class="card">
-   ${ps.map(p=>`<div class="line">${avatar(p.id)}<span style="flex:1"><b>${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</b><br><span class="small">${p.id===yo().id?'Tu color: '+(pIdx(p.id)===0?'verde':'mostaza'):enNube()?(p.correo||p.unido?'Conectada ✓ · comparte contigo':'Aún no se ha unido'):'Solo en este celular'}</span></span>${p.id===yo().id||SES.local?`<button class="btn o sm" data-act="renombrar" data-p="${p.id}">Cambiar nombre</button>`:''}</div>`).join('')}
+   ${ps.map(p=>`<div class="line">${avatar(p.id)}<span style="flex:1"><b>${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</b><br><span class="small">${p.id===yo().id?'Tu color: '+(pIdx(p.id)===0?'verde':'mostaza'):enNube()?(p.correo||p.unido?'Conectada ✓ · comparte contigo':'Aún no se ha unido'):'Solo en este celular'}</span></span><span style="display:flex;flex-direction:column;gap:6px">${p.id===yo().id?`<button class="btn o sm" data-act="fotoPerfil">${perfilDe(p.id).foto?'Cambiar foto':'Poner foto'}</button>`:''}${p.id===yo().id||SES.local?`<button class="btn o sm" data-act="renombrar" data-p="${p.id}">Cambiar nombre</button>`:''}</span></div>`).join('')}
    <b style="margin-top:6px">Invitar a la otra persona</b>
    ${enNube()&&DB.hogar.codigo?`<p class="hint">La otra persona puede escanear este QR con la cámara (desde la app, en "Me invitaron", o con la cámara del celular), o escribir el código.</p>
    <div class="qr"><div class="img" aria-label="Código QR de invitación">${qrSvg(linkInvitacion())}</div><span class="small">o escribe el código</span><b style="font-size:1.4rem;letter-spacing:4px">${esc(DB.hogar.codigo)}</b></div>
@@ -666,7 +691,8 @@ VISTAS.ajustes=()=>{const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};c
    <div class="line"><span><b>PIN de 4 dígitos</b></span>${sw(!!CFG.pin,'segPin','PIN')}</div>
    ${CFG.pin?'<button class="btn o sm" data-act="cambiarPin">Cambiar PIN</button>':''}
    <div class="line"><span><b>Huella</b><br><span class="small" id="hfTxt"></span></span>${sw(!!CFG.huella,'segHuella','Huella')}</div>
-   <p class="hint">Tu correo (${esc(SES.correo)}) siempre sirve para entrar. El PIN queda cifrado solo en este celular.</p></div>
+   <p class="hint">Tu correo (${esc(SES.correo)}) siempre sirve para entrar. El PIN queda cifrado solo en este celular.</p>
+   <button class="btn d" data-act="salir">Cerrar sesión</button></div>
   <p class="sec" id="s-avisos">Avisos</p><div class="card">
    ${perm!=='granted'?`<button class="btn p sm" data-act="permiso">Activar notificaciones</button>`:''}
    <div class="line"><span>Cuando ${esc(otro().nombre)} paga o crea una cuenta</span>${sw(CFG.notifOtro,'nOtro','Avisos de la otra persona')}</div>
@@ -679,17 +705,18 @@ VISTAS.ajustes=()=>{const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};c
    <p class="hint">Sin internet puedes seguir usando la app: los cambios se guardan en el celular y se suben solos cuando vuelve la conexión.</p><button class="btn o sm" data-act="syncYa">Sincronizar ahora</button>`
    :`<b>Solo en este celular</b><p class="hint">Tus cuentas se guardan en este celular. Para compartir con la otra persona y tener copia en la nube, conecta la nube.</p>`}
    <details class="feat"><summary>Conexión avanzada</summary><p class="hint">Dirección de la nube (la entrega quien instala la app).</p><input class="in" id="nubeUrl" type="url" value="${esc(CFG.nubeUrl||'')}" placeholder="${esc(NUBE_URL0||'https://script.google.com/macros/s/…/exec')}"><button class="btn o sm" data-act="guardarNube" style="margin-top:8px">Guardar y probar</button>${SES.local&&nubeUrl()?'<p class="hint" style="margin-top:8px">Para pasar tus cuentas de este celular a la nube: cierra sesión, crea tu cuenta en la nube e importa la copia de seguridad.</p>':''}</details></div>
-  <p class="sec" id="s-datos">Mis datos</p><div class="card">
+  <p class="sec" id="s-excel">Excel</p><div class="card">
    <button class="btn o" data-go="#importar">${I.xls} Importar cuentas desde Excel</button>
-   <button class="btn o" data-act="expTodo">${I.save} Exportar a Excel</button>
+   <button class="btn o" data-act="expTodo">${I.save} Exportar a Excel</button></div>
+  <p class="sec" id="s-respaldo">Respaldo</p><div class="card">
    <button class="btn o" data-act="bajarRecibos">${I.save} Descargar todos los recibos</button>
    <button class="btn o" data-act="respaldo">${I.save} Descargar copia de seguridad</button>
    <button class="btn o" data-act="restaurar">Restaurar una copia de seguridad</button>
    ${enNube()?'':`<div class="line"><label for="bkf" class="small">Recordarme hacer copia</label><select class="in" id="bkf" style="width:auto">${[[1,'cada día'],[3,'cada 3 días'],[7,'cada semana']].map(([k,l])=>`<option value="${k}" ${CFG.bkfreq===k?'selected':''}>${l}</option>`).join('')}</select></div>`}
    <p class="hint">${store.get('cc-lastbk')?'Última copia descargada: '+new Date(store.get('cc-lastbk')).toLocaleDateString('es-CO'):'Aún no has descargado una copia.'}</p>
-   <button class="btn d" data-act="salir">Cerrar sesión</button></div>
-  </main>`};
-POST.ajustes=async sec=>{if(sec){const el=document.getElementById('s-'+sec);if(el)el.scrollIntoView()}
+</div>
+  </main>`}
+POST.ajustes=async()=>{
   const h=$('#hfTxt');if(h)h.textContent=(await huellaPosible())?'Usa la huella o el rostro de tu celular':'Este celular o navegador no lo permite';
   const hs=$('#hora');if(hs)hs.onchange=()=>{CFG.hora=+hs.value;saveCfg();toast('Hora guardada')};
   const bk=$('#bkf');if(bk)bk.onchange=()=>{CFG.bkfreq=+bk.value;saveCfg();store.del('cc-bksnooze');toast('Listo')}};
