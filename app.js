@@ -531,10 +531,21 @@ ACT.nGuardar=async()=>{
   if(division&&division.tipo==='fijo'&&!(division.a>0&&division.a<=valor))return toast('El valor fijo debe estar entre $ 1 y el valor de la cuenta.');
   const cuotas=F.repite!=='no'&&money(F.cuotas)>1?money(F.cuotas):null;const cuota=cuotas?Math.max(1,Math.min(cuotas,money(F.cuota)||1)):null;
   const base={nombre,categoria:F.categoria,valor,corte:F.corte||'',limite:F.limite,periodo:F.periodo,quincena:F.periodo==='quincenal'?F.quincena:null,compartida:!!F.compartida,duenio:F.compartida?null:(ed&&ed.duenio)||yo().id,division,repite:F.repite,recurrente:F.repite!=='no',cuotas,cuota,link,recordar:F.recordar,nota:(F.nota||'').trim(),icono:F.icono||''};
-  if(ed){Object.assign(ed,base);if(base.repite!=='no')ed.fin=false;if(base.repite==='quincena')delete ed.diaQ;guardar('cuentas',ed);toast('Cambios guardados');history.length>1?history.back():ir('#detalle/'+ed.id);return}
+  if(ed){const antes=JSON.parse(JSON.stringify(ed));Object.assign(ed,base);if(base.repite!=='no')ed.fin=false;if(base.repite==='quincena')delete ed.diaQ;guardar('cuentas',ed);avisarEdicion(antes,ed);toast('Cambios guardados');history.length>1?history.back():ir('#detalle/'+ed.id);return}
   const serie=uid();const c=Object.assign({id:serie+'-'+(F.repite==='quincena'?F.limite:ym(F.limite)),serie,creadoPor:yo().id,creada:Date.now()},base);guardar('cuentas',c);
   if(c.compartida)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:c.id,t1:`${T(yo().id)} creó la cuenta ${c.nombre} por ${fmt(valor)}`,t2:`Pagar hasta ${fDia(c.limite)} · ${esUna(c)?'La paga solo '+T(c.division.quien)+'; '+T((personas().find(p=>p.id!==c.division.quien)||{id:''}).id)+' solo la ve.':personas().map(p=>T(p.id)+': '+fmt(parte(c,p.id))).join(' · ')}`,tag:'Cuenta nueva',fecha:Date.now()});
   asegurarRecurrentes();toast('Cuenta guardada');ir('#inicio')};
+/* editar una cuenta compartida: un solo aviso con todo lo que cambió (antes → ahora) */
+function cambiosCuenta(a,b){const fe=v=>v?fDia(v):'sin fecha',per=c=>c.periodo==='quincenal'?'Quincenal ('+(c.quincena===2?'2.ª':'1.ª')+' quincena)':'Mensual',
+  rep=c=>({mes:'cada mes',quincena:'cada quincena'})[repiteDe(c)]||'no se repite',div=c=>c.compartida?(parteTexto(c)||'50/50'):'solo de una persona',cuo=c=>c.cuotas?c.cuotas+' cuotas':'sin cuotas',tx=v=>v?String(v):'(vacío)';
+  const C=[['nombre','el nombre',c=>c.nombre],['valor','el valor',c=>fmt(c.valor)],['limite','"Pagar hasta"',c=>fe(c.limite)],['corte','la fecha de corte',c=>fe(c.corte)],['periodo','la frecuencia',per],['repite','si se repite',rep],['cuotas','las cuotas',cuo],
+    ['compartida','si es compartida',c=>c.compartida?'Compartida':'Solo de una persona'],['division','la parte de cada uno',div],['categoria','la categoría',c=>tx(c.categoria)],['link','la página de pago',c=>tx(c.link)],['nota','la nota',c=>tx(c.nota)]];
+  const out=[];for(const [k,l,f] of C){const x=f(a),y=f(b);if(x!==y&&!(k==='division'&&out.some(o=>o.k==='compartida')))out.push({k,l,x,y})}return out}
+function avisarEdicion(antes,c){if(!(antes.compartida||c.compartida)||personas().length<2)return;const ch=cambiosCuenta(antes,c);if(!ch.length)return;const nom=c.nombre;
+  const t1=ch.length===1?`${T(yo().id)} cambió ${ch[0].l} de ${nom}: ${ch[0].x} → ${ch[0].y}`:`${T(yo().id)} editó la cuenta ${nom} (${ch.length} cambios)`;
+  const corto=l=>{const t=l.replace(/^(el|la|las|si) /,'');return t.charAt(0).toUpperCase()+t.slice(1)};
+  const t2=ch.length===1?'Toca para ver la cuenta.':ch.map(o=>corto(o.l)+': '+o.x+' → '+o.y).join(' · ');
+  guardar('avisos',{id:uid(),tipo:'edicion',pid:yo().id,cuentaId:c.id,t1,t2,cambios:ch.map(o=>[o.l,o.x,o.y]),tag:'Cuenta editada',fecha:Date.now()})}
 ACT.iaRecibo=async()=>{
   if(!enNube())return toast('La IA necesita que la app esté conectada a la nube.');
   const f=await elegirComprobante();if(!f)return;if(f.size>15e6)return toast('El archivo es muy grande (máx. 15 MB).');
@@ -552,7 +563,7 @@ VISTAS.avisos=()=>{
   const hoy=hoyISO();const prox=visibles().filter(c=>{if(!c.compartida&&c.duenio!==me)return false;const x=calc(c);return!x.completo&&c.limite&&dias(hoy,c.limite)<=ACERCA_DIAS}).sort((a,b)=>a.limite.localeCompare(b.limite));
   const perm=('Notification' in window)?Notification.permission:'na';
   const hace=t=>{const m=Math.round((Date.now()-t)/6e4);if(m<1)return'ahora';if(m<60)return'hace '+m+' min';const h=Math.round(m/60);if(h<24)return'hace '+h+' h';const d=Math.round(h/24);return d===1?'ayer':'hace '+d+' días'};
-  const tagCls={'Aporte parcial':'k-pendiente','Pago completo a medias':'k-acerca','Pago completo':'k-pagado','Cuenta nueva':'k-pendiente','Devolución':'k-pagado'};
+  const tagCls={'Aporte parcial':'k-pendiente','Pago completo a medias':'k-acerca','Pago completo':'k-pagado','Cuenta nueva':'k-pendiente','Cuenta editada':'k-acerca','Devolución':'k-pagado'};
   const grupoDe=t=>{const d=new Date(t),iso=isoOf(d);const n=dias(iso,hoy);return n===0?'Hoy':n===1?'Ayer':d.getDate()+' de '+MESES[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' de '+d.getFullYear():'')};
   let gAnt='';const html=lista.map(a=>{const g=grupoDe(a.fecha);const cab=g!==gAnt?`<p class="sec">${g}</p>`:'';gAnt=g;return cab+`<div class="recw"><button class="recdel" data-act="borrarAviso" data-id="${a.id}" tabindex="-1">Eliminar</button><button class="bill" data-act="verAviso" data-id="${a.id}" data-swipe="${a.id}" data-swdel="borrarAviso" style="align-items:flex-start">${avatar(a.pid)}<span class="mid"><span style="font-weight:${LEIDOS[a.id]||a.pid===me?500:700};white-space:normal">${textoAviso(a.t1)}</span><span class="small" style="white-space:normal">${textoAviso(a.t2,true)}</span><span class="small">${hace(a.fecha)}${a.recibo?' · con recibo':''}</span></span><span class="chip ${tagCls[a.tag]||'k-pagado'}" style="white-space:normal;text-align:center;max-width:96px">${esc(a.tag)}</span></button></div>`}).join('')||'<div class="empty">Aún no hay avisos.</div>';
   return`<div class="bar"><h1 style="padding-left:8px;flex:1">Avisos</h1>${lista.length?'<button class="lnk d" data-act="borrarAvisos" style="margin-right:26px">Borrar todos</button>':''}</div><main>
@@ -566,7 +577,7 @@ function abrirAvisoDeRuta(){const {arg}=rutaActual();if(!arg)return;history.repl
 function reciboDeAviso(a){const rs=vivos('recibos');if(a.pagoId)return rs.find(r=>r.pagoId===a.pagoId);if(!a.recibo)return null;const d=isoOf(new Date(a.fecha));return rs.find(r=>r.cuentaId===a.cuentaId&&r.pid===a.pid&&r.fecha===d)}
 ACT.verAviso=a=>{if(swipeHecho)return;const av=porId('avisos',a.dataset.id);if(!av)return;const c=porId('cuentas',av.cuentaId);const r=reciboDeAviso(av);const p=av.pagoId?porId('pagos',av.pagoId):null;const f=new Date(av.fecha);
   hoja(`<div class="line"><span class="chip k-pagado">${esc(av.tag)}</span><span class="small">${f.getDate()} de ${MESES[f.getMonth()]} · ${pad(f.getHours())}:${pad(f.getMinutes())}</span></div>
-   <h3 style="margin:6px 0 2px">${textoAviso(av.t1)}</h3><p class="hint" style="margin:0">${textoAviso(av.t2,true)}</p>
+   <h3 style="margin:6px 0 2px">${textoAviso(av.t1)}</h3>${av.cambios&&av.cambios.length?`<div class="card" style="box-shadow:none;border:1px solid var(--line,rgba(0,0,0,.1));gap:6px"><b style="font-size:.85rem">Qué cambió</b>${av.cambios.map(([l,x,y])=>`<div class="cambio"><span class="small">${esc(l.replace(/^(el|la|las|si) /,'').replace(/^./,m=>m.toUpperCase()))}</span><span><s>${esc(x)}</s> → <b>${esc(y)}</b></span></div>`).join('')}</div>`:`<p class="hint" style="margin:0">${textoAviso(av.t2,true)}</p>`}
    <div class="card" style="box-shadow:none;border:1px solid var(--line,rgba(0,0,0,.1))">${c?`<div class="line"><span>Cuenta</span><b>${esc(c.nombre)}</b></div><div class="line"><span>Pagar hasta</span><b>${fDia(c.limite)}</b></div><div class="line"><span>Valor de la cuenta</span><b>${fmt(c.valor)}</b></div>`:'<span class="small">La cuenta ya no existe.</span>'}${p?`<div class="line"><span>Valor de este pago</span><b>${fmt(p.valor)}</b></div><div class="line"><span>Fecha del pago</span><b>${fDia(p.fecha)}</b></div>`:''}<div class="line"><span>Quién</span><b>${esc(nombreDe(av.pid))}</b></div></div>
    ${r?`<button class="rec" data-go="#recibo/${r.id}" onclick="cerrarHoja()"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1"><b>Comprobante de pago</b><br><span class="small">Toca para verlo en grande o descargarlo</span></span></button>`:`<p class="hint">${av.tipo==='pago'?'Este pago no tiene comprobante.':''}</p>`}
    ${c?`<button class="btn o" data-go="#detalle/${c.id}" onclick="cerrarHoja()">Ir a la cuenta</button>`:''}<button class="btn d sm" data-act="borrarAviso" data-id="${av.id}" onclick="cerrarHoja()">Eliminar este aviso</button>`);miniaturas()};
@@ -694,11 +705,7 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li>📅 <b>Fecha del pago</b>: al registrar un pago puedes poner el día en que lo hiciste. Si la dejas vacía, queda con la de hoy.</li>
-    <li>☁️ <b>Indicador de sincronización</b> en Inicio: ✓ todo en la nube, número de cambios por subir o sin internet. Tócalo para ir a Nube.</li>
-    <li>👈 <b>Deslizar para eliminar</b>: desliza hasta la mitad y se elimina solo. Tienes unos segundos para Deshacer.</li>
-    <li>🔔 <b>Avisos más limpios</b>: se van con su cuenta al eliminarla, y puedes borrarlos todos de una vez.</li>
-    <li>💬 <b>Menú explicado</b>: cada opción dice en una línea para qué sirve.</li></ul></details>
+    <li>✏️ <b>Aviso de cambios</b>: si la otra persona edita una cuenta compartida, te llega un aviso con lo que cambió (antes → ahora). Lo puedes apagar en Notificaciones.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
@@ -734,6 +741,7 @@ function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16
   <p class="sec" id="s-avisos">Avisos</p><div class="card">
    ${perm!=='granted'?`<button class="btn p sm" data-act="permiso">Activar notificaciones</button>`:''}
    <div class="line"><span>Cuando ${esc(otro().nombre)} paga o crea una cuenta<br><span class="small">Te avisa quién pagó, qué y cuánto.</span></span>${sw(CFG.notifOtro,'nOtro','Avisos de la otra persona')}</div>
+   <div class="line"><span>Cuando ${esc(otro().nombre)} edita una cuenta<br><span class="small">Te dice qué cambió: valor, fechas, frecuencia…</span></span>${sw(CFG.notifEdit!==false,'nEdit','Avisos de cuentas editadas')}</div>
    <div class="line"><span>Recordatorios de fechas límite<br><span class="small">Te recuerda las cuentas que están por vencer.</span></span>${sw(CFG.notifRec,'nRecs','Recordatorios')}</div>
    <div class="line"><label for="hora">Hora de los recordatorios</label><select class="in" id="hora" style="width:auto">${[6,7,8,9,10,12,14,18,20].map(h=>`<option value="${h}" ${CFG.hora===h?'selected':''}>${h>12?h-12:h}:00 ${h<12?'a. m.':'p. m.'}</option>`).join('')}</select></div>
    <button class="btn o sm" data-act="probarNotif">Probar notificación</button><p class="hint expl">Manda un aviso de prueba para ver cómo te llegan.</p>
@@ -770,6 +778,7 @@ ACT.segPin=async()=>{if(CFG.pin){if(!(await confirmar('¿Quitar el PIN?','La app
 ACT.cambiarPin=async()=>{const p=await pedirPinNuevo();if(!p)return;CFG.sal=uid();CFG.pin=await hashClave(p,CFG.sal);saveCfg();toast('PIN cambiado')};
 ACT.segHuella=async()=>{if(CFG.huella){CFG.huella=null;saveCfg();render();return}if(!(await huellaPosible()))return toast('Este celular o navegador no permite la huella.');try{CFG.huella=await crearHuella();saveCfg();toast('Huella activada')}catch(e){toast('No se pudo registrar la huella.')}render()};
 ACT.nOtro=()=>{CFG.notifOtro=!CFG.notifOtro;saveCfg();render()};
+ACT.nEdit=()=>{CFG.notifEdit=CFG.notifEdit===false;saveCfg();render()};
 ACT.nRecs=()=>{CFG.notifRec=!CFG.notifRec;saveCfg();render()};
 ACT.probarNotif=async()=>{if(!('Notification' in window))return toast('Este navegador no permite notificaciones.');if(Notification.permission!=='granted'){await Notification.requestPermission()}
   if(Notification.permission==='granted'){notificar('Cuentas Claras','Así te llegarán los avisos.',{go:'#avisos'});toast('Notificación enviada')}else toast('Las notificaciones están bloqueadas en este navegador.')};

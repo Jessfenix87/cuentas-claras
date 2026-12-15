@@ -35,12 +35,12 @@ oir(P.LocalNotifications,'localNotificationActionPerformed',a=>{const go=a&&a.no
 
 /* avisos push (Firebase): solo si el APK se compiló con google-services.json (lo marca el agente "CCPush") */
 if(conPush){
-  oir(P.PushNotifications,'registration',async t=>{try{const j=await api('registrarPush',{push:t.value,activo:CFG.notifOtro!==false});store.set('cc-push-on',!!(j&&j.push));store.set('cc-push-reg',Date.now())}catch(e){}});
+  oir(P.PushNotifications,'registration',async t=>{try{const j=await api('registrarPush',{push:t.value,activo:CFG.notifOtro!==false,ediciones:CFG.notifEdit!==false});store.set('cc-push-on',!!(j&&j.push));store.set('cc-push-reg',Date.now())}catch(e){}});
   oir(P.PushNotifications,'pushNotificationReceived',n=>{const d=n.data||{};enviarAviso(n.title||'Cuentas Claras',n.body||'',null,d.go);try{sincronizar()}catch(e){}});
   oir(P.PushNotifications,'pushNotificationActionPerformed',a=>{const go=a&&a.notification&&a.notification.data&&a.notification.data.go;if(go)setTimeout(()=>{try{ir(go)}catch(e){location.hash=go}},1500)});
 }
 const registrarPush=(forzar)=>{if(!conPush||!enNube()||Notificacion.permission!=='granted')return;
-  const otroOn=CFG.notifOtro!==false;if(store.get('cc-push-otro')!==otroOn){store.set('cc-push-otro',otroOn);forzar=true}
+  const otroOn=CFG.notifOtro!==false,edOn=CFG.notifEdit!==false;if(store.get('cc-push-otro')!==otroOn||store.get('cc-push-ed')!==edOn){store.set('cc-push-otro',otroOn);store.set('cc-push-ed',edOn);forzar=true}
   if(!forzar&&Date.now()-(+store.get('cc-push-reg')||0)<12*3600e3)return;P.PushNotifications.register().catch(()=>{})};
 const pedirPermiso=Notificacion.requestPermission;
 Notificacion.requestPermission=async()=>{const p=await pedirPermiso();if(p==='granted')setTimeout(()=>registrarPush(true),500);return p};

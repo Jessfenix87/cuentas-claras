@@ -1,6 +1,6 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.1.0 (foto de perfil e historial por persona; avisos push con Firebase)
+ * Versión 2.3.0 (aviso push cuando la otra persona edita una cuenta; foto de perfil; push con Firebase)
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
@@ -9,7 +9,7 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.1.0';
+const VERSION = '2.3.0';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
@@ -239,7 +239,7 @@ function registrarPush(q) {
   if (r.sh.getRange(1, COL_PUSH).getValue() !== 'push') r.sh.getRange(1, COL_PUSH).setValue('push');
   let lista = []; try { lista = JSON.parse(r.sh.getRange(r.fila, COL_PUSH).getValue() || '[]'); } catch (e) { }
   lista = lista.filter(x => x.t !== token);
-  lista.unshift({ t: token, on: q.activo !== false, f: Date.now() });
+  lista.unshift({ t: token, on: q.activo !== false, ed: q.ediciones !== false, f: Date.now() });
   r.sh.getRange(r.fila, COL_PUSH).setValue(JSON.stringify(lista.slice(0, 3)));
   return { push: !!PROP.getProperty('FCM_CUENTA') };
 }
@@ -253,7 +253,10 @@ function pushAviso(u, a, h) {
     if (v[i][4] !== u.hogar || v[i][5] === u.pid) continue;
     let lista = []; try { lista = JSON.parse(v[i][COL_PUSH - 1] || '[]'); } catch (e) { }
     const antes = lista.length;
-    lista = lista.filter(x => !x.on || enviarFCM(x.t, titulo, cuerpo, '#avisos/' + a.id) !== 'borrar');
+    // cuenta editada: abre la cuenta y respeta el interruptor "Cuando … edita una cuenta" (ed)
+    const go = a.tipo === 'edicion' && a.cuentaId ? '#detalle/' + a.cuentaId : '#avisos/' + a.id;
+    const quiere = x => a.tipo === 'edicion' ? (x.ed === undefined ? x.on : x.ed) : x.on;
+    lista = lista.filter(x => !quiere(x) || enviarFCM(x.t, titulo, cuerpo, go) !== 'borrar');
     if (lista.length !== antes) sh.getRange(i + 1, COL_PUSH).setValue(JSON.stringify(lista));
   }
 }
