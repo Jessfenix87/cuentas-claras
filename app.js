@@ -49,7 +49,10 @@ function avisosNuevos(){if(!DB)return 0;return vivos('avisos').filter(a=>a.pid!=
 
 /* ---------- enrutador ---------- */
 function rutaActual(){const h=location.hash.replace(/^#/,'')||'';const [v,...r]=h.split('/');return{v,arg:r.join('/')}}
+let caminoSaltar=false;const CAMINO=[location.hash];addEventListener('hashchange',()=>{const h=location.hash;if(caminoSaltar){caminoSaltar=false;return}if(CAMINO[CAMINO.length-2]===h)CAMINO.pop();else CAMINO.push(h);if(CAMINO.length>50)CAMINO.shift()});
 function ir(h){if(location.hash===h)render();else location.hash=h}
+/* cambia de pantalla sin dejar la anterior en el historial (la flecha vuelve a donde venías) */
+function irSin(h){if(location.hash===h)render();else{CAMINO.pop();CAMINO.push(h);caminoSaltar=true;location.replace(location.pathname+location.search+h)}}
 window.addEventListener('hashchange',()=>render());
 function render(){
   aplicarTema();
@@ -67,6 +70,7 @@ function aplicarTema(){const t=CFG.tema==='auto'?(matchMedia('(prefers-color-sch
 
 /* ---------- eventos (delegados) ---------- */
 const ACT={};
+ACT.irSin=a=>irSin(a.dataset.h);
 ACT.ladoAbrir=()=>{ladoAbierto=true;render()};ACT.ladoCerrar=()=>{ladoAbierto=false;render()};ACT.ladoIr=a=>{ladoAbierto=false;if(location.hash===a.dataset.h)render();else ir(a.dataset.h)};
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-back]');if(b&&history.length>1&&b.dataset.back!=='no'){e.preventDefault();history.back();return}
@@ -215,7 +219,7 @@ VISTAS.inicio=()=>{
   const qcfg=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};
   const nombresQ={q1:`1.ª quincena · del ${qcfg.q1d} al ${qcfg.q1h}`,q2:`2.ª quincena · del ${qcfg.q2d} a fin de mes`,mes:'Mensuales'};
   let html='';
-  const tarjeta=c=>{const x=xs.get(c.id);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini">${esc(iniciales(c.nombre))}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${esc(subLinea(c,x))}</span></span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button>`};
+  const tarjeta=c=>{const x=xs.get(c.id);return`<div class="recw"><button class="recdel" data-act="borrarCuentaSw" data-id="${c.id}" tabindex="-1">Eliminar</button><button class="bill" data-go="#detalle/${c.id}" data-swipe="${c.id}" data-swdel="borrarCuentaSw" aria-label="${esc(c.nombre)}. Desliza a la izquierda para eliminar"><span class="ini">${esc(iniciales(c.nombre))}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${esc(subLinea(c,x))}</span></span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button></div>`};
   if(qui){['q1','q2','mes'].forEach(q=>{const g=list.filter(c=>quincenaDe(c)===q);if(!g.length)return;html+=`<div class="ghead"><b>${nombresQ[q]}</b><span class="small">Total ${fmt(g.reduce((t,c)=>t+c.valor,0))}</span></div>`+g.map(tarjeta).join('')})}
   else html=list.map(tarjeta).join('');
   if(!list.length)html=`<div class="empty">${cs.length?'No hay cuentas en este filtro.':'Aún no hay cuentas en '+ymNombre(mes)+'.<br>Toca <b>+</b> para agregar la primera.'}</div>`;
@@ -278,10 +282,11 @@ VISTAS.detalle=id=>{
   <p class="sec">Historial</p><div class="card hist">${hist}</div>
   <button class="btn d sm" data-act="borrarCuenta" data-id="${c.id}" style="align-self:center;margin-top:8px">Eliminar esta cuenta</button></main>`};
 POST.detalle=()=>{miniaturas();deslizables()};
+POST.inicio=()=>deslizables();
 /* cuentas que se repiten: aviso de la siguiente cuota y botón Terminar */
 function bloqueRepite(c,x){const r=repiteDe(c);if(r==='no'&&!c.fin)return'';
   const sg=siguienteDe(c);let h='';
-  if(x.completo&&sg)h+=`<div class="msg"><b>✓ Pagada. La siguiente ya está lista</b><span>${sg.cuotas?cuotaTexto(sg).replace(/^c/,'C')+' · ':''}pagar hasta ${fDia(sg.limite)} · ${fmt(sg.valor)}</span><button class="btn o sm" style="margin-top:6px" data-go="#detalle/${sg.id}">Ver la siguiente cuota</button></div>`;
+  if(x.completo&&sg)h+=`<div class="msg"><b>✓ Pagada. La siguiente ya está lista</b><span>${sg.cuotas?cuotaTexto(sg).replace(/^c/,'C')+' · ':''}pagar hasta ${fDia(sg.limite)} · ${fmt(sg.valor)}</span><button class="btn o sm" style="margin-top:6px" data-act="irSin" data-h="#detalle/${sg.id}">Ver la siguiente cuota</button></div>`;
   else if(x.completo&&esUltimaCuota(c))h+=`<div class="msg"><b>✓ Pagaste la última cuota (${c.cuota} de ${c.cuotas})</b><span>Esta cuenta ya terminó: no se crean más.</span></div>`;
   if(c.fin)return h+`<div class="card"><b>Esta cuenta ya no se repite</b><p class="hint" style="margin:0">La terminaste: no se crean más cuotas. Si fue un error, edítala y elige otra vez "Cada mes" o "Cada quincena".</p></div>`;
   if(r!=='no'&&!esUltimaCuota(c))h+=`<div class="card"><b>¿Ya terminaste de pagar esta cuenta?</b><p class="hint" style="margin:0">Por ejemplo, si cancelaste el crédito antes. Deja de crearse y queda en el historial.</p><button class="btn d" data-act="terminarSerie" data-id="${c.id}">Terminar: no crear más</button></div>`;
@@ -298,7 +303,7 @@ function deslizables(){document.querySelectorAll('[data-swipe]').forEach(el=>{le
   el.addEventListener('pointermove',e=>{if(x0===null)return;dx=e.clientX-x0+(abierto?-W:0);if(Math.abs(e.clientX-x0)>8)swipeHecho=true;el.style.transform=`translateX(${Math.max(-W-20,Math.min(0,dx))}px)`});
   const fin=()=>{if(x0===null)return;x0=null;el.style.transition='transform .2s';abierto=dx<-W/2;swipeAbierto=abierto;el.style.transform=abierto?`translateX(${-W}px)`:'';el.closest('.recw').querySelector('.recdel').tabIndex=abierto?0:-1;setTimeout(()=>{swipeHecho=false},50)};
   el.addEventListener('pointerup',fin);el.addEventListener('pointercancel',fin);
-  el.addEventListener('keydown',e=>{if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();ACT.borrarRecibo({dataset:{id:el.dataset.swipe}})}})})}
+  el.addEventListener('keydown',e=>{if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();ACT[el.dataset.swdel||'borrarRecibo']({dataset:{id:el.dataset.swipe}})}})})}
 ACT.borrarRecibo=a=>{swipeAbierto=false;const r=porId('recibos',a.dataset.id);if(!r)return;r.borrado=true;guardar('recibos',r);render();
   toast('Comprobante eliminado',6000,{texto:'Deshacer',fn:()=>{r.borrado=false;guardar('recibos',r);render();toast('Comprobante recuperado')}})};
 async function miniaturas(){for(const el of document.querySelectorAll('[data-thumb]')){const r=porId('recibos',el.dataset.thumb);if(!r||/pdf/.test(r.mime))continue;const b=await idb.get(r.id).catch(()=>null);if(b){const u=URL.createObjectURL(b);el.innerHTML=`<img src="${u}" alt="">`}}}
@@ -308,15 +313,21 @@ ACT.devolver=async a=>{const c=porId('cuentas',a.dataset.id),de=a.dataset.de,par
   const p={id:uid(),cuentaId:c.id,pid:de,para,tipo:'devolucion',valor:v,fecha:hoyISO(),creadoPor:yo().id};guardar('pagos',p);
   guardar('avisos',{id:uid(),tipo:'devolucion',pid:de,cuentaId:c.id,t1:`${T(de)} le devolvió a ${T(para)} su parte de ${c.nombre}: ${fmt(v)}`,t2:'Ya nadie debe nada en este pago.',tag:'Devolución',fecha:Date.now()});
   toast('Devolución registrada');render()};
-ACT.borrarCuenta=async a=>{const c=porId('cuentas',a.dataset.id);
-  /* si se repite, se borra toda la serie: esta cuota y las demás sin pagos; las pagadas quedan en el historial y la serie se detiene */
-  const serie=c.serie?vivos('cuentas').filter(o=>o.serie===c.serie):[c];
-  const quitar=serie.filter(o=>o.id===c.id||!calc(o).completo),quedan=serie.filter(o=>!quitar.includes(o));
+/* eliminar una cuenta: si se repite, se van también sus otras cuotas sin pagar completas; las pagadas quedan en el historial y la serie se detiene */
+function planBorrado(c){const serie=c.serie?vivos('cuentas').filter(o=>o.serie===c.serie):[c];
+  const quitar=serie.filter(o=>o.id===c.id||!calc(o).completo),quedan=serie.filter(o=>!quitar.includes(o));return{quitar,quedan}}
+function borrarCuentaYa(c){const {quitar,quedan}=planBorrado(c);const antes=[];const guarda=(col,r)=>{antes.push([col,r,r.borrado,r.fin])};
+  quitar.forEach(o=>{guarda('cuentas',o);o.borrado=true;o.fin=true;guardar('cuentas',o,{silencio:true});
+    vivos('pagos').filter(p=>p.cuentaId===o.id).forEach(p=>{guarda('pagos',p);p.borrado=true;guardar('pagos',p,{silencio:true})});
+    vivos('recibos').filter(r=>r.cuentaId===o.id).forEach(r=>{guarda('recibos',r);r.borrado=true;guardar('recibos',r,{silencio:true})})});
+  quedan.forEach(o=>{guarda('cuentas',o);o.fin=true;guardar('cuentas',o,{silencio:true})});programarSync();
+  return()=>{antes.forEach(([col,r,bo,fi])=>{r.borrado=bo;if(fi===undefined)delete r.fin;else r.fin=fi;guardar(col,r,{silencio:true})});programarSync()}}
+ACT.borrarCuenta=async a=>{const c=porId('cuentas',a.dataset.id);const {quitar,quedan}=planBorrado(c);
   const extra=quitar.length===2?' También se quita la otra cuota sin pagar de esta cuenta.':quitar.length>2?' También se quitan las otras '+(quitar.length-1)+' cuotas sin pagar de esta cuenta.':'';
   if(!(await confirmar('¿Eliminar '+c.nombre+'?','Se quita de la lista con sus pagos y recibos.'+extra+(repiteDe(c)!=='no'?' No se crearán más.':'')+(quedan.length?' Las cuotas pagadas completas quedan en el historial.':''),'Eliminar',{peligro:true})))return;
-  quitar.forEach(o=>{o.borrado=true;o.fin=true;guardar('cuentas',o,{silencio:true});vivos('pagos').filter(p=>p.cuentaId===o.id).forEach(p=>{p.borrado=true;guardar('pagos',p,{silencio:true})});vivos('recibos').filter(r=>r.cuentaId===o.id).forEach(r=>{r.borrado=true;guardar('recibos',r,{silencio:true})})});
-  quedan.forEach(o=>{o.fin=true;guardar('cuentas',o,{silencio:true})});programarSync();
-  toast('Cuenta eliminada');ir('#inicio')};
+  const deshacer=borrarCuentaYa(c);ir('#inicio');toast('Cuenta eliminada',6000,{texto:'Deshacer',fn:()=>{deshacer();render();toast(c.nombre+' recuperada')}})};
+ACT.borrarCuentaSw=a=>{swipeAbierto=false;const c=porId('cuentas',a.dataset.id);if(!c)return;const deshacer=borrarCuentaYa(c);render();
+  toast(c.nombre+' eliminada',6000,{texto:'Deshacer',fn:()=>{deshacer();render();toast(c.nombre+' recuperada')}})};
 ACT.adjPago=async a=>{const f=await elegirComprobante();if(!f)return;await guardarRecibo(f,a.dataset.c,a.dataset.p);toast('Comprobante guardado en ese pago');render()};
 function elegirComprobante(){return new Promise(ok=>{const s=hoja(`<h3>Agregar comprobante</h3><button class="btn p" data-k="f">Tomar foto</button><button class="btn o" data-k="g">Elegir de la galería</button><button class="btn o" data-k="p">Elegir PDF</button><button class="btn o" data-k="x">Cancelar</button>`);
   s.onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;cerrarHoja();if(k==='x')return ok(null);ok(await pedirArchivo(k==='p'?'application/pdf':'image/*',k==='f'))}})}
@@ -376,7 +387,9 @@ ACT.pGuardar=async a=>{const r=calcPago();if(!r)return;if(!(r.valor>0))return to
   guardar('avisos',{id:uid(),tipo:'pago',pid:r.q,cuentaId:r.c.id,t1:r.t1,t2:r.t2,tag:r.tag,fecha:Date.now(),privado:!r.c.compartida,recibo:(F.archivos||[]).length>0});
   LEIDOS[DB.avisos[DB.avisos.length-1].id]=1;store.set('cc-leidos',LEIDOS);
   if(rutaActual().v==='elegir')limpiarCompartidos();
-  toast(r.c.compartida?'Pago guardado. Se le avisa a '+nombreDe(r.o.id)+'.':'Pago guardado.');ir('#detalle/'+r.c.id)};
+  toast(r.c.compartida?'Pago guardado. Se le avisa a '+nombreDe(r.o.id)+'.':'Pago guardado.');
+  /* volver al detalle sin dejar el formulario de pago en el historial (la flecha no regresa al formulario) */
+  const {v,arg}=rutaActual();if(v==='pagar'&&arg===r.c.id&&history.length>1&&CAMINO[CAMINO.length-2]==='#detalle/'+r.c.id)history.back();else irSin('#detalle/'+r.c.id)};
 async function cargarCompartidos(){try{const c=await caches.open('cc-compartido');const ks=await c.keys();const fs=[];for(const k of ks){const r=await c.match(k);const b=await r.blob();fs.push(new File([b],decodeURIComponent(r.headers.get('X-Nombre')||'comprobante'),{type:b.type}))}return fs}catch(e){return[]}}
 async function limpiarCompartidos(){try{await caches.delete('cc-compartido')}catch(e){}}
 
@@ -556,7 +569,8 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
     <li>🧭 <b>Barra lateral</b>: toca la pestaña verde del borde derecho para ir a Inicio, Calendario, Resumen, Avisos, Registrar pago, Nueva cuenta o el Menú desde cualquier pantalla.</li>
-    <li>📅 El Calendario muestra <b>cómo se paga</b> cada cuenta, por ejemplo "Cada mes · se paga en la 1.ª quincena".</li></ul></details>
+    <li>📅 El Calendario muestra <b>cómo se paga</b> cada cuenta, por ejemplo "Cada mes · se paga en la 1.ª quincena".</li>
+    <li>Arreglo 1: en Inicio, <b>desliza una cuenta a la izquierda</b> para eliminarla (con Deshacer). La flecha de atrás ya no te devuelve a la cuota anterior ni al formulario de pago.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};

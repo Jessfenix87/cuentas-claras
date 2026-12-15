@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 1.3.0 arreglo 1 · 15/12/2026
+- Inicio: deslizar una cuenta a la izquierda muestra "Eliminar" (con Deshacer). Quita también sus otras cuotas sin pagar; las pagadas quedan. "Eliminar esta cuenta" en el detalle ahora también tiene Deshacer.
+- Flecha de atrás: "Ver la siguiente cuota" y guardar un pago ya no dejan la pantalla anterior en el historial; la flecha vuelve a donde venías.
+
 ## 1.3.0 · 15/12/2026
 - **Barra lateral** a la derecha (pestaña en el borde) con todas las secciones, disponible en todas las pantallas.
 - **Calendario**: etiqueta con el modo de pago de cada cuenta (Cada mes · se paga en la 1.ª/2.ª quincena, Cada quincena, Una vez).
