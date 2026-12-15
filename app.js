@@ -530,7 +530,10 @@ VISTAS.avisos=()=>{
    ${perm==='default'?`<div class="card"><b>Activa las notificaciones</b><p class="hint">Para enterarte cuando ${esc(otro().nombre)} pague y de tus fechas límite.</p><button class="btn p sm" data-act="permiso">Activar</button></div>`:''}
    ${prox.length?`<p class="sec">Próximos a vencer</p>${prox.map(c=>{const x=calc(c);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${x.k==='vencida'?'Venció el '+fDia(c.limite):dias(hoy,c.limite)===0?'Vence hoy':'Faltan '+dias(hoy,c.limite)+' días · '+fDia(c.limite)}</span></span>${chip(x.k)}</button>`}).join('')}`:''}
    ${lista.length?'<p class="hint" style="margin:0">Toca un aviso para ver el detalle y su comprobante · desliza ← para eliminarlo.</p>':''}${html}</main>${tabs('avisos')}`};
-POST.avisos=()=>{deslizables();let n=0;vivos('avisos').forEach(a=>{if(!LEIDOS[a.id]){LEIDOS[a.id]=1;n++}});if(n){store.set('cc-leidos',LEIDOS);const b=document.querySelector('nav .badge');if(b)b.remove()}};
+POST.avisos=()=>{deslizables();abrirAvisoDeRuta();let n=0;vivos('avisos').forEach(a=>{if(!LEIDOS[a.id]){LEIDOS[a.id]=1;n++}});if(n){store.set('cc-leidos',LEIDOS);const b=document.querySelector('nav .badge');if(b)b.remove()}};
+/* #avisos/ID (al tocar una notificación): abre la vista previa de ese aviso; si aún no llegó, sincroniza primero */
+function abrirAvisoDeRuta(){const {arg}=rutaActual();if(!arg)return;history.replaceState(null,'',location.pathname+'#avisos');
+  const abrir=()=>{if(porId('avisos',arg))ACT.verAviso({dataset:{id:arg}})};if(porId('avisos',arg))setTimeout(abrir,60);else if(enNube())sincronizar({forzar:true}).then(abrir)}
 function reciboDeAviso(a){const rs=vivos('recibos');if(a.pagoId)return rs.find(r=>r.pagoId===a.pagoId);if(!a.recibo)return null;const d=isoOf(new Date(a.fecha));return rs.find(r=>r.cuentaId===a.cuentaId&&r.pid===a.pid&&r.fecha===d)}
 ACT.verAviso=a=>{if(swipeHecho)return;const av=porId('avisos',a.dataset.id);if(!av)return;const c=porId('cuentas',av.cuentaId);const r=reciboDeAviso(av);const p=av.pagoId?porId('pagos',av.pagoId):null;const f=new Date(av.fecha);
   hoja(`<div class="line"><span class="chip k-pagado">${esc(av.tag)}</span><span class="small">${f.getDate()} de ${MESES[f.getMonth()]} · ${pad(f.getHours())}:${pad(f.getMinutes())}</span></div>
@@ -733,7 +736,7 @@ ACT.segHuella=async()=>{if(CFG.huella){CFG.huella=null;saveCfg();render();return
 ACT.nOtro=()=>{CFG.notifOtro=!CFG.notifOtro;saveCfg();render()};
 ACT.nRecs=()=>{CFG.notifRec=!CFG.notifRec;saveCfg();render()};
 ACT.probarNotif=async()=>{if(!('Notification' in window))return toast('Este navegador no permite notificaciones.');if(Notification.permission!=='granted'){await Notification.requestPermission()}
-  if(Notification.permission==='granted'){notificar('Cuentas Claras','Así te llegarán los avisos.');toast('Notificación enviada')}else toast('Las notificaciones están bloqueadas en este navegador.')};
+  if(Notification.permission==='granted'){notificar('Cuentas Claras','Así te llegarán los avisos.',{go:'#avisos'});toast('Notificación enviada')}else toast('Las notificaciones están bloqueadas en este navegador.')};
 ACT.syncYa=async a=>{a.disabled=true;a.innerHTML='<span class="spin"></span>';const ok=await sincronizar({forzar:true});toast(ok?'Sincronizado':'No se pudo sincronizar. Revisa tu internet.');render()};
 ACT.guardarNube=async()=>{const u=$('#nubeUrl').value.trim();if(u&&!/^https:\/\/script\.google(usercontent)?\.com\//.test(u))return toast('La dirección debe ser de script.google.com');CFG.nubeUrl=u;saveCfg();
   if(!u)return toast('Dirección borrada');try{await api('estado');toast('Conexión con la nube ✓')}catch(e){toast(errorTexto(e))}render()};

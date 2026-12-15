@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.1.0',ARREGLO=0,FECHA_VERSION='15/12/2026';
+const VERSION='2.1.0',ARREGLO=1,FECHA_VERSION='15/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -213,7 +213,7 @@ async function sincronizar({forzar}={}){
         if(i<0){a.push(rec);if(col==='avisos'&&rec.pid!==SES.pid&&!rec.privado)nuevosAvisos.push(rec)}
         else if(!COLA[col+':'+rec.id]||rec.mod>=a[i].mod)a[i]=rec}}
     CFG.ultimoSync=res.ahora;saveCfg();store.set('cc-cola',COLA);saveDB();
-    if(nuevosAvisos.length&&CFG.notifOtro&&CFG.ultimoSyncPrevio)nuevosAvisos.slice(-3).forEach(a=>notificar(textoPlano(a.t1),textoPlano(a.t2),{go:'#detalle/'+a.cuentaId}));
+    if(nuevosAvisos.length&&CFG.notifOtro&&CFG.ultimoSyncPrevio)nuevosAvisos.slice(-3).forEach(a=>notificar(textoPlano(a.t1),textoPlano(a.t2),{go:'#avisos/'+a.id,aviso:a.id}));
     CFG.ultimoSyncPrevio=1;saveCfg();
     await subirRecibosPendientes();
     asegurarRecurrentes();
