@@ -467,7 +467,7 @@ VISTAS.calendario=()=>{
   <main><div class="cal">${['L','M','M','J','V','S','D'].map(d=>`<span class="h">${d}</span>`).join('')}${cells}</div>
   <div class="legend"><span><i class="c-pagado"></i>Pagado</span><span><i class="c-acerca"></i>Se acerca</span><span><i class="c-pendiente"></i>Pendiente</span><span><i class="c-vencida"></i>Vencida</span><span><i style="border:2px dashed var(--sub);border-radius:3px"></i>Corte</span></div>
   <p class="sec">${pISO(sel).getDate()} de ${MESES[pISO(sel).getMonth()]}</p>
-  ${delDia.map(c=>{const x=calc(c);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini">${esc(iniciales(c.nombre))}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${c.limite===sel?'Pagar hasta hoy':'Fecha de corte'} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}</span></span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button>`}).join('')||'<div class="empty">No hay cuentas este día.</div>'}
+  ${delDia.map(c=>{const x=calc(c);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini">${esc(iniciales(c.nombre))}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${c.limite===sel?(sel===hoy?'Pagar hasta hoy':'Pagar hasta este día'):'Fecha de corte'} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}</span></span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button>`}).join('')||'<div class="empty">No hay cuentas este día.</div>'}
   </main>${tabs('calendario')}`};
 ACT.cMes=a=>{F.mes=ymAdd(F.mes||ymHoy(),+a.dataset.d);F.dia=F.mes+'-01';render()};
 ACT.cDia=a=>{F.dia=a.dataset.d;render()};
@@ -548,7 +548,8 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
     <li>👤 Nueva forma de dividir: <b>"La paga una persona"</b>. Eliges quién la paga; la otra persona la ve y recibe los avisos, pero no aporta ni debe nada.</li>
     <li>Se quita "Valor fijo" para cuentas nuevas (las que ya lo usan siguen igual). Para partes desiguales usa Porcentaje.</li>
-    <li>Arreglo 1: las cuotas sobrantes de una cuenta eliminada ya no aparecen en "Registrar pago" ni al guardar un recibo.</li></ul></details>
+    <li>Arreglo 1: las cuotas sobrantes de una cuenta eliminada ya no aparecen en "Registrar pago" ni al guardar un recibo.</li>
+    <li>Arreglo 2: la siguiente cuota ya no desaparece (la que se perdió vuelve sola). El texto ya no se selecciona al tocarlo.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};

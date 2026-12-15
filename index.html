@@ -18,7 +18,8 @@
 html[data-theme=dark]{--ink:#E8EDF5;--sub:#9AA7BD;--bg:#0E1512;--card:#18221E;--line:#2E3A35;--soft:#22302A;--seg:#22302A;--okb:#1D3B2A;--okt:#8FE0AE;--pb:#26322D;--pt:#C3CDDB;--wb:#3E3017;--wt:#F3C979;--bb:#43201F;--bt:#F4A3A3;--sh:0 1px 2px rgba(0,0,0,.4)}
 html{font-size:var(--fs)}
 *{box-sizing:border-box}
-body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#DCE2E0;color:var(--ink);-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#DCE2E0;color:var(--ink);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 html[data-theme=dark] body{background:#060A08}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font-family:inherit;font-size:1rem;color:inherit}

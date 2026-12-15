@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='1.2.0',ARREGLO=1,FECHA_VERSION='15/12/2026';
+const VERSION='1.2.0',ARREGLO=2,FECHA_VERSION='15/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -128,22 +128,25 @@ function siguienteDe(c){if(!c.serie)return null;return vivos('cuentas').filter(o
 /* limpieza: si una cuota de una cuenta que se repite fue eliminada, las cuotas de esa misma cuenta
    con fecha posterior y sin ningún pago son sobrantes (versiones anteriores solo borraban una) */
 function limpiarHuerfanas(){
-  if(!DB)return 0;const bor={};(DB.cuentas||[]).forEach(c=>{if(c.borrado&&c.serie&&(!bor[c.serie]||c.limite<bor[c.serie]))bor[c.serie]=c.limite});
-  let n=0;vivos('cuentas').forEach(c=>{if(!c.serie||!bor[c.serie]||c.fin===false||!(c.limite>bor[c.serie]))return;
-    if(vivos('pagos').some(p=>p.cuentaId===c.id))return;c.borrado=true;c.fin=true;guardar('cuentas',c,{silencio:true});n++});
+  /* solo cuenta como sobrante la cuota que YA existía cuando se borró la otra (creada antes del borrado);
+     las cuotas que la app crea después (al pagar) son legítimas */
+  if(!DB)return 0;const bor={};(DB.cuentas||[]).forEach(c=>{if(c.borrado&&!c.limpiada&&c.serie)(bor[c.serie]=bor[c.serie]||[]).push(c)});
+  let n=0;vivos('cuentas').forEach(c=>{if(!c.serie||!bor[c.serie]||c.fin===false)return;
+    if(!bor[c.serie].some(b=>c.limite>b.limite&&(c.creada||0)<=(b.mod||0)))return;
+    if(vivos('pagos').some(p=>p.cuentaId===c.id))return;c.borrado=true;c.limpiada=true;guardar('cuentas',c,{silencio:true});n++});
   return n}
 function asegurarRecurrentes(){
   if(!DB)return;const lh=limpiarHuerfanas();if(lh)programarSync();const hoy=hoyISO(),hoyM=ymHoy();const series={};
   vivos('cuentas').forEach(c=>{if(!c.serie)return;const s=series[c.serie];if(!s||c.limite>s.limite)series[c.serie]=c});
   /* una serie con alguna cuota eliminada después de la última viva no vuelve a crear cuotas */
-  const borradas={};(DB.cuentas||[]).forEach(c=>{if(c.borrado&&c.serie&&(!borradas[c.serie]||c.limite>borradas[c.serie]))borradas[c.serie]=c.limite});
+  const borradas={};(DB.cuentas||[]).forEach(c=>{if(c.borrado&&c.recurrente===false&&c.serie&&(!borradas[c.serie]||c.limite>borradas[c.serie]))borradas[c.serie]=c.limite});
   let n=0;
   Object.values(series).forEach(u=>{if(borradas[u.serie]&&borradas[u.serie]>=u.limite&&u.fin!==false)return;let ult=u;let guard=0;
     const toca=c=>{const r=repiteDe(c);if(r==='no'||c.fin||!c.limite||esUltimaCuota(c))return false;
       if(calc(c).completo)return true;return r==='mes'?ym(c.limite)<hoyM:c.limite<hoy};
     while(toca(ult)&&guard++<48){
       const r=repiteDe(ult),sg=siguienteFecha(ult);const id=ult.serie+'-'+(r==='mes'?ym(sg.limite):sg.limite);
-      const ya=porId('cuentas',id);if(ya){if(ya.borrado)break;ult=ya;continue}
+      const ya=porId('cuentas',id);if(ya){if(ya.borrado&&!ult.fin&&(ya.limpiada||(ya.recurrente!==false&&repiteDe(ya)!=='no'))&&!(DB.pagos||[]).some(p=>p.cuentaId===ya.id)){/* la quitó la limpieza (1.2.0 arreglo 1 la quitaba de más): vuelve */ya.borrado=false;ya.limpiada=false;ya.fin=false;guardar('cuentas',ya,{silencio:true});n++}else if(ya.borrado)break;ult=ya;continue}
       const nc=Object.assign({},ult,{id,limite:sg.limite,corte:sg.corte||'',creadoPor:ult.creadoPor,creada:Date.now()});delete nc.borrado;
       if(ult.cuotas)nc.cuota=(ult.cuota||1)+1;
       if(r==='quincena'){nc.diaQ=diaAncla(ult);nc.periodo='quincenal';nc.quincena=pISO(sg.limite).getDate()<=15?1:2}
