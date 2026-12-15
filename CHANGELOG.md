@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 1.2.0 · 15/12/2026
+- Cuentas compartidas: nueva división **"La paga una persona"** (se elige quién). La otra persona la ve y recibe los avisos, pero no aporta ni queda debiendo. Al registrar el pago no se pregunta cómo se divide.
+- Se quita **"Valor fijo"** para cuentas nuevas (las existentes siguen funcionando). Excel: "Parte de cada uno" acepta "solo Nombre".
+
 ## 1.1.0 arreglo 1 · 15/12/2026
 - Al eliminar una cuenta que se repite, se quitan también sus otras cuotas sin pagos (antes quedaba otra cuota de la misma cuenta, p. ej. la del mes anterior, y parecía que la eliminada volvía). La cuenta deja de repetirse; las cuotas pagadas quedan en el historial.
 

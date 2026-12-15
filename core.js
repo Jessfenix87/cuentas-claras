@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='1.1.0',ARREGLO=1,FECHA_VERSION='15/12/2026';
+const VERSION='1.2.0',ARREGLO=0,FECHA_VERSION='15/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -82,6 +82,7 @@ const dotCls=pid=>pIdx(pid)===0?'dotJ':'dotB';
 function parte(c,pid){
   if(!c.compartida)return c.duenio===pid?c.valor:0;
   const d=c.division||{tipo:'mitad'};let p1;
+  if(d.tipo==='una')return pid===d.quien?c.valor:0;
   if(d.tipo==='porc')p1=Math.round(c.valor*(+d.a||0)/100);else if(d.tipo==='fijo')p1=Math.min(c.valor,+d.a||0);else p1=Math.round(c.valor/2);
   return pIdx(pid)===0?p1:c.valor-p1}
 function calc(c){
@@ -101,7 +102,7 @@ function calc(c){
   const ult=pagos.map(p=>p.fecha).sort().pop();
   return{pagos:ps,ap,total,completo,falta,deudas,k,ult,resta:Math.max(0,c.valor-total)}}
 const ESTADO={pagado:'Pagado',pendiente:'Pendiente',acerca:'Se acerca',vencida:'Vencida'};
-function subLinea(c,x){const quien=(c.compartida?'Compartida':(c.duenio===yo().id?'Solo mía':'Solo de '+nombreDe(c.duenio)))+(c.cuotas?' · '+cuotaTexto(c):'');
+function subLinea(c,x){const quien=(c.compartida?(c.division&&c.division.tipo==='una'?'Compartida · la paga '+(c.division.quien===yo().id?'tú':nombreDe(c.division.quien)):'Compartida'):(c.duenio===yo().id?'Solo mía':'Solo de '+nombreDe(c.duenio)))+(c.cuotas?' · '+cuotaTexto(c):'');
   if(x.k==='pagado')return quien+(x.ult?' · pagado el '+fDia(x.ult):' · pagado');
   if(x.k==='vencida')return quien+' · venció el '+fDia(c.limite);
   const f=Object.values(x.falta).reduce((a,b)=>a+b,0);
