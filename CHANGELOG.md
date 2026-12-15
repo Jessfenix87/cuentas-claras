@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.3.0 arreglo 1 · 15/12/2026
+- APK: los archivos descargados (recibos en .zip, Excel, copias) se guardan en **Descargas › Cuentas Claras**, la carpeta que muestra cualquier app de Archivos. La app revisa que el archivo quedó escrito antes de decir "Guardado" y el aviso trae el botón **Compartir** para abrirlo. Si no se puede, prueba en Documentos y, si tampoco, abre el menú Compartir.
+
 ## 2.3.0 · 15/12/2026
 - **Aviso cuando la otra persona edita una cuenta compartida**: los dos pueden seguir editando, y al guardar le llega al otro un solo aviso con todo lo que cambió, antes → ahora (ej.: "Vane cambió el valor de Internet: $ 95.000 → $ 100.000"; si cambian varias cosas van juntas). Llega como push igual que los pagos, aparece en Avisos con su vista previa y al tocar la notificación abre la cuenta.
 - Ajustes › Notificaciones: nuevo interruptor "Cuando … edita una cuenta".

@@ -8,6 +8,7 @@ document.documentElement.classList.add('nativo');
 const conPush=/\bCCPush\b/.test(navigator.userAgent)&&!!P.PushNotifications;
 const b64de=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
 const num=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%2000000000||1};
+const pad2=n=>String(n).padStart(2,'0');
 const limpio=n=>String(n||'archivo').replace(/[\\/:*?"<>|]+/g,'_');
 const aviso=t=>{try{toast(t)}catch(e){}};
 /* addListener de Capacitor (sin @capacitor/core) devuelve {remove}, no una promesa: nunca encadenar .catch */
@@ -80,8 +81,17 @@ navigator.share=async d=>{d=d||{};const files=[];for(const f of d.files||[])file
   try{await P.Share.share({title:d.title,text:d.text,url:d.url,files:files.length?files:undefined,dialogTitle:'Compartir'})}
   catch(e){if(/cancel/i.test(String(e&&e.message)))throw new DOMException('Cancelado','AbortError');throw e}};
 /* descargar(): Documentos › Cuentas Claras; si no se puede, el menú de compartir */
-async function guardarArchivo(blob,nombre){nombre=limpio(nombre);
-  try{await P.Filesystem.writeFile({path:'Cuentas Claras/'+nombre,data:await b64de(blob),directory:'DOCUMENTS',recursive:true});aviso('Guardado en Documentos › Cuentas Claras');return}catch(e){}
+/* descargar(): Descargas › Cuentas Claras (la carpeta que todos los celulares muestran); si no, Documentos; si no, compartir.
+   Se revisa que el archivo quedó escrito antes de decir "Guardado". */
+async function guardarArchivo(blob,nombre){nombre=limpio(nombre);const data=await b64de(blob);
+  const conHora=n=>{const i=n.lastIndexOf('.'),h=new Date(),t=' '+pad2(h.getHours())+'-'+pad2(h.getMinutes())+'-'+pad2(h.getSeconds());return i>0?n.slice(0,i)+t+n.slice(i):n+t};
+  for(const [directory,base,donde] of [['EXTERNAL_STORAGE','Download/Cuentas Claras/','Descargas › Cuentas Claras'],['DOCUMENTS','Cuentas Claras/','Documentos › Cuentas Claras']]){
+    for(const n of [nombre,conHora(nombre)]){try{
+      const r=await P.Filesystem.writeFile({path:base+n,data,directory,recursive:true});
+      const st=await P.Filesystem.stat({path:base+n,directory});if(!(+st.size>0))throw new Error('vacío');
+      const uri=r.uri||st.uri;
+      try{toast('Guardado en '+donde+': '+n,8000,{texto:'Compartir',fn:()=>P.Share.share({files:[uri],dialogTitle:'Abrir o compartir'}).catch(()=>{})})}catch(e){aviso('Guardado en '+donde)}
+      return}catch(e){}}}
   try{await navigator.share({files:[new File([blob],nombre,{type:blob.type||'application/octet-stream'})]})}catch(e){}}
 const clicOriginal=HTMLAnchorElement.prototype.click;
 HTMLAnchorElement.prototype.click=function(){const h=this.href||'';
