@@ -31,6 +31,14 @@ function confirmar(titulo,texto,si,{peligro}={}){return new Promise(ok=>{const s
 function bar(titulo,atras='#inicio',extra=''){return`<div class="bar"><a class="ib" href="${atras}" data-back aria-label="Volver">${I.back}</a><h1>${esc(titulo)}</h1>${extra}</div>`}
 function tabs(on){const n=avisosNuevos();const t=(h,ic,l,k)=>`<a href="${h}" class="${on===k?'on':''}" ${on===k?'aria-current="page"':''}>${ic}${l}${k==='avisos'&&n?`<span class="badge" aria-label="${n} nuevos">${n}</span>`:''}</a>`;
   return`<nav class="tabs" aria-label="Secciones">${t('#inicio',I.home,'Inicio','inicio')}${t('#calendario',I.cal,'Calendario','calendario')}${t('#resumen',I.res,'Resumen','resumen')}${t('#avisos',I.bell,'Avisos','avisos')}</nav>`}
+/* barra lateral derecha: una pestaña en el borde abre el panel con todas las secciones */
+let ladoAbierto=false;
+function lateral(v){const n=avisosNuevos();const it=(h,ic,l,k)=>`<a href="${h}" data-act="ladoIr" data-h="${h}" class="${v===k?'on':''}">${ic}<span>${l}</span>${k==='avisos'&&n?`<span class="badge">${n}</span>`:''}</a>`;
+  return`<button class="lado-tab" data-act="ladoAbrir" aria-label="Abrir secciones" aria-expanded="${ladoAbierto}">‹</button>
+  <div class="lado-fondo" data-act="ladoCerrar" ${ladoAbierto?'':'hidden'}></div>
+  <nav class="lado ${ladoAbierto?'on':''}" aria-label="Secciones"><b class="lado-t">Ir a</b>
+   ${it('#inicio',I.home,'Inicio','inicio')}${it('#calendario',I.cal,'Calendario','calendario')}${it('#resumen',I.res,'Resumen','resumen')}${it('#avisos',I.bell,'Avisos','avisos')}
+   <hr>${it('#pagar','<span class="lado-i">$</span>','Registrar pago','pagar')}${it('#nueva','<span class="lado-i">+</span>','Nueva cuenta','nueva')}${it('#menu',I.gear,'Menú','menu')}</nav>`}
 const sw=(on,act,lab)=>`<button type="button" class="sw ${on?'on':''}" role="switch" aria-checked="${on}" aria-label="${esc(lab)}" data-act="${act}"><i></i></button>`;
 const chip=k=>`<span class="chip k-${k}">${ESTADO[k]}</span>`;
 const avatar=(pid,cls='')=>`<span class="av ${dotCls(pid)} ${cls}">${esc(iniDe(pid))}</span>`;
@@ -51,7 +59,7 @@ function render(){
   else if(!CFG.accesoListo)v='acceso';
   else if(entrada.includes(v)||!v||!VISTAS[v])v='inicio';
   const clave=v+'/'+arg;if(clave!==vistaActual){F={};vistaActual=clave;window.scrollTo(0,0)}
-  const html=VISTAS[v](arg);$('#app').innerHTML=html;
+  const html=VISTAS[v](arg);$('#app').innerHTML=html+(SES&&DB&&CFG.accesoListo&&!entrada.includes(v)&&v!=='acceso'?lateral(v):'');
   const post=POST[v];if(post)post(arg);
   document.title=(v==='inicio'?'':cap(v)+' · ')+'Cuentas Claras';}
 function refrescar(){if(swipeAbierto)return;const {v}=rutaActual();if(['nueva','pagar','elegir','importar','ajustes','entrar','crear','invitado','acceso'].includes(v))return;const y=window.scrollY;render();window.scrollTo(0,y)}
@@ -59,6 +67,7 @@ function aplicarTema(){const t=CFG.tema==='auto'?(matchMedia('(prefers-color-sch
 
 /* ---------- eventos (delegados) ---------- */
 const ACT={};
+ACT.ladoAbrir=()=>{ladoAbierto=true;render()};ACT.ladoCerrar=()=>{ladoAbierto=false;render()};ACT.ladoIr=a=>{ladoAbierto=false;if(location.hash===a.dataset.h)render();else ir(a.dataset.h)};
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-back]');if(b&&history.length>1&&b.dataset.back!=='no'){e.preventDefault();history.back();return}
   const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]){e.preventDefault();ACT[a.dataset.act](a,e)}
@@ -467,7 +476,7 @@ VISTAS.calendario=()=>{
   <main><div class="cal">${['L','M','M','J','V','S','D'].map(d=>`<span class="h">${d}</span>`).join('')}${cells}</div>
   <div class="legend"><span><i class="c-pagado"></i>Pagado</span><span><i class="c-acerca"></i>Se acerca</span><span><i class="c-pendiente"></i>Pendiente</span><span><i class="c-vencida"></i>Vencida</span><span><i style="border:2px dashed var(--sub);border-radius:3px"></i>Corte</span></div>
   <p class="sec">${pISO(sel).getDate()} de ${MESES[pISO(sel).getMonth()]}</p>
-  ${delDia.map(c=>{const x=calc(c);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini">${esc(iniciales(c.nombre))}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${c.limite===sel?(sel===hoy?'Pagar hasta hoy':'Pagar hasta este día'):'Fecha de corte'} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}</span></span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button>`}).join('')||'<div class="empty">No hay cuentas este día.</div>'}
+  ${delDia.map(c=>{const x=calc(c);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini">${esc(iniciales(c.nombre))}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${c.limite===sel?(sel===hoy?'Pagar hasta hoy':'Pagar hasta este día'):'Fecha de corte'} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}</span>${modoPago(c)?`<span class="modo">${modoPago(c)}</span>`:''}</span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button>`}).join('')||'<div class="empty">No hay cuentas este día.</div>'}
   </main>${tabs('calendario')}`};
 ACT.cMes=a=>{F.mes=ymAdd(F.mes||ymHoy(),+a.dataset.d);F.dia=F.mes+'-01';render()};
 ACT.cDia=a=>{F.dia=a.dataset.d;render()};
@@ -546,10 +555,8 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li>👤 Nueva forma de dividir: <b>"La paga una persona"</b>. Eliges quién la paga; la otra persona la ve y recibe los avisos, pero no aporta ni debe nada.</li>
-    <li>Se quita "Valor fijo" para cuentas nuevas (las que ya lo usan siguen igual). Para partes desiguales usa Porcentaje.</li>
-    <li>Arreglo 1: las cuotas sobrantes de una cuenta eliminada ya no aparecen en "Registrar pago" ni al guardar un recibo.</li>
-    <li>Arreglo 2: la siguiente cuota ya no desaparece (la que se perdió vuelve sola). El texto ya no se selecciona al tocarlo.</li></ul></details>
+    <li>🧭 <b>Barra lateral</b>: toca la pestaña verde del borde derecho para ir a Inicio, Calendario, Resumen, Avisos, Registrar pago, Nueva cuenta o el Menú desde cualquier pantalla.</li>
+    <li>📅 El Calendario muestra <b>cómo se paga</b> cada cuenta, por ejemplo "Cada mes · se paga en la 1.ª quincena".</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};

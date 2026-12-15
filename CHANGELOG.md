@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 1.3.0 · 15/12/2026
+- **Barra lateral** a la derecha (pestaña en el borde) con todas las secciones, disponible en todas las pantallas.
+- **Calendario**: etiqueta con el modo de pago de cada cuenta (Cada mes · se paga en la 1.ª/2.ª quincena, Cada quincena, Una vez).
+
 ## 1.2.0 arreglo 2 · 15/12/2026
 - La siguiente cuota desaparecía: la limpieza del arreglo 1 trataba como sobrante cualquier cuota posterior a una eliminada, incluso las nuevas creadas al pagar. Ahora solo limpia las que ya existían cuando se eliminó la otra, y las cuotas que se quitaron por error vuelven solas.
 - El texto de la app ya no se selecciona al tocarlo (los campos para escribir sí).

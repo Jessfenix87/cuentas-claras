@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='1.2.0',ARREGLO=2,FECHA_VERSION='15/12/2026';
+const VERSION='1.3.0',ARREGLO=0,FECHA_VERSION='15/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -109,6 +109,9 @@ function subLinea(c,x){const quien=(c.compartida?(c.division&&c.division.tipo===
   if(c.compartida&&x.total>0&&x.falta[yo().id]>0)return quien+' · te faltan '+fmt(x.falta[yo().id]);
   return quien+(c.limite?' · pagar hasta '+fDia(c.limite):'')+(f&&x.total>0&&!c.compartida?' · faltan '+fmt(f):'')}
 function iniciales(n){const w=norm(n).replace(/[^a-z0-9 ]/g,'').split(' ').filter(Boolean);if(!w.length)return'?';if(w.length===1)return w[0].slice(0,3).toUpperCase();return w.slice(0,3).map(x=>x[0]).join('').toUpperCase()}
+/* cómo se paga: cada mes / cada quincena / una vez, y en qué quincena */
+function modoPago(c){const r=repiteDe(c);const q=c.periodo==='quincenal'?(c.quincena===2?'2.ª quincena':'1.ª quincena'):'';
+  if(r==='quincena')return'Cada quincena';if(r==='mes')return'Cada mes'+(q?' · se paga en la '+q:'');return q?'Una vez · '+q:''}
 function quincenaDe(c){if(c.periodo!=='quincenal')return'mes';return c.quincena===2?'q2':'q1'}
 
 /* ---------- cuentas que se repiten (cada mes o cada quincena) ----------
