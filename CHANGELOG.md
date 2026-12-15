@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 1.7.0 · 15/12/2026
+- Animación de apertura: moneda con check y un anillo mostaza que se llena alrededor; dura unos 2,7 s, se salta tocando la pantalla y la huella espera a que termine.
+- Animaciones: transición entre páginas (adelante/atrás) y pestañas (izquierda/derecha), pestaña activa con rebote y raya, barra lateral que entra y sale con sus opciones en cascada, toque en círculos de perfil (rebote y anillo), botones que se hunden, tarjetas que aparecen en cascada, avisos y hojas que suben, barras de progreso que se llenan. Respetan "reducir movimiento".
+- PIN: cada tecla se ilumina dentro de su círculo al tocarla.
+- Marca de agua en las fotos de comprobantes (cuenta, pago, fecha y quién) al ver, descargar y compartir; el archivo guardado sigue original y se puede bajar sin marca.
+
 ## 1.6.0 arreglo 1 · 15/12/2026
 - Detalle: se quita el recuadro "Pagada. La siguiente ya está lista / Ver la siguiente cuota" porque repetía la tira de cuotas. La tira muestra ahora "Siguiente: pagar hasta … · valor".
 

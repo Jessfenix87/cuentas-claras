@@ -117,7 +117,10 @@ html[data-theme=dark] .menu .mi{color:#7FD1AE}
 .dots{display:flex;gap:14px}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid #fff}.dots i.f{background:#fff}
 .pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px;margin-top:6px}
 .pad button{width:72px;height:72px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:1.5rem;cursor:pointer}
-.pad button:active{background:rgba(255,255,255,.3)}
+.pad button{position:relative;overflow:hidden;isolation:isolate;outline:none;-webkit-tap-highlight-color:transparent;transition:background .15s,transform .12s}
+.pad button::after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.55) 0,rgba(255,255,255,.18) 60%,transparent 72%);opacity:0;transform:scale(.3);pointer-events:none;z-index:-1}
+.pad button.toque::after{animation:tecla .42s ease-out}.pad button:active{background:rgba(255,255,255,.26);transform:scale(.94)}.pad button:focus-visible{box-shadow:inset 0 0 0 2px #fff}
+@keyframes tecla{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(1)}}
 .pad button.t{background:transparent;font-size:.85rem}
 /* calendario */
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
@@ -168,9 +171,49 @@ details.feat ul{margin:6px 0 0;padding-left:20px;font-size:.85rem;display:flex;f
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .spin{width:18px;height:18px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
 @keyframes sp{to{transform:rotate(360deg)}}
+/* ---- apertura (opción A elegida por Jei: moneda con check + anillo que se llena) ---- */
+#splash{position:fixed;inset:0;z-index:80;background:#17604A;display:flex;align-items:center;justify-content:center;transition:opacity .45s;color:#fff}#splash.out{opacity:0;pointer-events:none}
+#splash:not(.go) *{animation-play-state:paused!important}
+.spc{display:flex;flex-direction:column;align-items:center;gap:12px}
+.sp-coin{position:relative;width:160px;height:160px;display:flex;align-items:center;justify-content:center;transform:translateY(-260px);animation:spDrop .7s .1s cubic-bezier(.3,1.5,.5,1) forwards}
+.sp-box{width:104px;height:104px;border-radius:30px;background:#fff;color:#17604A;display:flex;align-items:center;justify-content:center;font:800 60px Inter,sans-serif;position:relative}
+.sp-chk{position:absolute;right:-14px;bottom:-14px;width:44px;height:44px;border-radius:50%;background:#E7B53C;display:flex;align-items:center;justify-content:center;transform:scale(0);animation:spPop .35s .85s cubic-bezier(.3,1.8,.5,1) forwards}
+.sp-chk path{stroke-dasharray:30;stroke-dashoffset:30;animation:spDraw .3s 1.05s forwards}
+.sp-ring{position:absolute;inset:0;width:160px;height:160px;transform:rotate(-90deg);opacity:0;animation:spFi .25s 1.2s forwards}
+.sp-ring circle{fill:none;stroke-width:5;stroke-linecap:round}.sp-track{stroke:rgba(255,255,255,.16)}
+.sp-fill{stroke:#E7B53C;stroke-dasharray:465;stroke-dashoffset:465;animation:spRing 1.1s 1.3s cubic-bezier(.5,0,.3,1) forwards}
+.sp-nm{font-weight:700;font-size:30px;opacity:0;animation:spUp .5s 1.2s forwards}.sp-tg{font-size:13px;color:#cfe5dc;opacity:0;animation:spUp .5s 1.45s forwards}
+@keyframes spDrop{to{transform:none}}@keyframes spPop{to{transform:none}}@keyframes spDraw{to{stroke-dashoffset:0}}@keyframes spFi{to{opacity:1}}@keyframes spRing{to{stroke-dashoffset:0}}@keyframes spUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#splash *{animation-duration:.01s!important;animation-delay:0s!important}}
+/* ---- animaciones (se apagan con "reducir movimiento") ---- */
+#app.anim[data-anim=adelante] main,#app.anim[data-anim=izq] main{animation:pIzq .28s cubic-bezier(.2,.8,.2,1)}
+#app.anim[data-anim=atras] main,#app.anim[data-anim=der] main{animation:pDer .28s cubic-bezier(.2,.8,.2,1)}
+#app.anim .bar h1{animation:fIn .3s ease-out}
+@keyframes pIzq{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}@keyframes pDer{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@keyframes fIn{from{opacity:0}to{opacity:1}}@keyframes subir{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#app.anim main>.bill,#app.anim main>.recw,#app.anim main>.card{animation:subir .32s cubic-bezier(.2,.8,.2,1) backwards}
+#app.anim main>:nth-child(2){animation-delay:.03s}#app.anim main>:nth-child(3){animation-delay:.06s}#app.anim main>:nth-child(4){animation-delay:.09s}#app.anim main>:nth-child(5){animation-delay:.12s}#app.anim main>:nth-child(6){animation-delay:.15s}#app.anim main>:nth-child(n+7){animation-delay:.18s}
+nav.tabs a svg{transition:transform .2s}nav.tabs a.on svg{animation:tabPop .38s cubic-bezier(.3,1.6,.5,1)}nav.tabs a::before{content:'';position:absolute;top:0;left:50%;width:0;height:3px;border-radius:0 0 3px 3px;background:var(--brand);transform:translateX(-50%);transition:width .25s}nav.tabs a.on::before{width:28px}
+@keyframes tabPop{0%{transform:scale(.7) translateY(3px)}100%{transform:none}}
+.lado.on{animation:ladoIn .26s cubic-bezier(.2,.8,.2,1)}.lado.sale{animation:ladoOut .19s ease-in forwards}
+.lado.on a,.lado.on hr{animation:itemIn .3s cubic-bezier(.2,.8,.2,1) backwards}.lado.on>:nth-child(2){animation-delay:.04s}.lado.on>:nth-child(3){animation-delay:.07s}.lado.on>:nth-child(4){animation-delay:.1s}.lado.on>:nth-child(5){animation-delay:.13s}.lado.on>:nth-child(n+6){animation-delay:.16s}
+.lado a{transition:background .15s,transform .15s}.lado a:active{transform:scale(.97)}
+.lado-fondo{animation:fIn .2s}.lado-fondo.sale{animation:fOut .19s forwards}.lado-tab{transition:width .15s}.lado-tab:active{width:28px}
+@keyframes ladoIn{from{transform:translateX(105%)}to{transform:none}}@keyframes ladoOut{to{transform:translateX(105%)}}@keyframes itemIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}@keyframes fOut{to{opacity:0}}
+.av,.ini.ico{transition:transform .15s}.av.toque,.ini.ico.toque{animation:perfil .45s cubic-bezier(.3,1.6,.5,1)}
+.av{position:relative}.av.toque::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid currentColor;opacity:.6;animation:anillo .45s ease-out forwards}
+@keyframes perfil{0%{transform:scale(.86)}60%{transform:scale(1.08)}100%{transform:none}}@keyframes anillo{to{inset:-10px;opacity:0}}
+.btn,.pill,.bill,.opt,.cuo,.ico-op{transition:transform .12s,background .15s,border-color .15s}.btn:active,.pill:active,.bill:active,.opt:active,.cuo:active,.ico-op:active{transform:scale(.97)}
+.fab{transition:transform .2s}.fab:active{transform:scale(.9) rotate(90deg)}
+.toast{animation:toastIn .3s cubic-bezier(.2,.8,.2,1)}@keyframes toastIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translateX(-50%)}}
+.sheet{animation:fIn .2s}.sheet .box{animation:hojaIn .3s cubic-bezier(.2,.8,.2,1)}@keyframes hojaIn{from{transform:translateY(60px);opacity:.4}to{transform:none;opacity:1}}
+.prog i{transition:width .6s cubic-bezier(.2,.8,.2,1)}#app.anim .prog i{animation:llenar .7s cubic-bezier(.2,.8,.2,1)}@keyframes llenar{from{width:0}}
+.chip.k-pagado{animation:fIn .3s}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="spc"><div class="sp-coin"><svg class="sp-ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="74" class="sp-track"/><circle cx="80" cy="80" r="74" class="sp-fill"/></svg><div class="sp-box">$<div class="sp-chk"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#17604A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div></div><div class="sp-nm">Cuentas Claras</div><div class="sp-tg">Cuentas compartidas, sin enredos</div></div></div>
 <div id="app" aria-live="polite"></div>
 <div id="lock" hidden></div>
 <script src="lib/qrcode.js"></script>

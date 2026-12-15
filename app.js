@@ -57,7 +57,7 @@ function avisosNuevos(){if(!DB)return 0;return vivos('avisos').filter(a=>a.pid!=
 
 /* ---------- enrutador ---------- */
 function rutaActual(){const h=location.hash.replace(/^#/,'')||'';const [v,...r]=h.split('/');return{v,arg:r.join('/')}}
-let caminoSaltar=false;const CAMINO=[location.hash];addEventListener('hashchange',()=>{const h=location.hash;if(caminoSaltar){caminoSaltar=false;return}if(CAMINO[CAMINO.length-2]===h)CAMINO.pop();else CAMINO.push(h);if(CAMINO.length>50)CAMINO.shift()});
+let caminoSaltar=false,navAtras=false;const CAMINO=[location.hash];addEventListener('hashchange',()=>{const h=location.hash;if(caminoSaltar){caminoSaltar=false;return}if(CAMINO[CAMINO.length-2]===h){CAMINO.pop();navAtras=true}else CAMINO.push(h);if(CAMINO.length>50)CAMINO.shift()});
 function ir(h){if(location.hash===h)render();else location.hash=h}
 /* cambia de pantalla sin dejar la anterior en el historial (la flecha vuelve a donde venías) */
 function irSin(h){if(location.hash===h)render();else{CAMINO.pop();CAMINO.push(h);caminoSaltar=true;location.replace(location.pathname+location.search+h)}}
@@ -69,8 +69,10 @@ function render(){
   if(!SES||!DB){if(!entrada.includes(v))v='bienvenida'}
   else if(!CFG.accesoListo)v='acceso';
   else if(entrada.includes(v)||!v||!VISTAS[v])v='inicio';
-  const clave=v+'/'+arg;if(clave!==vistaActual){F={};vistaActual=clave;window.scrollTo(0,0)}
+  const clave=v+'/'+arg;let anim='';if(clave!==vistaActual){const TAB=['inicio','calendario','resumen','avisos'];const va=(vistaActual||'').split('/')[0];
+    anim=TAB.includes(v)&&TAB.includes(va)?(TAB.indexOf(v)>TAB.indexOf(va)?'izq':'der'):(navAtras?'atras':'adelante');navAtras=false;F={};vistaActual=clave;window.scrollTo(0,0)}
   const html=VISTAS[v](arg);$('#app').innerHTML=html+(SES&&DB&&CFG.accesoListo&&!entrada.includes(v)&&v!=='acceso'?lateral(v):'');
+  if(anim){const ap=$('#app');ap.dataset.anim=anim;ap.classList.remove('anim');void ap.offsetWidth;ap.classList.add('anim')}
   const post=POST[v];if(post)post(arg);
   document.title=(v==='inicio'?'':cap(v)+' · ')+'Cuentas Claras';}
 function refrescar(){if(swipeAbierto)return;const {v}=rutaActual();if(['nueva','pagar','elegir','importar','ajustes','entrar','crear','invitado','acceso'].includes(v))return;const y=window.scrollY;render();window.scrollTo(0,y)}
@@ -78,6 +80,8 @@ function aplicarTema(){const t=CFG.tema==='auto'?(matchMedia('(prefers-color-sch
 
 /* ---------- eventos (delegados) ---------- */
 const ACT={};
+/* efecto al tocar: teclas del PIN (se ilumina dentro de su círculo) y círculos de perfil */
+document.addEventListener('pointerdown',e=>{const k=e.target.closest('.pad button,.av,.ini.ico');if(!k)return;k.classList.remove('toque');void k.offsetWidth;k.classList.add('toque');setTimeout(()=>k.classList.remove('toque'),450)},{passive:true});
 ACT.escanearQR=async()=>{
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Este navegador no deja usar la cámara. Escribe el código.');
   const h=hoja(`<h3>Escanea el QR de invitación</h3><div class="scan"><video id="qrVid" playsinline muted></video><div class="marco"></div></div><p class="hint" id="qrMsg">Apunta la cámara al QR que te muestra la otra persona.</p><button class="btn o" id="qrNo">Cancelar</button>`);
@@ -95,7 +99,7 @@ ACT.escanearQR=async()=>{
       setTimeout(paso,250)};paso()}
   catch(e){pararEscaneo();cerrarHoja();toast('No se pudo abrir la cámara. Revisa el permiso o escribe el código.')}};
 ACT.irSin=a=>irSin(a.dataset.h);
-ACT.ladoAbrir=()=>{ladoAbierto=true;render()};ACT.ladoCerrar=()=>{ladoAbierto=false;render()};ACT.ladoIr=a=>{ladoAbierto=false;if(location.hash===a.dataset.h)render();else ir(a.dataset.h)};
+ACT.ladoAbrir=()=>{ladoAbierto=true;render()};ACT.ladoCerrar=()=>{const l=document.querySelector('.lado');const f=document.querySelector('.lado-fondo');if(l&&!matchMedia('(prefers-reduced-motion: reduce)').matches){l.classList.add('sale');if(f)f.classList.add('sale');setTimeout(()=>{ladoAbierto=false;render()},190)}else{ladoAbierto=false;render()}};ACT.ladoIr=a=>{ladoAbierto=false;if(location.hash===a.dataset.h)render();else ir(a.dataset.h)};
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-back]');if(b&&history.length>1&&b.dataset.back!=='no'){e.preventDefault();history.back();return}
   const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]){e.preventDefault();ACT[a.dataset.act](a,e)}
@@ -225,7 +229,7 @@ function bloquear(){
     if(k==='del'){pinBuf=pinBuf.slice(0,-1)}else if(pinBuf.length<4)pinBuf+=k;
     $('#lkD').innerHTML=[0,1,2,3].map(i=>`<i class="${i<pinBuf.length?'f':''}"></i>`).join('');
     if(pinBuf.length===4){const ok=await hashClave(pinBuf,CFG.sal)===CFG.pin;if(ok)desbloquear();else{intentos++;pinBuf='';$('#lkM').textContent=intentos>=5?'Demasiados intentos: entra con tu correo.':'PIN incorrecto';$('#lkD').innerHTML='<i></i>'.repeat(4);if(intentos>=5)entrarConCorreo()}}};
-  if(CFG.huella)setTimeout(()=>{pedirHuella().then(desbloquear).catch(()=>{})},300)}
+  if(CFG.huella){const ir=()=>{if($('#splash')){setTimeout(ir,250);return}if(!$('#lock').hidden&&document.visibilityState==='visible')pedirHuella().then(desbloquear).catch(()=>{})};setTimeout(ir,300)}}
 function desbloquear(){sessionStorage.setItem('cc-ok','1');intentos=0;$('#lock').hidden=true;$('#lock').innerHTML='';sincronizar()}
 function entrarConCorreo(){const s=hoja(`<h3>Entrar con tu correo</h3><p class="hint">${esc(SES.correo)}</p><label class="l" for="ecPw">Contraseña</label><input class="in" id="ecPw" type="password" autocomplete="current-password"><button class="btn p" id="ecOk">Entrar</button><button class="btn o" data-act="cerrarHoja">Cancelar</button>`);
   s.style.zIndex=70;s.querySelector('#ecOk').onclick=async()=>{const pw=s.querySelector('#ecPw').value;
@@ -588,21 +592,34 @@ VISTAS.recibo=id=>{const r=porId('recibos',id);if(!r)return bar('Comprobante')+'
    <span class="chip k-pagado" style="align-self:flex-start">Calidad original</span>
    <div class="viewer" id="vw"><div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span></div></div>
    <div class="row2" id="zoomBar" hidden><button class="btn o sm" data-act="zoom" data-d="1">＋ Acercar</button><button class="btn o sm" data-act="zoom" data-d="-1">− Alejar</button></div>
-   <p class="hint">Pellizca para hacer zoom. Se muestra el archivo original, sin comprimir.</p>
-   <div class="row2"><button class="btn p" data-act="recBajar" data-id="${r.id}">${I.save} Descargar</button><button class="btn o" data-act="recCompartir" data-id="${r.id}">Compartir</button></div></main>`};
+   <p class="hint">Pellizca para hacer zoom. Se muestra el archivo original, sin comprimir${/^image\//.test(r.mime)?', con una marca que dice a qué cuenta y pago pertenece':''}.</p>
+   <div class="row2"><button class="btn p" data-act="recBajar" data-id="${r.id}">${I.save} Descargar</button><button class="btn o" data-act="recCompartir" data-id="${r.id}">Compartir</button></div>${/^image\//.test(r.mime)?`<button class="btn o sm" style="align-self:center" data-act="recBajar" data-orig="1" data-id="${r.id}">Descargar original (sin marca)</button>`:''}</main>`};
 let zoom=1;
 POST.recibo=async id=>{const r=porId('recibos',id);if(!r)return;zoom=1;
   if(!(r.vistoPor||[]).includes(yo().id)){r.vistoPor=(r.vistoPor||[]).concat(yo().id);guardar('recibos',r)}
   try{const b=await archivoDe(r);const vw=$('#vw');if(!vw)return;if(!b){vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc">El archivo aún no está en este celular. Se descargará cuando haya conexión con la nube.</div>';return}
     const u=URL.createObjectURL(b);
     if(/pdf/.test(r.mime)){vw.innerHTML=`<iframe src="${u}" title="Comprobante PDF"></iframe>`;vw.insertAdjacentHTML('afterend','<button class="btn o sm" data-act="recAbrir" data-id="'+r.id+'">Abrir PDF en pantalla completa</button>')}
-    else{vw.innerHTML=`<img id="vImg" src="${u}" alt="Comprobante de ${esc(nombreDe(r.pid))}">`;$('#zoomBar').hidden=false;const img=$('#vImg');img.onload=()=>{img.style.width=vw.clientWidth+'px'}}}
+    else{let uu=u;try{uu=URL.createObjectURL(await conMarca(b,r))}catch(e){}vw.innerHTML=`<img id="vImg" src="${uu}" alt="Comprobante de ${esc(nombreDe(r.pid))}">`;$('#zoomBar').hidden=false;const img=$('#vImg');img.onload=()=>{img.style.width=vw.clientWidth+'px'}}}
   catch(e){const vw=$('#vw');if(vw)vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc">No se pudo cargar el archivo.</div>'}};
+/* marca de agua: dice a qué cuenta y pago pertenece la foto (el archivo guardado queda original) */
+function textoMarca(r){const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};const p=r.pagoId&&porId('pagos',r.pagoId);const d=pISO(r.fecha);
+  return{t1:'Comprobante · '+c.nombre,t2:[p?(p.tipo==='aporte'?'Aporte de ':'Pago de ')+fmt(p.valor):'',d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear(),nombreDe(r.pid)].filter(Boolean).join(' · '),mini:'Cuentas Claras · '+c.nombre}}
+async function conMarca(blob,r){if(!/^image\//.test(blob.type||r.mime||''))return blob;
+  const bmp=await createImageBitmap(blob);const W=bmp.width,H=bmp.height;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.drawImage(bmp,0,0);
+  const m=textoMarca(r);const u=Math.max(12,Math.round(Math.min(W,H)/26));
+  x.save();x.translate(W/2,H/2);x.rotate(-Math.PI/7);x.font=`700 ${u*1.3}px Inter,system-ui,sans-serif`;x.fillStyle='rgba(23,96,74,.16)';x.textAlign='center';
+  const paso=u*7;for(let yy=-H;yy<H;yy+=paso)for(let xx=-W;xx<W;xx+=x.measureText(m.mini).width+u*4)x.fillText(m.mini,xx,yy);x.restore();
+  const bh=u*3.6;x.fillStyle='rgba(23,96,74,.86)';x.fillRect(0,H-bh,W,bh);x.fillStyle='#E7B53C';x.fillRect(0,H-bh,W,Math.max(2,u/5));
+  x.fillStyle='#fff';x.textAlign='left';x.font=`700 ${u*1.15}px Inter,system-ui,sans-serif`;x.fillText(m.t1,u,H-bh+u*1.55,W-u*2);x.font=`500 ${u*.95}px Inter,system-ui,sans-serif`;x.fillStyle='#e6f2ec';x.fillText(m.t2,u,H-bh+u*2.95,W-u*2);
+  const tipo=/png/.test(blob.type)?'image/png':'image/jpeg';return await new Promise(ok=>cv.toBlob(b=>ok(b||blob),tipo,.95))}
+function nombreConMarca(r){return r.nombre.replace(/(\.[a-z0-9]{2,4})?$/i,m=>' (Cuentas Claras)'+(/png/.test(r.mime)?'.png':'.jpg'))}
 ACT.zoom=a=>{const img=$('#vImg');if(!img)return;zoom=Math.max(1,Math.min(5,zoom+(+a.dataset.d)*.5));img.style.width=($('#vw').clientWidth*zoom)+'px'};
-ACT.recBajar=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');descargar(b,r.nombre);toast('Comprobante descargado')};
+ACT.recBajar=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
+  if(/^image\//.test(r.mime)&&!a.dataset.orig){descargar(await conMarca(b,r).catch(()=>b),nombreConMarca(r));toast('Comprobante descargado con su marca')}else{descargar(b,r.nombre);toast('Comprobante descargado')}};
 ACT.recAbrir=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(b)window.open(URL.createObjectURL(b),'_blank')};
 ACT.recCompartir=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
-  const f=new File([b],r.nombre,{type:r.mime});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Comprobante'})}catch(e){}}else{descargar(b,r.nombre);toast('Este navegador no permite compartir archivos: se descargó.')}};
+  const img=/^image\//.test(r.mime);const bb=img?await conMarca(b,r).catch(()=>b):b;const f=new File([bb],img?nombreConMarca(r):r.nombre,{type:bb.type||r.mime});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Comprobante'})}catch(e){}}else{descargar(bb,f.name);toast('Este navegador no permite compartir archivos: se descargó.')}};
 
 /* =================== MENÚ Y ACERCA DE =================== */
 VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</span><span style="flex:1"><b>${t}</b><br><span class="small">${s}</span></span><span style="color:var(--sub)">›</span></a>`;
@@ -622,8 +639,10 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li>🎮 <b>Íconos automáticos</b>: cada cuenta toma un ícono según su nombre (Xbox, Netflix, Internet, crédito…) o su categoría. Puedes cambiarlo a mano al crear o editar la cuenta.</li>
-    <li>Arreglo 1: se quita el recuadro "Ver la siguiente cuota"; la siguiente se ve en la tira de cuotas con su fecha.</li></ul></details>
+    <li>✨ <b>Animaciones suaves</b> al cambiar de pestaña y de página, en la barra lateral, al tocar los círculos de perfil, en botones, avisos y hojas. Se apagan si el celular tiene "reducir movimiento".</li>
+    <li>🔢 Las teclas del <b>PIN</b> se iluminan al tocarlas, sin salirse de su círculo.</li>
+    <li>🪙 <b>Animación de apertura</b>: moneda con check y anillo que se llena. Toca para saltarla.</li>
+    <li>🏷️ <b>Marca de agua</b> en las fotos de comprobantes: dice a qué cuenta y pago pertenecen al verlas, descargarlas o compartirlas. También puedes bajar el original sin marca.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
@@ -780,7 +799,14 @@ ACT.bajarRecibos=async a=>{const cc=a&&a.dataset&&a.dataset.c?porId('cuentas',a.
   if(!files.length)return toast('Los recibos aún no están en este celular.');descargar(Excel.zip(files),`Recibos ${cc?cc.nombre.replace(/[\\/:*?"<>|]/g,'-')+' ':'Cuentas Claras '}${hoyISO()}.zip`);toast(files.length+' recibos descargados')};
 
 /* =================== ARRANQUE =================== */
+/* apertura: arranca cuando la app ya se ve, se salta tocando, ~2,7 s (como Kernel soft) */
+function apertura(){const sp=$('#splash');if(!sp)return;let fuera=false,t=0,arrancada=false;const quitar=()=>{if(fuera)return;fuera=true;clearTimeout(t);sp.classList.add('out');setTimeout(()=>sp.remove(),480)};
+  sp.addEventListener('pointerdown',quitar);
+  const arrancar=()=>{if(arrancada||fuera)return;arrancada=true;sp.classList.add('go');t=setTimeout(quitar,matchMedia('(prefers-reduced-motion: reduce)').matches?600:2700)};
+  const lista=()=>setTimeout(()=>{if(document.visibilityState==='visible')arrancar();else document.addEventListener('visibilitychange',function f(){if(document.visibilityState==='visible'){document.removeEventListener('visibilitychange',f);arrancar()}})},120);
+  if(document.readyState==='complete')lista();else addEventListener('load',lista,{once:true});setTimeout(arrancar,6000)}
 async function iniciar(){
+  apertura();
   aplicarTema();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(CFG.tema==='auto')aplicarTema()});
   if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});
     navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.ccGo)ir(e.data.ccGo)})}
