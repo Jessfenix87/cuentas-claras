@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.5.0 arreglo 2 · 15/12/2026
+- Resumen › Por categoría vuelve a salir aunque haya una sola categoría: si no, las cuentas sin valor total de crédito (como Addi) no se veían en ninguna parte del Resumen.
+
 ## 2.5.0 arreglo 1 · 15/12/2026
 - Resumen › Por categoría: solo aparece si hay 2 o más categorías en el mes. Cada fila dice "A pagar este mes: $ X · Pagado: $ Y" y cuántas cuentas suma; al tocarla se ven esas cuentas (y se puede abrir cada una).
 
