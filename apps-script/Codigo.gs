@@ -32,9 +32,18 @@ function configurar() {
     PROP.setProperty('RESPALDOS_ID', raiz.createFolder('Respaldos').getId());
     DriveApp.getFileById(ssId).moveTo(raiz);
   }
+  limpiarAzure();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'respaldoNocturno').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('respaldoNocturno').timeBased().everyDays(1).atHour(3).inTimezone('America/Bogota').create();
   Logger.log('Listo. Hoja: https://docs.google.com/spreadsheets/d/' + ssId);
+}
+
+/* Borra una sola vez las propiedades viejas de Azure (AZURE_ACTIVO, AZURE_ENDPOINT, AZURE_LLAVE, AZURE_DESPLIEGUE…).
+ * Corre sola con el primer pedido de la app después de publicar esta versión, o al ejecutar `configurar`. */
+function limpiarAzure() {
+  if (PROP.getProperty('LIMPIEZA_AZURE') === 'si') return;
+  PROP.getKeys().filter(k => k.indexOf('AZURE_') === 0).forEach(k => PROP.deleteProperty(k));
+  PROP.setProperty('LIMPIEZA_AZURE', 'si');
 }
 
 /* ====================== ENTRADA WEB ====================== */
@@ -42,6 +51,7 @@ function doGet() { return salida({ ok: true, app: 'cuentas-claras', version: VER
 
 function doPost(e) {
   try {
+    limpiarAzure();
     const q = JSON.parse(e.postData.contents);
     const fn = ACCIONES[q.accion];
     if (!fn) throw fallo('accion');
