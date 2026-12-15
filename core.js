@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='1.1.0',ARREGLO=0,FECHA_VERSION='15/12/2026';
+const VERSION='1.1.0',ARREGLO=1,FECHA_VERSION='15/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -127,8 +127,10 @@ function siguienteDe(c){if(!c.serie)return null;return vivos('cuentas').filter(o
 function asegurarRecurrentes(){
   if(!DB)return;const hoy=hoyISO(),hoyM=ymHoy();const series={};
   vivos('cuentas').forEach(c=>{if(!c.serie)return;const s=series[c.serie];if(!s||c.limite>s.limite)series[c.serie]=c});
+  /* una serie con alguna cuota eliminada después de la última viva no vuelve a crear cuotas */
+  const borradas={};(DB.cuentas||[]).forEach(c=>{if(c.borrado&&c.serie&&(!borradas[c.serie]||c.limite>borradas[c.serie]))borradas[c.serie]=c.limite});
   let n=0;
-  Object.values(series).forEach(u=>{let ult=u;let guard=0;
+  Object.values(series).forEach(u=>{if(borradas[u.serie]&&borradas[u.serie]>=u.limite&&u.fin!==false)return;let ult=u;let guard=0;
     const toca=c=>{const r=repiteDe(c);if(r==='no'||c.fin||!c.limite||esUltimaCuota(c))return false;
       if(calc(c).completo)return true;return r==='mes'?ym(c.limite)<hoyM:c.limite<hoy};
     while(toca(ult)&&guard++<48){
