@@ -871,7 +871,9 @@ ACT.restaurar=async()=>{const f=await pedirArchivo('.json,application/json');if(
   programarSync();toast('Copia restaurada ('+n+' registros)');ir('#inicio')};
 ACT.bajarRecibos=async a=>{const cc=a&&a.dataset&&a.dataset.c?porId('cuentas',a.dataset.c):null;const rs=vivos('recibos').filter(r=>!cc||r.cuentaId===cc.id);if(!rs.length)return toast('Aún no hay recibos.');toast('Preparando los recibos…',6000);const files=[];const usados={};
   for(const r of rs){const b=await archivoDe(r).catch(()=>null);if(!b)continue;const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};let n=`${r.fecha} ${c.nombre} - ${nombreDe(r.pid)}`.replace(/[\\/:*?"<>|]/g,'-');const ext=(r.nombre.match(/\.[a-z0-9]{2,4}$/i)||[''])[0]||(/pdf/.test(r.mime)?'.pdf':'.jpg');let k=n,i=2;while(usados[k+ext])k=n+' ('+(i++)+')';usados[k+ext]=1;files.push({name:k+ext,data:new Uint8Array(await b.arrayBuffer())})}
-  if(!files.length)return toast('Los recibos aún no están en este celular.');descargar(Excel.zip(files),`Recibos ${cc?cc.nombre.replace(/[\\/:*?"<>|]/g,'-')+' ':'Cuentas Claras '}${hoyISO()}.zip`);toast(files.length+' recibos descargados')};
+  if(!files.length)return toast('Los recibos aún no están en este celular.');
+  if(window.guardarVarios){if(!(await guardarVarios(files)))toast('No se pudieron guardar los recibos.');return} /* APK: cada comprobante suelto, sin zip */
+  descargar(Excel.zip(files),`Recibos ${cc?cc.nombre.replace(/[\\/:*?"<>|]/g,'-')+' ':'Cuentas Claras '}${hoyISO()}.zip`);toast(files.length+' recibos descargados')};
 
 /* =================== ARRANQUE =================== */
 /* apertura: arranca cuando la app ya se ve, se salta tocando, ~2,7 s (como Kernel soft) */

@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.3.0 arreglo 2 · 15/12/2026
+- APK: "Descargar todos" guarda cada comprobante suelto, en su formato original (foto o PDF), en Descargas › Cuentas Claras, sin zip. El aviso dice cuántos se guardaron y trae Compartir. En el navegador sigue siendo un .zip.
+
 ## 2.3.0 arreglo 1 · 15/12/2026
 - APK: los archivos descargados (recibos en .zip, Excel, copias) se guardan en **Descargas › Cuentas Claras**, la carpeta que muestra cualquier app de Archivos. La app revisa que el archivo quedó escrito antes de decir "Guardado" y el aviso trae el botón **Compartir** para abrirlo. Si no se puede, prueba en Documentos y, si tampoco, abre el menú Compartir.
 
