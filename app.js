@@ -39,6 +39,7 @@ function lateral(v){const n=avisosNuevos();const it=(h,ic,l,k)=>`<a href="${h}" 
   <nav class="lado ${ladoAbierto?'on':''}" aria-label="Secciones"><b class="lado-t">Ir a</b>
    ${it('#inicio',I.home,'Inicio','inicio')}${it('#calendario',I.cal,'Calendario','calendario')}${it('#resumen',I.res,'Resumen','resumen')}${it('#avisos',I.bell,'Avisos','avisos')}
    <hr>${it('#pagar','<span class="lado-i">$</span>','Registrar pago','pagar')}${it('#nueva','<span class="lado-i">+</span>','Nueva cuenta','nueva')}${it('#menu',I.gear,'Menú','menu')}</nav>`}
+const fmtIn=v=>{const n=money(v);return n?fmt(n):''};
 const sw=(on,act,lab)=>`<button type="button" class="sw ${on?'on':''}" role="switch" aria-checked="${on}" aria-label="${esc(lab)}" data-act="${act}"><i></i></button>`;
 const chip=k=>`<span class="chip k-${k}">${ESTADO[k]}</span>`;
 const avatar=(pid,cls='')=>`<span class="av ${dotCls(pid)} ${cls}">${esc(iniDe(pid))}</span>`;
@@ -76,7 +77,9 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-back]');if(b&&history.length>1&&b.dataset.back!=='no'){e.preventDefault();history.back();return}
   const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]){e.preventDefault();ACT[a.dataset.act](a,e)}
   const g=e.target.closest('[data-go]');if(g){e.preventDefault();if(g.dataset.swipe&&swipeHecho)return;ir(g.dataset.go)}});
-document.addEventListener('input',e=>{const el=e.target.closest('[data-f]');if(!el)return;F[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;if(el.dataset.live&&LIVE[el.dataset.live])LIVE[el.dataset.live](el)});
+document.addEventListener('input',e=>{const el=e.target.closest('[data-f]');if(!el)return;
+  /* campos de plata: $ y puntos de miles mientras se escribe */
+  if(el.dataset.money!==undefined){const d=el.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'');el.value=d?fmt(+d):'';try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}}F[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;if(el.dataset.live&&LIVE[el.dataset.live])LIVE[el.dataset.live](el)});
 const LIVE={};
 
 const VISTAS={},POST={};
@@ -364,7 +367,7 @@ function vPagar(id,compartido){
    ${personas().length>1&&c&&!esUna(c)&&(c.compartida||SES.local)?`<p class="sec">¿Quién pagó?</p><div class="pills">${personas().map(p=>`<button class="pill ${F.quien===p.id?'on':''}" data-act="pQuien" data-p="${p.id}">${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`).join('')}</div>`:''}
    ${c&&esUna(c)?`<p class="hint">La paga solo ${esc(nombreDe(c.division.quien))}${c.division.quien===yo().id?' (tú)':''}: no hay partes que dividir.</p>`:''}
    ${c&&c.compartida&&!esUna(c)?`<p class="sec">¿Cómo pagaste?</p>${[['aporte','Aporte parcial','Puse solo mi parte'],['medias','Pago completo a medias','Pagué todo, la otra persona me debe su parte'],['completo','Pago completo','Pagué todo, nadie debe nada']].map(([k,t,s])=>opt(F.modo===k,'pModo',`data-m="${k}"`,t,s)).join('')}`:''}
-   <div><label class="l" for="pVal">Valor que pagaste</label><input class="in" id="pVal" inputmode="numeric" data-f="valor" data-live="pago" value="${esc(F.valorTocado?F.valor:(r?String(r.sug):''))}" style="font-size:1.2rem;font-weight:700"></div>
+   <div><label class="l" for="pVal">Valor que pagaste</label><input class="in" id="pVal" inputmode="numeric" data-f="valor" data-live="pago" data-money value="${esc(fmtIn(F.valorTocado?F.valor:(r?r.sug:'')))}" style="font-size:1.2rem;font-weight:700"></div>
    ${compartido?'':`<p class="sec">Comprobante de pago</p><div class="row2" style="grid-template-columns:1fr 1fr 1fr"><button class="btn o sm" data-act="pFile" data-k="f">Foto</button><button class="btn o sm" data-act="pFile" data-k="g">Galería</button><button class="btn o sm" data-act="pFile" data-k="p">PDF</button></div>
    ${(F.archivos||[]).map((f,i)=>`<div class="line small"><span>📎 ${esc(f.name||'comprobante')}</span><button class="ib" data-act="pQuitar" data-i="${i}" aria-label="Quitar">✕</button></div>`).join('')}
    <p class="hint">Tip: también puedes compartir el recibo desde la app donde pagaste.</p>`}
@@ -405,7 +408,7 @@ VISTAS.nueva=id=>{
   ${ed?'':`${iaOk?`<button class="btn o" data-act="iaRecibo" id="iaBtn">${I.ia} Llenar con foto del recibo (IA)</button>`:''}<button class="btn o sm" data-go="#importar" style="align-self:center">¿Tienes varias? Importar desde Excel</button>`}
   <div><label class="l" for="nNom">Nombre de la cuenta</label><input class="in" id="nNom" data-f="nombre" value="${esc(F.nombre)}" placeholder="Ej.: Energía"></div>
   <div><span class="l">Categoría</span><div class="pills">${CATS.map(k=>`<button type="button" class="pill ${F.categoria===k?'on':''}" data-act="nCat" data-v="${k}">${k}</button>`).join('')}</div></div>
-  <div><label class="l" for="nVal">Valor</label><input class="in" id="nVal" data-f="valor" data-live="parts" inputmode="numeric" value="${esc(F.valor)}" placeholder="$ 0"></div>
+  <div><label class="l" for="nVal">Valor</label><input class="in" id="nVal" data-f="valor" data-live="parts" data-money inputmode="numeric" value="${esc(fmtIn(F.valor))}" placeholder="$ 0"></div>
   <div class="row2"><div><label class="l" for="nCor">Fecha de corte</label><input class="in" id="nCor" type="date" data-f="corte" value="${esc(F.corte)}"></div><div><label class="l" for="nLim">Pagar hasta</label><input class="in" id="nLim" type="date" data-f="limite" data-live="lim" value="${esc(F.limite)}"></div></div>
   <p class="hint">El corte es cuando cierra el periodo; "pagar hasta" es la fecha límite.</p>
   <div><span class="l">¿Cómo la quieres organizar?</span><div class="segc">${seg(F.periodo==='mensual','nPer','mensual','Mensual')}${seg(F.periodo==='quincenal','nPer','quincenal','Quincenal')}</div></div>
@@ -413,7 +416,7 @@ VISTAS.nueva=id=>{
   <div><span class="l">¿De quién es esta cuenta?</span><div class="segc">${seg(F.compartida,'nComp','1','Compartida')}${seg(!F.compartida,'nComp','0','Solo mía')}</div></div>
   ${F.compartida?`<div class="card"><span class="l" style="margin:0">¿Cómo se divide?</span><div class="pills">${Object.entries(DIV).filter(([k])=>k!=='fijo'||F.div==='fijo').map(([k,l])=>`<button type="button" class="pill ${F.div===k?'on':''}" data-act="nDiv" data-v="${k}">${l}</button>`).join('')}</div>
    ${F.div==='porc'?`<div><label class="l" for="nA">Porcentaje de ${esc(ps[0].nombre)} (%)</label><input class="in" id="nA" inputmode="numeric" data-f="a" data-live="parts" value="${esc(F.a||'50')}"></div>`:''}
-   ${F.div==='fijo'?`<div><label class="l" for="nA">Valor que pone ${esc(ps[0].nombre)}</label><input class="in" id="nA" inputmode="numeric" data-f="a" data-live="parts" value="${esc(F.a)}"></div>`:''}
+   ${F.div==='fijo'?`<div><label class="l" for="nA">Valor que pone ${esc(ps[0].nombre)}</label><input class="in" id="nA" inputmode="numeric" data-f="a" data-live="parts" data-money value="${esc(fmtIn(F.a))}"></div>`:''}
    ${F.div==='una'?`<div><span class="l">¿Quién la paga?</span><div class="pills">${ps.map(p=>`<button type="button" class="pill ${F.quienPaga===p.id?'on':''}" data-act="nQuienPaga" data-v="${p.id}">${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`).join('')}</div><p class="hint" style="margin-top:6px">${esc((ps.find(p=>p.id!==F.quienPaga)||{nombre:'La otra persona'}).nombre)} la ve y recibe los avisos de pago, pero no aporta ni queda debiendo nada.</p></div>`:'<div id="nParts"></div>'}<p class="hint">${esc(otro().nombre)} recibirá un aviso de que creaste esta cuenta.</p></div>`:''}
   <div class="card"><b>¿Se repite?</b><div class="pills">${[['no','No'],['mes','Cada mes'],['quincena','Cada quincena']].map(([k,l])=>`<button type="button" class="pill ${F.repite===k?'on':''}" data-act="nRep" data-v="${k}" aria-pressed="${F.repite===k}">${l}</button>`).join('')}</div>
    ${F.repite==='no'?'<p class="hint">Se paga una sola vez.</p>':`<p class="hint">Al pagarla, la app crea sola la siguiente con la próxima fecha${F.repite==='quincena'?' (15 días después)':' (el mes siguiente)'}.</p>
@@ -570,7 +573,8 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
     <li>🧭 <b>Barra lateral</b>: toca la pestaña verde del borde derecho para ir a Inicio, Calendario, Resumen, Avisos, Registrar pago, Nueva cuenta o el Menú desde cualquier pantalla.</li>
     <li>📅 El Calendario muestra <b>cómo se paga</b> cada cuenta, por ejemplo "Cada mes · se paga en la 1.ª quincena".</li>
-    <li>Arreglo 1: en Inicio, <b>desliza una cuenta a la izquierda</b> para eliminarla (con Deshacer). La flecha de atrás ya no te devuelve a la cuota anterior ni al formulario de pago.</li></ul></details>
+    <li>Arreglo 1: en Inicio, <b>desliza una cuenta a la izquierda</b> para eliminarla (con Deshacer). La flecha de atrás ya no te devuelve a la cuota anterior ni al formulario de pago.</li>
+    <li>Arreglo 2: al escribir un valor aparece el <b>$ y los puntos de miles</b> ($ 1.000 → $ 10.000).</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
