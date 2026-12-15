@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 1.6.0 · 15/12/2026
+- **Íconos** genéricos (sin logos de marcas) por palabras del nombre o por categoría; se pueden elegir a mano (24 opciones) o dejar en Automático. Se ven en Inicio, Calendario (también en los cortes), Avisos y el detalle.
+
 ## 1.5.0 · 15/12/2026
 - **Invitación con QR**: Personas muestra un QR (enlace con el código). Al unirse, botón 📷 QR que abre la cámara y lo lee; el enlace ?invitar= abre la app con el código ya puesto.
 - Librerías incluidas en lib/: qrcode-generator (MIT, Kazuhiko Arase) y jsQR (Apache-2.0), esta última solo si el celular no trae lector de QR propio.

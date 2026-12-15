@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='1.5.0',ARREGLO=0,FECHA_VERSION='15/12/2026';
+const VERSION='1.6.0',ARREGLO=0,FECHA_VERSION='15/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -112,6 +112,32 @@ function iniciales(n){const w=norm(n).replace(/[^a-z0-9 ]/g,'').split(' ').filte
 /* cómo se paga: cada mes / cada quincena / una vez, y en qué quincena */
 function modoPago(c){const r=repiteDe(c);const q=c.periodo==='quincenal'?(c.quincena===2?'2.ª quincena':'1.ª quincena'):'';
   if(r==='quincena')return'Cada quincena';if(r==='mes')return'Cada mes'+(q?' · se paga en la '+q:'');return q?'Una vez · '+q:''}
+/* ---------- íconos: genéricos (sin logos de marcas), elegidos por palabras del nombre o por la categoría ---------- */
+const ICONOS=[
+ ['🎮',['xbox','game pass','playstation','ps plus','psn','nintendo','steam','videojuego','juego','gamer','epic games']],
+ ['📺',['netflix','disney','hbo','max','prime video','star+','paramount','crunchyroll','directv','tv','television','cable','youtube premium','vix']],
+ ['🎵',['spotify','deezer','apple music','musica','tidal','youtube music']],
+ ['☁️',['icloud','google one','dropbox','onedrive','nube','almacenamiento']],
+ ['🤖',['chatgpt','openai','claude','copilot','gemini']],
+ ['📶',['internet','wifi','fibra','banda ancha','etb','hogar claro','tigo une','une ','movistar hogar']],
+ ['📱',['celular','movil','plan de datos','prepago','postpago','claro','tigo','movistar','wom','virgin']],
+ ['⚡',['energia','luz','electricidad','enel','codensa','epm energia','celsia','electricaribe','air-e','afinia']],
+ ['💧',['agua','acueducto','alcantarillado','aseo']],
+ ['🔥',['gas','vanti','gases']],
+ ['🏠',['arriendo','alquiler','renta','administracion','hipoteca','vivienda','apartamento','casa']],
+ ['💳',['credito','tarjeta','addi','sistecredito','prestamo','banco','bancolombia','davivienda','nequi','cuota','deuda','visa','mastercard','leasing','financiacion']],
+ ['🚗',['carro','moto','soat','gasolina','tecnomecanica','parqueadero','peaje','vehiculo','seguro del carro']],
+ ['🚌',['transporte','transmilenio','metro','bus','uber','didi','taxi']],
+ ['🏥',['eps','salud','medicina prepagada','medico','farmacia','droguer','seguro de vida','odontolog']],
+ ['🎓',['universidad','colegio','matricula','pension','curso','estudio','jardin','icetex','platzi']],
+ ['🛒',['mercado','supermercado','exito','d1','ara','olimpica','jumbo','rappi']],
+ ['🏋️',['gimnasio','gym','smartfit','bodytech']],
+ ['🐾',['mascota','perro','gato','veterinari']],
+ ['🛡️',['seguro','poliza']]];
+const ICONO_CAT={Hogar:'🏠',Servicios:'💡',Créditos:'💳',Celular:'📱',Otros:'🧾'};
+const ICONOS_ELEGIR=['🎮','📺','🎵','☁️','📶','📱','⚡','💧','🔥','💡','🏠','💳','🚗','🚌','🏥','🎓','🛒','🏋️','🐾','🛡️','🧾','💰','🎁','✈️'];
+function iconoAuto(c){const n=' '+norm(c.nombre)+' ';for(const [e,ks] of ICONOS)if(ks.some(k=>n.includes(k.length<=3?' '+k+' ':k)))return e;return ICONO_CAT[c.categoria]||'🧾'}
+function iconoDe(c){return c.icono||iconoAuto(c)}
 function quincenaDe(c){if(c.periodo!=='quincenal')return'mes';return c.quincena===2?'q2':'q1'}
 
 /* ---------- cuentas que se repiten (cada mes o cada quincena) ----------
