@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.5.0 · 15/12/2026
+- **Saldo del crédito como lo calcula el banco**: cuota fija (sistema francés), donde al final queda más capital por pagar que "total ÷ cuotas". La tasa se toma de la que anotes (% E.M. o % E.A.) o se calcula con el valor del crédito, la cuota (sin seguro) y el número de cuotas. En Resumen sale "Debes aprox. ≈ $ …" con la tasa usada.
+- Nuevos campos opcionales en créditos: **Saldo que debes hoy (según tu banco)**, que manda sobre el cálculo y desde ahí se van restando las cuotas pagadas; **seguro u otros cargos por cuota** y **tasa de interés**.
+- Prueba con un crédito real de $ 2.000.000 a 36 cuotas de $ 81.453, tras 34 cuotas: el banco dice $ 169.003; el cálculo da ≈ $ 157.604 sin seguro y ≈ $ 149.939 restando $ 4.350 de seguro. Por eso conviene anotar el saldo del banco.
+
 ## 2.4.0 arreglo 3 · 15/12/2026
 - Créditos en Resumen: lo pagado ya no pasa del total. Se calcula en proporción a las cuotas (34 de 36 con total $ 2.000.000 = $ 1.888.889; faltan $ 111.111), porque número × cuota puede dar más que el total (intereses o cargos). Una línea aparte dice cuánto se paga en total en cuotas.
 
