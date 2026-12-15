@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.0.0 arreglo 1 · 15/12/2026
+- APK: la capa nativo.js se detenía al empezar (Capacitor sin @capacitor/core no devuelve promesa en addListener), por eso no funcionaban las notificaciones, la huella, Compartir, Atrás ni las actualizaciones. Ahora cada escucha va protegida.
+
 ## 2.0.0 · 15/12/2026
 - **App de Android (APK)** con Capacitor, en el repositorio cuentas-claras-android (igual que Kernel soft). Se compila en GitHub Actions.
 - **Actualizaciones solas**: el APK baja en segundo plano la versión nueva publicada en GitHub Pages y la usa al volver a abrir la app. Solo hace falta un APK nuevo si cambian permisos o plugins.
