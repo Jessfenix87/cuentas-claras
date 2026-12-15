@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.2.0 · 15/12/2026
+- **Deslizar para eliminar** (cuentas, comprobantes y avisos): basta deslizar ← más allá de la mitad (o un deslizón rápido) y se elimina solo, sin tocar botón. El fondo rojo se oscurece cuando ya vas a soltar. Queda el Deshacer de unos segundos.
+- **Avisos**: los avisos de una cuenta eliminada desaparecen con ella (y vuelven si la recuperas con Deshacer). Nuevo botón **Borrar todos** con confirmación y Deshacer; "Próximos a vencer" se sigue calculando solo mientras haya cuentas pendientes, y los avisos nuevos siguen llegando.
+- **Menú**: cada opción explica en una línea para qué sirve cada cosa (Personas, Quincenas, Apariencia, Seguridad, Notificaciones, Nube, Excel y Respaldo).
+
 ## 2.1.0 arreglo 1 · 15/12/2026
 - APK a pantalla completa, como Kernel soft (sin franjas a los lados). En el navegador el ancho máximo sube a 760 px.
 - Tocar una notificación abre su pantalla: un pago de la otra persona abre Avisos con la vista previa de ese aviso (sincroniza si aún no llegó), un recordatorio abre la cuenta y la notificación de prueba abre Avisos. Cerebro: el push manda el aviso exacto (volver a implementar).

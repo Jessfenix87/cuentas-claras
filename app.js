@@ -61,7 +61,10 @@ const avatar=(pid,cls='')=>`<span class="av ${dotCls(pid)} ${cls}">${avIn(pid)}<
 function descargar(blob,nombre){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 function pedirArchivo(accept,capture){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept=accept;if(capture)i.capture='environment';i.onchange=()=>ok(i.files&&i.files[0]);i.click()})}
 function visibles(){return vivos('cuentas').filter(c=>c.compartida||c.duenio===yo().id||SES.local)}
-function avisosNuevos(){if(!DB)return 0;return vivos('avisos').filter(a=>a.pid!==yo().id&&!a.privado&&!LEIDOS[a.id]).length}
+/* un aviso se ve si no lo ocultaste y su cuenta no fue eliminada (al Deshacer la cuenta, vuelven) */
+const deCuentaBorrada=a=>{if(!a.cuentaId)return false;const c=porId('cuentas',a.cuentaId);return!!(c&&c.borrado)};
+function avisosVisibles(){const me=yo().id;return vivos('avisos').filter(a=>(!a.privado||a.pid===me)&&!(a.ocultos||[]).includes(me)&&!deCuentaBorrada(a))}
+function avisosNuevos(){if(!DB)return 0;return avisosVisibles().filter(a=>a.pid!==yo().id&&!a.privado&&!LEIDOS[a.id]).length}
 
 /* ---------- enrutador ---------- */
 function rutaActual(){const h=location.hash.replace(/^#/,'')||'';const [v,...r]=h.split('/');return{v,arg:r.join('/')}}
@@ -346,12 +349,18 @@ ACT.terminarSerie=async a=>{const c=porId('cuentas',a.dataset.id);if(!c)return;
   const serie=vivos('cuentas').filter(o=>o.serie===c.serie);const quitadas=[];
   serie.forEach(o=>{if(o.limite>c.limite&&!calc(o).pagos.length){o.borrado=true;quitadas.push(o)}o.fin=true;guardar('cuentas',o,{silencio:true})});programarSync();render();
   toast('Listo: '+c.nombre+' ya no se repite',6000,{texto:'Deshacer',fn:()=>{serie.forEach(o=>{o.fin=false;if(quitadas.includes(o))o.borrado=false;guardar('cuentas',o,{silencio:true})});programarSync();render();toast('Se repite otra vez')}})};
-/* deslizar a la izquierda un comprobante para mostrar "Eliminar" */
 let swipeHecho=false,swipeAbierto=false;
-function deslizables(){document.querySelectorAll('[data-swipe]').forEach(el=>{let x0=null,dx=0,abierto=false;const W=96;
-  el.addEventListener('pointerdown',e=>{x0=e.clientX;dx=abierto?-W:0;el.style.transition='none';try{el.setPointerCapture(e.pointerId)}catch(_){}});
-  el.addEventListener('pointermove',e=>{if(x0===null)return;dx=e.clientX-x0+(abierto?-W:0);if(Math.abs(e.clientX-x0)>8)swipeHecho=true;el.style.transform=`translateX(${Math.max(-W-20,Math.min(0,dx))}px)`});
-  const fin=()=>{if(x0===null)return;x0=null;el.style.transition='transform .2s';abierto=dx<-W/2;swipeAbierto=abierto;el.style.transform=abierto?`translateX(${-W}px)`:'';el.closest('.recw').querySelector('.recdel').tabIndex=abierto?0:-1;setTimeout(()=>{swipeHecho=false},50)};
+/* deslizar ← : pasado el 40 % del ancho (o un deslizón rápido) se elimina solo, sin tocar botón; el Deshacer queda como red */
+function deslizables(){document.querySelectorAll('[data-swipe]').forEach(el=>{let x0=null,dx=0,t0=0;
+  const fondo=()=>el.closest('.recw').querySelector('.recdel');
+  el.addEventListener('pointerdown',e=>{x0=e.clientX;dx=0;t0=e.timeStamp;el.style.transition='none';try{el.setPointerCapture(e.pointerId)}catch(_){}});
+  el.addEventListener('pointermove',e=>{if(x0===null)return;dx=Math.min(0,e.clientX-x0);if(Math.abs(e.clientX-x0)>8){swipeHecho=true;swipeAbierto=true}
+    el.style.transform=`translateX(${dx}px)`;const f=fondo();if(f)f.classList.toggle('listo',-dx>el.offsetWidth*.4)});
+  const fin=e=>{if(x0===null)return;x0=null;const W=el.offsetWidth,rapido=e&&e.timeStamp-t0<260&&-dx>70;el.style.transition='transform .2s';
+    if(-dx>W*.4||rapido){el.style.transform='translateX(-110%)';const w=el.closest('.recw');if(w){w.style.transition='height .2s .15s,opacity .2s .15s';w.style.height=w.offsetHeight+'px';requestAnimationFrame(()=>{w.style.height='0';w.style.opacity='0'})}
+      setTimeout(()=>{swipeAbierto=false;ACT[el.dataset.swdel||'borrarRecibo']({dataset:{id:el.dataset.swipe}})},330)}
+    else{el.style.transform='';const f=fondo();if(f)f.classList.remove('listo');swipeAbierto=false}
+    setTimeout(()=>{swipeHecho=false},50)};
   el.addEventListener('pointerup',fin);el.addEventListener('pointercancel',fin);
   el.addEventListener('keydown',e=>{if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();ACT[el.dataset.swdel||'borrarRecibo']({dataset:{id:el.dataset.swipe}})}})})}
 ACT.borrarRecibo=a=>{swipeAbierto=false;const r=porId('recibos',a.dataset.id);if(!r)return;r.borrado=true;guardar('recibos',r);render();
@@ -519,14 +528,14 @@ ACT.iaRecibo=async()=>{
 
 /* =================== AVISOS =================== */
 VISTAS.avisos=()=>{
-  const me=yo().id;const lista=vivos('avisos').filter(a=>(!a.privado||a.pid===me)&&!(a.ocultos||[]).includes(me)).sort((a,b)=>b.fecha-a.fecha).slice(0,80);
+  const me=yo().id;const lista=avisosVisibles().sort((a,b)=>b.fecha-a.fecha).slice(0,80);
   const hoy=hoyISO();const prox=visibles().filter(c=>{if(!c.compartida&&c.duenio!==me)return false;const x=calc(c);return!x.completo&&c.limite&&dias(hoy,c.limite)<=ACERCA_DIAS}).sort((a,b)=>a.limite.localeCompare(b.limite));
   const perm=('Notification' in window)?Notification.permission:'na';
   const hace=t=>{const m=Math.round((Date.now()-t)/6e4);if(m<1)return'ahora';if(m<60)return'hace '+m+' min';const h=Math.round(m/60);if(h<24)return'hace '+h+' h';const d=Math.round(h/24);return d===1?'ayer':'hace '+d+' días'};
   const tagCls={'Aporte parcial':'k-pendiente','Pago completo a medias':'k-acerca','Pago completo':'k-pagado','Cuenta nueva':'k-pendiente','Devolución':'k-pagado'};
   const grupoDe=t=>{const d=new Date(t),iso=isoOf(d);const n=dias(iso,hoy);return n===0?'Hoy':n===1?'Ayer':d.getDate()+' de '+MESES[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' de '+d.getFullYear():'')};
   let gAnt='';const html=lista.map(a=>{const g=grupoDe(a.fecha);const cab=g!==gAnt?`<p class="sec">${g}</p>`:'';gAnt=g;return cab+`<div class="recw"><button class="recdel" data-act="borrarAviso" data-id="${a.id}" tabindex="-1">Eliminar</button><button class="bill" data-act="verAviso" data-id="${a.id}" data-swipe="${a.id}" data-swdel="borrarAviso" style="align-items:flex-start">${avatar(a.pid)}<span class="mid"><span style="font-weight:${LEIDOS[a.id]||a.pid===me?500:700};white-space:normal">${textoAviso(a.t1)}</span><span class="small" style="white-space:normal">${textoAviso(a.t2,true)}</span><span class="small">${hace(a.fecha)}${a.recibo?' · con recibo':''}</span></span><span class="chip ${tagCls[a.tag]||'k-pagado'}" style="white-space:normal;text-align:center;max-width:96px">${esc(a.tag)}</span></button></div>`}).join('')||'<div class="empty">Aún no hay avisos.</div>';
-  return`<div class="bar"><h1 style="padding-left:8px">Avisos</h1></div><main>
+  return`<div class="bar"><h1 style="padding-left:8px;flex:1">Avisos</h1>${lista.length?'<button class="lnk d" data-act="borrarAvisos" style="margin-right:26px">Borrar todos</button>':''}</div><main>
    ${perm==='default'?`<div class="card"><b>Activa las notificaciones</b><p class="hint">Para enterarte cuando ${esc(otro().nombre)} pague y de tus fechas límite.</p><button class="btn p sm" data-act="permiso">Activar</button></div>`:''}
    ${prox.length?`<p class="sec">Próximos a vencer</p>${prox.map(c=>{const x=calc(c);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${x.k==='vencida'?'Venció el '+fDia(c.limite):dias(hoy,c.limite)===0?'Vence hoy':'Faltan '+dias(hoy,c.limite)+' días · '+fDia(c.limite)}</span></span>${chip(x.k)}</button>`}).join('')}`:''}
    ${lista.length?'<p class="hint" style="margin:0">Toca un aviso para ver el detalle y su comprobante · desliza ← para eliminarlo.</p>':''}${html}</main>${tabs('avisos')}`};
@@ -543,6 +552,10 @@ ACT.verAviso=a=>{if(swipeHecho)return;const av=porId('avisos',a.dataset.id);if(!
    ${c?`<button class="btn o" data-go="#detalle/${c.id}" onclick="cerrarHoja()">Ir a la cuenta</button>`:''}<button class="btn d sm" data-act="borrarAviso" data-id="${av.id}" onclick="cerrarHoja()">Eliminar este aviso</button>`);miniaturas()};
 ACT.borrarAviso=a=>{swipeAbierto=false;const av=porId('avisos',a.dataset.id);if(!av)return;const me=yo().id;av.ocultos=(av.ocultos||[]).concat(me);guardar('avisos',av);render();
   toast('Aviso eliminado',6000,{texto:'Deshacer',fn:()=>{av.ocultos=(av.ocultos||[]).filter(x=>x!==me);guardar('avisos',av);render()}})};
+ACT.borrarAvisos=async()=>{const me=yo().id;const ls=avisosVisibles();if(!ls.length)return;
+  if(!(await confirmar('¿Borrar todos los avisos?',`Se quitan ${ls.length} aviso(s) de tu lista (la otra persona conserva los suyos).<br><br>"Próximos a vencer" no se borra: sale solo mientras haya cuentas pendientes, y los avisos nuevos seguirán llegando.`,'Borrar todos',{peligro:true})))return;
+  ls.forEach(a=>{a.ocultos=(a.ocultos||[]).concat(me);guardar('avisos',a,{silencio:true})});programarSync();render();
+  toast('Avisos borrados',8000,{texto:'Deshacer',fn:()=>{ls.forEach(a=>{a.ocultos=(a.ocultos||[]).filter(x=>x!==me);guardar('avisos',a,{silencio:true})});programarSync();render();toast('Avisos recuperados')}})};
 ACT.permiso=async()=>{if(!('Notification' in window))return toast('Este navegador no permite notificaciones.');const p=await Notification.requestPermission();toast(p==='granted'?'Notificaciones activadas':'No se activaron las notificaciones');render()};
 
 /* =================== CALENDARIO =================== */
@@ -661,9 +674,9 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li>🖼️ <b>Tu foto en el círculo</b>: toca tu círculo para poner una foto en vez de tu inicial. La otra persona también la ve.</li>
-    <li>🧹 <b>Borrar mi historial</b>: limpia la lista de tus pagos sin cambiar las cuentas ni los totales.</li>
-    <li>☰ <b>Menú por secciones</b>: cada opción abre solo lo suyo, en el orden del menú.</li></ul></details>
+    <li>👈 <b>Deslizar para eliminar</b>: desliza hasta la mitad y se elimina solo. Tienes unos segundos para Deshacer.</li>
+    <li>🔔 <b>Avisos más limpios</b>: se van con su cuenta al eliminarla, y puedes borrarlos todos de una vez.</li>
+    <li>💬 <b>Menú explicado</b>: cada opción dice en una línea para qué sirve.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
@@ -679,42 +692,43 @@ VISTAS.ajustes=sec=>{const html=ajustesTodo();const i=html.indexOf('<main>')+6,j
 function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};const cola=Object.keys(COLA).length;
   const perm=('Notification' in window)?Notification.permission:'na';
   return`${bar('Ajustes','#menu')}<main>
-  <p class="sec" id="s-personas">Quién usa la app</p><div class="card">
+  <p class="sec" id="s-personas">Quién usa la app</p><div class="card"><p class="hint expl">Las dos personas que comparten estas cuentas. Tu foto y tu nombre los ven los dos celulares.</p>
    ${ps.map(p=>`<div class="line">${avatar(p.id)}<span style="flex:1"><b>${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</b><br><span class="small">${p.id===yo().id?'Tu color: '+(pIdx(p.id)===0?'verde':'mostaza'):enNube()?(p.correo||p.unido?'Conectada ✓ · comparte contigo':'Aún no se ha unido'):'Solo en este celular'}</span></span><span style="display:flex;flex-direction:column;gap:6px">${p.id===yo().id?`<button class="btn o sm" data-act="fotoPerfil">${perfilDe(p.id).foto?'Cambiar foto':'Poner foto'}</button>`:''}${p.id===yo().id||SES.local?`<button class="btn o sm" data-act="renombrar" data-p="${p.id}">Cambiar nombre</button>`:''}</span></div>`).join('')}
    <b style="margin-top:6px">Invitar a la otra persona</b>
    ${enNube()&&DB.hogar.codigo?`<p class="hint">La otra persona puede escanear este QR con la cámara (desde la app, en "Me invitaron", o con la cámara del celular), o escribir el código.</p>
    <div class="qr"><div class="img" aria-label="Código QR de invitación">${qrSvg(linkInvitacion())}</div><span class="small">o escribe el código</span><b style="font-size:1.4rem;letter-spacing:4px">${esc(DB.hogar.codigo)}</b></div>
    <button class="btn o sm" data-act="compartirCodigo">Compartir invitación</button>`:`<p class="hint">Para invitar a la otra persona, la app debe estar conectada a la nube (ver "Nube").</p>`}</div>
-  <p class="sec" id="s-quincenas">Quincenas</p><div class="card"><div class="row2"><div><label class="l" for="q1d">1.ª quincena del</label><input class="in" id="q1d" type="number" min="1" max="28" value="${qc.q1d}"></div><div><label class="l" for="q1h">al</label><input class="in" id="q1h" type="number" min="1" max="28" value="${qc.q1h}"></div></div>
+  <p class="sec" id="s-quincenas">Quincenas</p><div class="card"><p class="hint expl">Qué días van en la 1.ª y en la 2.ª quincena. Inicio usa estos días en la vista "Por quincena".</p><div class="row2"><div><label class="l" for="q1d">1.ª quincena del</label><input class="in" id="q1d" type="number" min="1" max="28" value="${qc.q1d}"></div><div><label class="l" for="q1h">al</label><input class="in" id="q1h" type="number" min="1" max="28" value="${qc.q1h}"></div></div>
    <div class="row2"><div><label class="l" for="q2d">2.ª quincena del</label><input class="in" id="q2d" type="number" min="2" max="31" value="${qc.q2d}"></div><div style="align-self:end;padding-bottom:12px" class="small">a fin de mes</div></div>
    <button class="btn o sm" data-act="guardarQ">Guardar quincenas</button><p class="hint">Cada cuenta se marca como quincenal o mensual al crearla.</p></div>
-  <p class="sec" id="s-apariencia">Apariencia</p><div class="card"><span class="l" style="margin:0">Tema</span><div class="pills">${[['auto','Automático'],['claro','Claro'],['oscuro','Oscuro']].map(([k,l])=>`<button class="pill ${CFG.tema===k?'on':''}" data-act="tema" data-v="${k}">${l}</button>`).join('')}</div>
-   <span class="l" style="margin:0">Tamaño de letra</span><div class="pills">${[[14,'Pequeña'],[16,'Normal'],[18,'Grande']].map(([k,l])=>`<button class="pill ${CFG.letra===k?'on':''}" data-act="letra" data-v="${k}">${l}</button>`).join('')}</div></div>
+  <p class="sec" id="s-apariencia">Apariencia</p><div class="card"><span class="l" style="margin:0">Tema</span><p class="hint expl">Automático usa el modo claro u oscuro de tu celular; Claro u Oscuro lo dejan fijo.</p><div class="pills">${[['auto','Automático'],['claro','Claro'],['oscuro','Oscuro']].map(([k,l])=>`<button class="pill ${CFG.tema===k?'on':''}" data-act="tema" data-v="${k}">${l}</button>`).join('')}</div>
+   <span class="l" style="margin:0">Tamaño de letra</span><p class="hint expl">Cambia el tamaño de todo el texto de la app.</p><div class="pills">${[[14,'Pequeña'],[16,'Normal'],[18,'Grande']].map(([k,l])=>`<button class="pill ${CFG.letra===k?'on':''}" data-act="letra" data-v="${k}">${l}</button>`).join('')}</div></div>
   <p class="sec" id="s-seguridad">Seguridad</p><div class="card">
-   <div class="line"><span><b>PIN de 4 dígitos</b></span>${sw(!!CFG.pin,'segPin','PIN')}</div>
+   <div class="line"><span><b>PIN de 4 dígitos</b><br><span class="small">Lo pide cada vez que abres la app.</span></span>${sw(!!CFG.pin,'segPin','PIN')}</div>
    ${CFG.pin?'<button class="btn o sm" data-act="cambiarPin">Cambiar PIN</button>':''}
    <div class="line"><span><b>Huella</b><br><span class="small" id="hfTxt"></span></span>${sw(!!CFG.huella,'segHuella','Huella')}</div>
    <p class="hint">Tu correo (${esc(SES.correo)}) siempre sirve para entrar. El PIN queda cifrado solo en este celular.</p>
-   <button class="btn d" data-act="salir">Cerrar sesión</button></div>
+   <button class="btn d" data-act="salir">Cerrar sesión</button><p class="hint expl">Sales de tu cuenta en este celular. Para volver entras con tu correo.</p></div>
   <p class="sec" id="s-avisos">Avisos</p><div class="card">
    ${perm!=='granted'?`<button class="btn p sm" data-act="permiso">Activar notificaciones</button>`:''}
-   <div class="line"><span>Cuando ${esc(otro().nombre)} paga o crea una cuenta</span>${sw(CFG.notifOtro,'nOtro','Avisos de la otra persona')}</div>
-   <div class="line"><span>Recordatorios de fechas límite</span>${sw(CFG.notifRec,'nRecs','Recordatorios')}</div>
+   <div class="line"><span>Cuando ${esc(otro().nombre)} paga o crea una cuenta<br><span class="small">Te avisa quién pagó, qué y cuánto.</span></span>${sw(CFG.notifOtro,'nOtro','Avisos de la otra persona')}</div>
+   <div class="line"><span>Recordatorios de fechas límite<br><span class="small">Te recuerda las cuentas que están por vencer.</span></span>${sw(CFG.notifRec,'nRecs','Recordatorios')}</div>
    <div class="line"><label for="hora">Hora de los recordatorios</label><select class="in" id="hora" style="width:auto">${[6,7,8,9,10,12,14,18,20].map(h=>`<option value="${h}" ${CFG.hora===h?'selected':''}>${h>12?h-12:h}:00 ${h<12?'a. m.':'p. m.'}</option>`).join('')}</select></div>
-   <button class="btn o sm" data-act="probarNotif">Probar notificación</button>
+   <button class="btn o sm" data-act="probarNotif">Probar notificación</button><p class="hint expl">Manda un aviso de prueba para ver cómo te llegan.</p>
    <p class="hint">Con la app web, los recordatorios salen al abrirla (desde la hora elegida). En la app de Android llegarán aunque esté cerrada.</p></div>
   <p class="sec" id="s-nube">Nube y sin conexión</p><div class="card">
    ${enNube()?`<b>${cola?'⏳ '+cola+' cambio(s) por subir':'✓ Todo guardado en la nube'}</b><span class="small">Última sincronización: ${CFG.ultimoSync?new Date(CFG.ultimoSync).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'aún no'}</span>
-   <p class="hint">Sin internet puedes seguir usando la app: los cambios se guardan en el celular y se suben solos cuando vuelve la conexión.</p><button class="btn o sm" data-act="syncYa">Sincronizar ahora</button>`
+   <p class="hint">Sin internet puedes seguir usando la app: los cambios se guardan en el celular y se suben solos cuando vuelve la conexión.</p><button class="btn o sm" data-act="syncYa">Sincronizar ahora</button><p class="hint expl">Sube tus cambios y trae los de la otra persona ya, sin esperar.</p>`
    :`<b>Solo en este celular</b><p class="hint">Tus cuentas se guardan en este celular. Para compartir con la otra persona y tener copia en la nube, conecta la nube.</p>`}
    <details class="feat"><summary>Conexión avanzada</summary><p class="hint">Dirección de la nube (la entrega quien instala la app).</p><input class="in" id="nubeUrl" type="url" value="${esc(CFG.nubeUrl||'')}" placeholder="${esc(NUBE_URL0||'https://script.google.com/macros/s/…/exec')}"><button class="btn o sm" data-act="guardarNube" style="margin-top:8px">Guardar y probar</button>${SES.local&&nubeUrl()?'<p class="hint" style="margin-top:8px">Para pasar tus cuentas de este celular a la nube: cierra sesión, crea tu cuenta en la nube e importa la copia de seguridad.</p>':''}</details></div>
   <p class="sec" id="s-excel">Excel</p><div class="card">
    <button class="btn o" data-go="#importar">${I.xls} Importar cuentas desde Excel</button>
-   <button class="btn o" data-act="expTodo">${I.save} Exportar a Excel</button></div>
+   <p class="hint expl">Agrega varias cuentas de una vez desde un archivo de Excel (ahí mismo puedes bajar el formato).</p>
+   <button class="btn o" data-act="expTodo">${I.save} Exportar a Excel</button><p class="hint expl">Descarga en un Excel tus cuentas y todos los pagos, para revisarlos o guardarlos.</p></div>
   <p class="sec" id="s-respaldo">Respaldo</p><div class="card">
-   <button class="btn o" data-act="bajarRecibos">${I.save} Descargar todos los recibos</button>
-   <button class="btn o" data-act="respaldo">${I.save} Descargar copia de seguridad</button>
-   <button class="btn o" data-act="restaurar">Restaurar una copia de seguridad</button>
+   <button class="btn o" data-act="bajarRecibos">${I.save} Descargar todos los recibos</button><p class="hint expl">Baja en un .zip las fotos y PDF de todos los comprobantes, con la fecha y la cuenta en el nombre.</p>
+   <button class="btn o" data-act="respaldo">${I.save} Descargar copia de seguridad</button><p class="hint expl">Un archivo con todas tus cuentas, pagos y avisos (y si quieres, los recibos) para guardarlo aparte.</p>
+   <button class="btn o" data-act="restaurar">Restaurar una copia de seguridad</button><p class="hint expl">Recupera tus datos desde una copia que descargaste antes.</p>
    ${enNube()?'':`<div class="line"><label for="bkf" class="small">Recordarme hacer copia</label><select class="in" id="bkf" style="width:auto">${[[1,'cada día'],[3,'cada 3 días'],[7,'cada semana']].map(([k,l])=>`<option value="${k}" ${CFG.bkfreq===k?'selected':''}>${l}</option>`).join('')}</select></div>`}
    <p class="hint">${store.get('cc-lastbk')?'Última copia descargada: '+new Date(store.get('cc-lastbk')).toLocaleDateString('es-CO'):'Aún no has descargado una copia.'}</p>
 </div>
