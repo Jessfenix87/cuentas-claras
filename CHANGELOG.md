@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.2.0 arreglo 2 · 15/12/2026
+- **Fecha del pago** (opcional) en Registrar pago y Guardar recibo, para pagos hechos antes. Vacía = el pago queda con la fecha de hoy, en ese momento. No acepta fechas futuras. Esa fecha se usa en el historial, el aviso ("Pagado el …" y en la vista previa), el Excel, la marca de agua y el comprobante. El Cerebro no cambia: ya guarda el pago completo.
+
 ## 2.2.0 arreglo 1 · 15/12/2026
 - **Indicador de sincronización** en Inicio, junto a los círculos (como la señal del celular): nube con ✓ cuando todo está en la nube, nube mostaza con el número de cambios por subir, y nube tachada cuando no hay internet. Se actualiza solo y al tocarlo abre Menú › Nube.
 

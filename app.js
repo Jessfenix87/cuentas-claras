@@ -399,8 +399,8 @@ ACT.borrarCuentaSw=a=>{swipeAbierto=false;const c=porId('cuentas',a.dataset.id);
 ACT.adjPago=async a=>{const f=await elegirComprobante();if(!f)return;await guardarRecibo(f,a.dataset.c,a.dataset.p);toast('Comprobante guardado en ese pago');render()};
 function elegirComprobante(){return new Promise(ok=>{const s=hoja(`<h3>Agregar comprobante</h3><button class="btn p" data-k="f">Tomar foto</button><button class="btn o" data-k="g">Elegir de la galería</button><button class="btn o" data-k="p">Elegir PDF</button><button class="btn o" data-k="x">Cancelar</button>`);
   s.onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;cerrarHoja();if(k==='x')return ok(null);ok(await pedirArchivo(k==='p'?'application/pdf':'image/*',k==='f'))}})}
-async function guardarRecibo(file,cuentaId,pagoId){const id=uid();await idb.set(id,file);const ext=(file.name&&file.name.includes('.'))?'':(/pdf/.test(file.type)?'.pdf':'.jpg');
-  return guardar('recibos',{id,cuentaId,pagoId,pid:yo().id,nombre:(file.name||'comprobante')+ext,mime:file.type||'application/octet-stream',tam:file.size,fecha:hoyISO(),vistoPor:[yo().id]})}
+async function guardarRecibo(file,cuentaId,pagoId,fecha){const id=uid();await idb.set(id,file);const ext=(file.name&&file.name.includes('.'))?'':(/pdf/.test(file.type)?'.pdf':'.jpg');
+  return guardar('recibos',{id,cuentaId,pagoId,pid:yo().id,nombre:(file.name||'comprobante')+ext,mime:file.type||'application/octet-stream',tam:file.size,fecha:fecha||hoyISO(),vistoPor:[yo().id]})}
 
 /* =================== REGISTRAR PAGO (y "Guardar recibo" desde Compartir) =================== */
 function pendientesPara(sel){const hoyM=ymHoy();return visibles().filter(c=>c.id===sel||(!calc(c).completo&&ym(c.limite)<=ymAdd(hoyM,1))).sort((a,b)=>String(a.limite).localeCompare(b.limite))}
@@ -433,13 +433,22 @@ function vPagar(id,compartido){
    ${c&&esUna(c)?`<p class="hint">La paga solo ${esc(nombreDe(c.division.quien))}${c.division.quien===yo().id?' (tú)':''}: no hay partes que dividir.</p>`:''}
    ${c&&c.compartida&&!esUna(c)?`<p class="sec">¿Cómo pagaste?</p>${[['aporte','Aporte parcial','Puse solo mi parte'],['medias','Pago completo a medias','Pagué todo, la otra persona me debe su parte'],['completo','Pago completo','Pagué todo, nadie debe nada']].map(([k,t,s])=>opt(F.modo===k,'pModo',`data-m="${k}"`,t,s)).join('')}`:''}
    <div><label class="l" for="pVal">Valor que pagaste</label><input class="in" id="pVal" inputmode="numeric" data-f="valor" data-live="pago" data-money value="${esc(fmtIn(F.valorTocado?F.valor:(r?r.sug:'')))}" style="font-size:1.2rem;font-weight:700"></div>
+   <div><label class="l" for="pFecha">Fecha del pago <span class="small">(opcional)</span></label><div style="display:flex;gap:8px;align-items:center"><input class="in" id="pFecha" type="date" max="${hoyISO()}" value="${esc(F.fechaPago||'')}" data-f="fechaPago" data-live="pFecha" style="flex:1">${F.fechaPago?'<button class="btn o sm" data-act="pHoy" style="width:auto">Hoy</button>':''}</div>
+    <p class="hint" id="pFechaHint">${F.fechaPago&&F.fechaPago!==hoyISO()?'Se guarda como pagado el '+fLarga(F.fechaPago)+'.':'Si lo dejas vacío, queda pagado hoy, en este momento.'}</p></div>
    ${compartido?'':`<p class="sec">Comprobante de pago</p><div class="row2" style="grid-template-columns:1fr 1fr 1fr"><button class="btn o sm" data-act="pFile" data-k="f">Foto</button><button class="btn o sm" data-act="pFile" data-k="g">Galería</button><button class="btn o sm" data-act="pFile" data-k="p">PDF</button></div>
    ${(F.archivos||[]).map((f,i)=>`<div class="line small"><span>📎 ${esc(f.name||'comprobante')}</span><button class="ib" data-act="pQuitar" data-i="${i}" aria-label="Quitar">✕</button></div>`).join('')}
    <p class="hint">Tip: también puedes compartir el recibo desde la app donde pagaste.</p>`}
    <div class="msg" id="pMsg"></div>
    <button class="btn p" data-act="pGuardar">Guardar ${c?esc(c.nombre):''}</button></main>`}
 LIVE.pago=()=>{F.valorTocado=true;pintarMsgPago()};
-function pintarMsgPago(){const r=calcPago();const el=$('#pMsg');if(!r||!el)return;const priv=!r.c.compartida;
+const fLarga=iso=>{const d=pISO(iso);return d.getDate()+' de '+MESES[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' de '+d.getFullYear():'')};
+/* fecha del pago: vacía = hoy (ahora). No se aceptan fechas futuras. */
+function fechaPagoOk(){const f=F.fechaPago||'';if(!f)return hoyISO();if(!/^\d{4}-\d{2}-\d{2}$/.test(f))return null;return f>hoyISO()?null:f}
+LIVE.pFecha=()=>{const h=$('#pFechaHint');if(!h)return;const f=F.fechaPago||'';h.style.color='';
+  if(f&&f>hoyISO()){h.textContent='La fecha no puede ser después de hoy.';h.style.color='var(--bt)'}else h.textContent=f&&f!==hoyISO()?'Se guarda como pagado el '+fLarga(f)+'.':'Si lo dejas vacío, queda pagado hoy, en este momento.';pintarMsgPago()};
+const conFecha=(t,f)=>(t?t.replace(/[\s.]*$/,'')+'. ':'')+'Pagado el '+fLarga(f)+'.';
+ACT.pHoy=()=>{F.fechaPago='';render()};
+function pintarMsgPago(){const r=calcPago();const el=$('#pMsg');if(!r||!el)return;const priv=!r.c.compartida;const fp=fechaPagoOk();if(fp&&fp!==hoyISO())r.t2=conFecha(r.t2,fp);
   el.innerHTML=`<span class="small" style="color:inherit;opacity:.8">${priv?'Se guarda así'+(r.q===yo().id?' (no se avisa a '+esc(otro().nombre)+')':'')+':':'A '+esc(nombreDe(r.o.id))+' le llegará:'}</span><b>${textoAviso(r.t1)}</b><span>${textoAviso(r.t2)}</span>`}
 VISTAS.pagar=id=>vPagar(id,false);VISTAS.elegir=()=>vPagar(null,true);
 POST.pagar=POST.elegir=()=>pintarMsgPago();
@@ -449,10 +458,12 @@ ACT.pModo=a=>{F.modo=a.dataset.m;F.valorTocado=false;render()};
 ACT.pFile=async a=>{const k=a.dataset.k;const f=await pedirArchivo(k==='p'?'application/pdf':'image/*',k==='f');if(f){F.archivos=(F.archivos||[]).concat(f);render()}};
 ACT.pQuitar=a=>{F.archivos.splice(+a.dataset.i,1);render()};
 ACT.pGuardar=async a=>{const r=calcPago();if(!r)return;if(!(r.valor>0))return toast('Escribe el valor que pagaste.');
+  const fecha=fechaPagoOk();if(!fecha)return toast('La fecha del pago no puede ser después de hoy.');const antes=fecha!==hoyISO();
+  if(antes)r.t2=conFecha(r.t2,fecha);
   a.disabled=true;
-  const p={id:uid(),cuentaId:r.c.id,pid:r.q,tipo:r.tipo,valor:r.valor,fecha:hoyISO(),deuda:r.deuda,creadoPor:yo().id,creada:Date.now()};guardar('pagos',p);
-  for(const f of F.archivos||[])await guardarRecibo(f,r.c.id,p.id);
-  guardar('avisos',{id:uid(),tipo:'pago',pid:r.q,cuentaId:r.c.id,pagoId:p.id,t1:r.t1,t2:r.t2,tag:r.tag,fecha:Date.now(),privado:!r.c.compartida,recibo:(F.archivos||[]).length>0});
+  const p={id:uid(),cuentaId:r.c.id,pid:r.q,tipo:r.tipo,valor:r.valor,fecha,deuda:r.deuda,creadoPor:yo().id,creada:Date.now()};guardar('pagos',p);
+  for(const f of F.archivos||[])await guardarRecibo(f,r.c.id,p.id,fecha);
+  guardar('avisos',{id:uid(),tipo:'pago',pid:r.q,cuentaId:r.c.id,pagoId:p.id,t1:r.t1,t2:r.t2,tag:r.tag,fecha:Date.now(),fechaPago:fecha,privado:!r.c.compartida,recibo:(F.archivos||[]).length>0});
   LEIDOS[DB.avisos[DB.avisos.length-1].id]=1;store.set('cc-leidos',LEIDOS);
   if(rutaActual().v==='elegir')limpiarCompartidos();
   toast(r.c.compartida?'Pago guardado. Se le avisa a '+nombreDe(r.o.id)+'.':'Pago guardado.');
@@ -556,7 +567,7 @@ function reciboDeAviso(a){const rs=vivos('recibos');if(a.pagoId)return rs.find(r
 ACT.verAviso=a=>{if(swipeHecho)return;const av=porId('avisos',a.dataset.id);if(!av)return;const c=porId('cuentas',av.cuentaId);const r=reciboDeAviso(av);const p=av.pagoId?porId('pagos',av.pagoId):null;const f=new Date(av.fecha);
   hoja(`<div class="line"><span class="chip k-pagado">${esc(av.tag)}</span><span class="small">${f.getDate()} de ${MESES[f.getMonth()]} · ${pad(f.getHours())}:${pad(f.getMinutes())}</span></div>
    <h3 style="margin:6px 0 2px">${textoAviso(av.t1)}</h3><p class="hint" style="margin:0">${textoAviso(av.t2,true)}</p>
-   <div class="card" style="box-shadow:none;border:1px solid var(--line,rgba(0,0,0,.1))">${c?`<div class="line"><span>Cuenta</span><b>${esc(c.nombre)}</b></div><div class="line"><span>Pagar hasta</span><b>${fDia(c.limite)}</b></div><div class="line"><span>Valor de la cuenta</span><b>${fmt(c.valor)}</b></div>`:'<span class="small">La cuenta ya no existe.</span>'}${p?`<div class="line"><span>Valor de este pago</span><b>${fmt(p.valor)}</b></div>`:''}<div class="line"><span>Quién</span><b>${esc(nombreDe(av.pid))}</b></div></div>
+   <div class="card" style="box-shadow:none;border:1px solid var(--line,rgba(0,0,0,.1))">${c?`<div class="line"><span>Cuenta</span><b>${esc(c.nombre)}</b></div><div class="line"><span>Pagar hasta</span><b>${fDia(c.limite)}</b></div><div class="line"><span>Valor de la cuenta</span><b>${fmt(c.valor)}</b></div>`:'<span class="small">La cuenta ya no existe.</span>'}${p?`<div class="line"><span>Valor de este pago</span><b>${fmt(p.valor)}</b></div><div class="line"><span>Fecha del pago</span><b>${fDia(p.fecha)}</b></div>`:''}<div class="line"><span>Quién</span><b>${esc(nombreDe(av.pid))}</b></div></div>
    ${r?`<button class="rec" data-go="#recibo/${r.id}" onclick="cerrarHoja()"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1"><b>Comprobante de pago</b><br><span class="small">Toca para verlo en grande o descargarlo</span></span></button>`:`<p class="hint">${av.tipo==='pago'?'Este pago no tiene comprobante.':''}</p>`}
    ${c?`<button class="btn o" data-go="#detalle/${c.id}" onclick="cerrarHoja()">Ir a la cuenta</button>`:''}<button class="btn d sm" data-act="borrarAviso" data-id="${av.id}" onclick="cerrarHoja()">Eliminar este aviso</button>`);miniaturas()};
 ACT.borrarAviso=a=>{swipeAbierto=false;const av=porId('avisos',a.dataset.id);if(!av)return;const me=yo().id;av.ocultos=(av.ocultos||[]).concat(me);guardar('avisos',av);render();
@@ -646,7 +657,7 @@ POST.recibo=async id=>{const r=porId('recibos',id);if(!r)return;zoom=1;
     else{let uu=u;try{uu=URL.createObjectURL(await conMarca(b,r))}catch(e){}vw.innerHTML=`<img id="vImg" src="${uu}" alt="Comprobante de ${esc(nombreDe(r.pid))}">`;$('#zoomBar').hidden=false;const img=$('#vImg');img.onload=()=>{img.style.width=vw.clientWidth+'px'}}}
   catch(e){const vw=$('#vw');if(vw)vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc">No se pudo cargar el archivo.</div>'}};
 /* marca de agua: dice a qué cuenta y pago pertenece la foto (el archivo guardado queda original) */
-function textoMarca(r){const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};const p=r.pagoId&&porId('pagos',r.pagoId);const d=pISO(r.fecha);
+function textoMarca(r){const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};const p=r.pagoId&&porId('pagos',r.pagoId);const d=pISO(p&&p.fecha||r.fecha);
   return{t1:'Comprobante · '+c.nombre,t2:[p?(p.tipo==='aporte'?'Aporte de ':'Pago de ')+fmt(p.valor):'',d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear(),nombreDe(r.pid)].filter(Boolean).join(' · '),mini:'Cuentas Claras · '+c.nombre}}
 async function conMarca(blob,r){if(!/^image\//.test(blob.type||r.mime||''))return blob;
   const bmp=await createImageBitmap(blob);const W=bmp.width,H=bmp.height;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.drawImage(bmp,0,0);
@@ -683,6 +694,7 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
+    <li>📅 <b>Fecha del pago</b>: al registrar un pago puedes poner el día en que lo hiciste. Si la dejas vacía, queda con la de hoy.</li>
     <li>☁️ <b>Indicador de sincronización</b> en Inicio: ✓ todo en la nube, número de cambios por subir o sin internet. Tócalo para ir a Nube.</li>
     <li>👈 <b>Deslizar para eliminar</b>: desliza hasta la mitad y se elimina solo. Tienes unos segundos para Deshacer.</li>
     <li>🔔 <b>Avisos más limpios</b>: se van con su cuenta al eliminarla, y puedes borrarlos todos de una vez.</li>
