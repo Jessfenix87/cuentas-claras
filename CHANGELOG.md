@@ -11,6 +11,7 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualizaciones solas**: el APK baja en segundo plano la versión nueva publicada en GitHub Pages y la usa al volver a abrir la app. Solo hace falta un APK nuevo si cambian permisos o plugins.
 - nativo.js: capa del APK (en el navegador no hace nada). Huella del celular, notificaciones de Android, recordatorios programados (suenan con la app cerrada), recibir comprobantes desde Compartir, guardar archivos en Documentos › Cuentas Claras, botón Atrás.
 - **Avisos push con Firebase** al otro celular cuando alguien registra un pago. Cerebro 2.0.0: acción registrarPush, envío por FCM y función probarPush. Necesita la propiedad FCM_CUENTA; sin ella todo sigue como antes.
+- IA solo con las opciones gratis (Gemini → Mistral → Groq): se quita el respaldo de Azure del Cerebro. Las propiedades AZURE_* que queden en Apps Script ya no se usan y se pueden borrar.
 
 ## 1.7.0 · 15/12/2026
 - Animación de apertura: moneda con check y un anillo mostaza que se llena alrededor; dura unos 2,7 s, se salta tocando la pantalla y la huella espera a que termine.

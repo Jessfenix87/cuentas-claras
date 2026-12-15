@@ -32,7 +32,6 @@ function configurar() {
     PROP.setProperty('RESPALDOS_ID', raiz.createFolder('Respaldos').getId());
     DriveApp.getFileById(ssId).moveTo(raiz);
   }
-  if (!PROP.getProperty('AZURE_ACTIVO')) PROP.setProperty('AZURE_ACTIVO', 'no');
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'respaldoNocturno').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('respaldoNocturno').timeBased().everyDays(1).atHour(3).inTimezone('America/Bogota').create();
   Logger.log('Listo. Hoja: https://docs.google.com/spreadsheets/d/' + ssId);
@@ -300,10 +299,9 @@ function respaldoNocturno() {
 }
 
 /* ====================== INTELIGENCIA ARTIFICIAL (rotación interna) ======================
- * Orden: 1 Gemini → 2 Mistral → 3 Groq → 4 Azure OpenAI (solo si AZURE_ACTIVO = si).
+ * Orden: 1 Gemini → 2 Mistral → 3 Groq (todas con plan gratis).
  * Si uno no tiene llave, se agotó el cupo o falla, pasa al siguiente.
  * La app nunca muestra qué proveedor respondió.
- * ⚠ Azure es SOLO para la versión personal de Jei: quitar antes de publicar en Play Store.
  */
 const PROMPTS = {
   recibo: 'Lee este recibo o factura colombiana y responde SOLO un objeto JSON con estas llaves: ' +
@@ -341,8 +339,7 @@ function rotarIA(prompt, archivo) {
   const orden = [
     ['gemini', llamarGemini],
     ['mistral', llamarMistral],
-    ['groq', llamarGroq],
-    ['azure', llamarAzure]
+    ['groq', llamarGroq]
   ];
   for (let i = 0; i < orden.length; i++) {
     const nombre = orden[i][0], fn = orden[i][1];
@@ -405,20 +402,10 @@ function llamarGroq(prompt, archivo) {
     { model: PROP.getProperty('GROQ_MODELO') || 'qwen/qwen3.8-27b', messages: mensajesOpenAI(prompt, archivo, true), temperature: 0 });
   return j.choices[0].message.content;
 }
-/* ⚠ SOLO versión personal: borrar esta función y su línea en `rotarIA` antes de Play Store */
-function llamarAzure(prompt, archivo) {
-  if (PROP.getProperty('AZURE_ACTIVO') !== 'si') return null;
-  const ep = PROP.getProperty('AZURE_ENDPOINT'), key = PROP.getProperty('AZURE_LLAVE'), dep = PROP.getProperty('AZURE_DESPLIEGUE');
-  if (!ep || !key || !dep || !esImagen(archivo)) return null;
-  const j = pedir(ep.replace(/\/+$/, '').replace(/\/openai\/v1$/, '') + '/openai/v1/chat/completions', { 'api-key': key },
-    { model: dep, messages: mensajesOpenAI(prompt, archivo, true) });
-  return j.choices[0].message.content;
-}
-
 /* Prueba rápida desde el editor: dice qué IA responde (sin gastar el cupo diario de la app) */
 function probarIA() {
   const prueba = 'Responde solo este JSON: {"ok": true}';
-  [['Gemini', llamarGemini], ['Mistral', llamarMistral], ['Groq', llamarGroq], ['Azure', llamarAzure]].forEach(p => {
+  [['Gemini', llamarGemini], ['Mistral', llamarMistral], ['Groq', llamarGroq]].forEach(p => {
     try { const t = p[1](prueba, null); Logger.log(p[0] + ': ' + (t === null ? 'sin llave o apagado' : 'responde ✓ ' + String(t).slice(0, 60))); }
     catch (e) { Logger.log(p[0] + ': ERROR ' + String(e.message).slice(0, 200)); }
   });
