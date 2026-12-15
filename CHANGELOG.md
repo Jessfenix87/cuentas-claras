@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.4.0 arreglo 3 · 15/12/2026
+- Créditos en Resumen: lo pagado ya no pasa del total. Se calcula en proporción a las cuotas (34 de 36 con total $ 2.000.000 = $ 1.888.889; faltan $ 111.111), porque número × cuota puede dar más que el total (intereses o cargos). Una línea aparte dice cuánto se paga en total en cuotas.
+
 ## 2.4.0 arreglo 2 · 15/12/2026
 - Franja verde arriba, detrás de la barra de estado de Android (hora, batería), del mismo alto que esa barra: en modo claro el texto del celular ya no se mezcla con el fondo de la app. Si el APK trae el plugin StatusBar, además pone el texto de la barra en claro.
 

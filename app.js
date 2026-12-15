@@ -620,7 +620,7 @@ VISTAS.resumen=()=>{const mes=F.mes||ymHoy();const d=datosMes(mes);const ps=pers
   <main><div class="card"><span class="small">Pagado ${mes===ymHoy()?'hasta hoy':'en '+ymNombre(mes)}:</span><b style="font-size:1.6rem">${fmt(d.pagado)}</b><span class="small">de ${fmt(d.total)}</span><div class="prog"><i style="width:${d.total?d.pagado/d.total*100:0}%"></i></div></div>
   <p class="sec">Aportes a cuentas compartidas</p><div class="card">${ps.map((p,i)=>`<div class="line">${avatar(p.id)}<span style="flex:1"><b>${esc(p.nombre)}</b><br><span class="small">${sumAp?Math.round(d.ap[p.id]/sumAp*100):0} % del total</span></span><b>${fmt(d.ap[p.id])}</b></div>`).join('')}</div>
   ${(()=>{const cr=creditosDelMes(mes);return cr.length?`<p class="sec">Créditos</p><div class="card">${cr.map(o=>`<div class="cred"><div class="line"><span style="display:flex;gap:10px;align-items:center"><span class="ini ico">${iconoDe(o.c)}</span><span><b>${esc(o.c.nombre)}</b><br><span class="small">Cuota ${o.c.cuota} de ${o.c.cuotas}</span></span></span><span style="text-align:right"><b>${fmt(o.c.valor)}</b><br><span class="small">de ${fmt(o.total)}</span></span></div>
-    <div class="prog"><i style="width:${Math.min(100,o.pagado/o.total*100)}%"></i></div><span class="small"><b>${o.pagadas} cuota${o.pagadas===1?'':'s'} pagada${o.pagadas===1?'':'s'} · ${o.faltan} por pagar</b></span><span class="small">Llevas pagado ${fmt(o.pagado)} de ${fmt(o.total)} (${Math.round(Math.min(100,o.pagado/o.total*100))} %) · faltan ${fmt(Math.max(0,o.total-o.pagado))}${o.antes?` · incluye ${o.antes} cuota${o.antes===1?'':'s'} pagada${o.antes===1?'':'s'} antes de usar la app`:''}</span></div>`).join('')}</div>`:''})()}
+    <div class="prog"><i style="width:${Math.min(100,o.pagado/o.total*100)}%"></i></div><span class="small"><b>${o.pagadas} cuota${o.pagadas===1?'':'s'} pagada${o.pagadas===1?'':'s'} · ${o.faltan} por pagar</b></span><span class="small">Llevas pagado ${fmt(o.pagado)} de ${fmt(o.total)} (${Math.round(Math.min(100,o.pagado/o.total*100))} %) · faltan ${fmt(Math.max(0,o.total-o.pagado))}${o.antes?` · incluye ${o.antes} cuota${o.antes===1?'':'s'} pagada${o.antes===1?'':'s'} antes de usar la app`:''}</span>${o.enCuotas>o.total?`<span class="small" style="opacity:.8">En cuotas pagas en total ${fmt(o.enCuotas)} (${o.c.cuotas} × ${fmt(o.c.valor)}).</span>`:''}</div>`).join('')}</div>`:''})()}
   <p class="sec">Por categoría</p><div class="card">${Object.entries(d.cat).sort((a,b)=>b[1].t-a[1].t).map(([k,v])=>`<div class="line"><span>${esc(k)}</span><span><b>${fmt(v.t)}</b><br><span class="small">pagado ${fmt(v.p)}</span></span></div>`).join('')||'<p class="hint">No hay cuentas este mes.</p>'}</div>
   <p class="sec">Exportar el mes</p><button class="btn p" data-act="expMes">${I.save} Descargar Excel</button><p class="hint">Incluye cada pago, quién aportó, fecha de corte y de pago. Los recibos se descargan aparte desde cada cuenta o en Ajustes.</p>
   </main>${tabs('resumen')}`};
@@ -631,7 +631,11 @@ function creditosDelMes(mes){return visibles().filter(c=>ym(c.limite)===mes&&c.c
   const primera=serie.reduce((m,o)=>(+o.cuota||1)<(+m.cuota||1)?o:m,serie[0]);const antes=Math.max(0,(+primera.cuota||1)-1);
   const enApp=serie.reduce((t,o)=>t+calc(o).pagos.filter(p=>p.tipo!=='devolucion').reduce((a,p)=>a+p.valor,0),0);
   const pagadas=Math.min(c.cuotas,antes+serie.filter(o=>calc(o).completo).length);
-  return{c,total,pagado:antes*primera.valor+enApp,antes,pagadas,faltan:Math.max(0,c.cuotas-pagadas)}}).filter(Boolean)}
+  /* el total del crédito se reparte por cuotas: cada cuota pagada vale total ÷ n.º de cuotas (las cuotas llevan intereses, así que n × cuota puede pasar del total).
+     Una cuota a medio pagar suma su parte proporcional. Así la barra nunca pasa del total y cuadra con "N por pagar". */
+  const parcial=serie.filter(o=>!calc(o).completo).reduce((t,o)=>t+(o.valor?Math.min(1,calc(o).total/o.valor):0),0);
+  const avance=Math.min(c.cuotas,pagadas+parcial);const pagado=Math.round(total*avance/c.cuotas);
+  return{c,total,pagado,enApp,antes,pagadas,faltan:Math.max(0,c.cuotas-pagadas),enCuotas:c.cuotas*c.valor}}).filter(Boolean)}
 ACT.rMes=a=>{F.mes=ymAdd(F.mes||ymHoy(),+a.dataset.d);render()};
 ACT.expMes=()=>exportarExcel(F.mes||ymHoy());
 
