@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.2.0 arreglo 1 · 15/12/2026
+- **Indicador de sincronización** en Inicio, junto a los círculos (como la señal del celular): nube con ✓ cuando todo está en la nube, nube mostaza con el número de cambios por subir, y nube tachada cuando no hay internet. Se actualiza solo y al tocarlo abre Menú › Nube.
+
 ## 2.2.0 · 15/12/2026
 - **Deslizar para eliminar** (cuentas, comprobantes y avisos): basta deslizar ← más allá de la mitad (o un deslizón rápido) y se elimina solo, sin tocar botón. El fondo rojo se oscurece cuando ya vas a soltar. Queda el Deshacer de unos segundos.
 - **Avisos**: los avisos de una cuenta eliminada desaparecen con ella (y vuelven si la recuperas con Deshacer). Nuevo botón **Borrar todos** con confirmación y Deshacer; "Próximos a vencer" se sigue calculando solo mientras haya cuentas pendientes, y los avisos nuevos siguen llegando.

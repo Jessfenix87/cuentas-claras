@@ -49,6 +49,11 @@ button,input,select,textarea{font-family:inherit;font-size:1rem;color:inherit}
 .avbtn .cam{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid var(--card,#fff)}
 .lnk{background:none;border:0;padding:6px 0;color:var(--brand);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;min-height:36px}.lnk.d{color:var(--bt)}
 .sech{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:18px}
+.sync-ind{display:inline-flex;align-items:center;gap:3px;height:30px;min-width:30px;padding:0 7px;margin-right:4px;border-radius:15px;background:rgba(255,255,255,.16);color:#fff;text-decoration:none;font-size:.78rem}
+.sync-ind b{font-weight:700}.sync-ind.s-ok{color:#BFF2D2}.sync-ind.s-cola{background:var(--mus);color:#14213D}.sync-ind.s-off{background:rgba(0,0,0,.28);color:#FFD7D2}
+.sync-ind.cambia{animation:perfil .45s cubic-bezier(.3,1.6,.5,1)}.sync-ind.s-cola svg path:last-child{animation:subeSync 1.2s ease-in-out infinite}
+@keyframes subeSync{0%,100%{transform:translateY(1px)}50%{transform:translateY(-1.5px)}}
+@media(prefers-reduced-motion:reduce){.sync-ind *,.sync-ind{animation:none!important}}
 .avJ{background:#fff;color:var(--brand)} .avB{background:var(--mus);color:#14213D}
 .dotJ{background:var(--brand);color:#fff} .dotB{background:var(--mus);color:#14213D}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}

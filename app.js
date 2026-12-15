@@ -66,6 +66,15 @@ const deCuentaBorrada=a=>{if(!a.cuentaId)return false;const c=porId('cuentas',a.
 function avisosVisibles(){const me=yo().id;return vivos('avisos').filter(a=>(!a.privado||a.pid===me)&&!(a.ocultos||[]).includes(me)&&!deCuentaBorrada(a))}
 function avisosNuevos(){if(!DB)return 0;return avisosVisibles().filter(a=>a.pid!==yo().id&&!a.privado&&!LEIDOS[a.id]).length}
 
+/* indicador de sincronización (como la señal del celular): ✓ todo en la nube · ⏳ N por subir · nube tachada sin internet */
+function estadoSync(){const n=Object.keys(COLA).length;if(!navigator.onLine)return{k:'off',n,t:n?n+'':'',l:'Sin internet'+(n?': '+n+' cambio(s) esperando para subir':'. Lo que hagas se guarda en el celular')};
+  if(n)return{k:'cola',n,t:n+'',l:n+' cambio(s) por subir a la nube'};return{k:'ok',n,t:'',l:'Todo guardado en la nube'}}
+const IC_SYNC={ok:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10a4 4 0 0 1-1 7.9z"/><path d="M9.5 13.5l2 2 3.5-3.8"/></svg>',
+  cola:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10a4 4 0 0 1-1 7.9z"/><path d="M12 16v-5M9.8 13l2.2-2.2 2.2 2.2"/></svg>',
+  off:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 9 8.2M12.5 6.1A6 6 0 0 1 18 10a4 4 0 0 1 1.9 7.4M3 3l18 18"/></svg>'};
+function indSync(){if(!SES||!DB||!enNube())return'';const e=estadoSync();return`<a class="sync-ind s-${e.k}" href="#ajustes/nube" aria-label="${esc(e.l)}" title="${esc(e.l)}">${IC_SYNC[e.k]}${e.t?`<b>${e.t}</b>`:''}</a>`}
+let ultSync='';function pintarSync(){const el=document.querySelector('.sync-ind');if(!el)return;const h=indSync();if(h===ultSync)return;ultSync=h;const t=document.createElement('div');t.innerHTML=h;const n=t.firstElementChild;if(n){n.classList.add('cambia');el.replaceWith(n)}}
+
 /* ---------- enrutador ---------- */
 function rutaActual(){const h=location.hash.replace(/^#/,'')||'';const [v,...r]=h.split('/');return{v,arg:r.join('/')}}
 let caminoSaltar=false,navAtras=false;const CAMINO=[location.hash];addEventListener('hashchange',()=>{const h=location.hash;if(caminoSaltar){caminoSaltar=false;return}if(CAMINO[CAMINO.length-2]===h){CAMINO.pop();navAtras=true}else CAMINO.push(h);if(CAMINO.length>50)CAMINO.shift()});
@@ -268,7 +277,7 @@ VISTAS.inicio=()=>{
   if(!list.length)html=`<div class="empty">${cs.length?'No hay cuentas en este filtro.':'Aún no hay cuentas en '+ymNombre(mes)+'.<br>Toca <b>+</b> para agregar la primera.'}</div>`;
   const ps=personas();
   return`<div class="top"><div class="line"><div><span style="font-size:.82rem;opacity:.85">Hola,</span><h1 style="margin:0;font-size:1.4rem">${esc(yo().nombre)}</h1></div>
-   <div style="display:flex;align-items:center;gap:2px">${ps.map((p,i)=>`<a class="ib" href="#persona/${p.id}" aria-label="Ver lo que pagó ${esc(p.nombre)}"><span class="av ${i===0?'avJ':'avB'}">${avIn(p.id)}</span></a>`).join('')}<a class="ib" href="#menu" aria-label="Menú" style="color:#fff">${I.gear}</a></div></div>
+   <div style="display:flex;align-items:center;gap:2px">${indSync()}${ps.map((p,i)=>`<a class="ib" href="#persona/${p.id}" aria-label="Ver lo que pagó ${esc(p.nombre)}"><span class="av ${i===0?'avJ':'avB'}">${avIn(p.id)}</span></a>`).join('')}<a class="ib" href="#menu" aria-label="Menú" style="color:#fff">${I.gear}</a></div></div>
    <div class="stats"><div><span>Pendientes</span><b>${n.pend}</b></div><div><span>Se acercan</span><b>${n.ac}</b></div><div><span>Pagadas</span><b>${n.pag}</b></div></div></div>
   <main>${bannerRespaldo()}
    <div class="line" style="margin:-4px 0 -6px"><button class="ib" data-act="mes" data-d="-1" aria-label="Mes anterior">${I.back}</button><b style="font-size:.95rem">${cap(ymNombre(mes))}</b><button class="ib" data-act="mes" data-d="1" aria-label="Mes siguiente" style="transform:scaleX(-1)">${I.back}</button></div>
@@ -674,6 +683,7 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
+    <li>☁️ <b>Indicador de sincronización</b> en Inicio: ✓ todo en la nube, número de cambios por subir o sin internet. Tócalo para ir a Nube.</li>
     <li>👈 <b>Deslizar para eliminar</b>: desliza hasta la mitad y se elimina solo. Tienes unos segundos para Deshacer.</li>
     <li>🔔 <b>Avisos más limpios</b>: se van con su cuenta al eliminarla, y puedes borrarlos todos de una vez.</li>
     <li>💬 <b>Menú explicado</b>: cada opción dice en una línea para qué sirve.</li></ul></details>
@@ -861,5 +871,5 @@ async function iniciar(){
   if(DB)asegurarRecurrentes();
   render();bloquear();
   if(SES&&DB){sincronizar();revisarRecordatorios();setInterval(()=>{sincronizar();revisarRecordatorios()},60e3)}
-  addEventListener('online',()=>sincronizar());}
+  addEventListener('online',()=>{pintarSync();sincronizar()});addEventListener('offline',pintarSync);setInterval(pintarSync,2000);}
 iniciar();
