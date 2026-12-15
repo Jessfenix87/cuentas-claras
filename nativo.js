@@ -116,7 +116,7 @@ const BINARIOS=/\.(png|jpe?g|webp|ico)$/i;
 async function buscarActualizacion(){try{
   if(!navigator.onLine)return;store.set('cc-upd-visto',Date.now());
   const rc=await fetch(SITIO+'core.js?t='+Date.now(),{cache:'no-store'});if(!rc.ok)return;const core=await rc.text();
-  const mv=core.match(/VERSION\s*=\s*'([\d.]+)'/),ma=core.match(/ARREGLO\s*=\s*(\d+)/);if(!mv)return;
+  const mv=core.match(/const VERSION\s*=\s*'([\d.]+)'/),ma=core.match(/const VERSION\s*=\s*'[\d.]+'\s*,\s*ARREGLO\s*=\s*(\d+)/);if(!mv)return;
   const sc=puntaje(mv[1],ma?ma[1]:0);if(sc<=ACTUAL||(+store.get('cc-upd-s')||0)>=sc)return;
   const ri=await fetch(SITIO+'index.html?t='+Date.now(),{cache:'no-store'});if(!ri.ok)return;const html=await ri.text();
   const lista=new Set(['index.html','core.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','badge-96.png','lib/jsQR.js']);
