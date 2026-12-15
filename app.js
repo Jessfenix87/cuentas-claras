@@ -252,17 +252,31 @@ VISTAS.detalle=id=>{
   const conRec=new Set(recs.map(r=>r.pagoId).filter(Boolean));
   const hist=x.pagos.slice().sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).map(p=>`<div><span class="small" style="flex:none;width:48px">${fDia(p.fecha)}</span><span style="flex:1">${descPago(p,c)}${conRec.has(p.id)?' <span class="small">· 📎 con comprobante</span>':`<br><button class="btn o sm" style="margin-top:6px;min-height:36px" data-act="adjPago" data-c="${c.id}" data-p="${p.id}">📎 Adjuntar comprobante a este pago</button>`}</span></div>`).join('')||'<p class="hint">Aún no hay pagos.</p>';
   return`${bar(c.nombre,'#inicio',`<button class="ib" data-go="#nueva/${c.id}" aria-label="Editar cuenta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></button>`)}
-  <main><div class="card"><span class="small">${esc(c.categoria||'')} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}${c.periodo==='quincenal'?' · '+(c.quincena===2?'2.ª':'1.ª')+' quincena':''}</span>
+  <main><div class="card"><span class="small">${esc(c.categoria||'')} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}${c.periodo==='quincenal'?' · '+(c.quincena===2?'2.ª':'1.ª')+' quincena':''}${c.cuotas?' · '+cuotaTexto(c):''}</span>
    <div class="line"><h2 style="margin:0;font-size:1.35rem">${esc(c.nombre)}</h2>${chip(x.k)}</div>
-   <span class="small">${c.corte?'Corte: '+fDia(c.corte)+' · ':''}Pagar hasta: ${fDia(c.limite)}${c.recurrente?' · cada mes':''}</span>
+   <span class="small">${c.corte?'Corte: '+fDia(c.corte)+' · ':''}Pagar hasta: ${fDia(c.limite)}${{mes:' · cada mes',quincena:' · cada quincena'}[repiteDe(c)]||''}</span>
    <b style="font-size:1.4rem">${fmt(c.valor)}</b>${c.nota?`<p class="hint">${esc(c.nota)}</p>`:''}</div>
   ${aportes}
   ${x.completo?'':`<button class="btn m" data-go="#pagar/${c.id}">Registrar pago</button>`}
+  ${bloqueRepite(c,x)}
   ${c.link?`<button class="btn o" data-act="irPagar" data-u="${esc(c.link)}">Ir a pagar ↗</button><p class="hint">"Ir a pagar" abre la página de pagos de la empresa.</p>`:''}
   <p class="sec">Recibos adjuntos</p><div class="recs">${recHtml}</div><p class="hint">Cada comprobante queda pegado a su pago. Para agregar uno, búscalo en el Historial.</p>
   <p class="sec">Historial</p><div class="card hist">${hist}</div>
   <button class="btn d sm" data-act="borrarCuenta" data-id="${c.id}" style="align-self:center;margin-top:8px">Eliminar esta cuenta</button></main>`};
 POST.detalle=()=>{miniaturas();deslizables()};
+/* cuentas que se repiten: aviso de la siguiente cuota y botón Terminar */
+function bloqueRepite(c,x){const r=repiteDe(c);if(r==='no'&&!c.fin)return'';
+  const sg=siguienteDe(c);let h='';
+  if(x.completo&&sg)h+=`<div class="msg"><b>✓ Pagada. La siguiente ya está lista</b><span>${sg.cuotas?cuotaTexto(sg).replace(/^c/,'C')+' · ':''}pagar hasta ${fDia(sg.limite)} · ${fmt(sg.valor)}</span><button class="btn o sm" style="margin-top:6px" data-go="#detalle/${sg.id}">Ver la siguiente cuota</button></div>`;
+  else if(x.completo&&esUltimaCuota(c))h+=`<div class="msg"><b>✓ Pagaste la última cuota (${c.cuota} de ${c.cuotas})</b><span>Esta cuenta ya terminó: no se crean más.</span></div>`;
+  if(c.fin)return h+`<div class="card"><b>Esta cuenta ya no se repite</b><p class="hint" style="margin:0">La terminaste: no se crean más cuotas. Si fue un error, edítala y elige otra vez "Cada mes" o "Cada quincena".</p></div>`;
+  if(r!=='no'&&!esUltimaCuota(c))h+=`<div class="card"><b>¿Ya terminaste de pagar esta cuenta?</b><p class="hint" style="margin:0">Por ejemplo, si cancelaste el crédito antes. Deja de crearse y queda en el historial.</p><button class="btn d" data-act="terminarSerie" data-id="${c.id}">Terminar: no crear más</button></div>`;
+  return h}
+ACT.terminarSerie=async a=>{const c=porId('cuentas',a.dataset.id);if(!c)return;
+  if(!(await confirmar('¿Terminar '+c.nombre+'?','No se crearán más cuotas. Las ya pagadas quedan en el historial.'+(siguienteDe(c)&&!calc(siguienteDe(c)).pagos.length?' La siguiente cuota, que aún no tiene pagos, se quita.':''),'Terminar')))return;
+  const serie=vivos('cuentas').filter(o=>o.serie===c.serie);const quitadas=[];
+  serie.forEach(o=>{if(o.limite>c.limite&&!calc(o).pagos.length){o.borrado=true;quitadas.push(o)}o.fin=true;guardar('cuentas',o,{silencio:true})});programarSync();render();
+  toast('Listo: '+c.nombre+' ya no se repite',6000,{texto:'Deshacer',fn:()=>{serie.forEach(o=>{o.fin=false;if(quitadas.includes(o))o.borrado=false;guardar('cuentas',o,{silencio:true})});programarSync();render();toast('Se repite otra vez')}})};
 /* deslizar a la izquierda un comprobante para mostrar "Eliminar" */
 let swipeHecho=false,swipeAbierto=false;
 function deslizables(){document.querySelectorAll('[data-swipe]').forEach(el=>{let x0=null,dx=0,abierto=false;const W=96;
@@ -280,8 +294,8 @@ ACT.devolver=async a=>{const c=porId('cuentas',a.dataset.id),de=a.dataset.de,par
   const p={id:uid(),cuentaId:c.id,pid:de,para,tipo:'devolucion',valor:v,fecha:hoyISO(),creadoPor:yo().id};guardar('pagos',p);
   guardar('avisos',{id:uid(),tipo:'devolucion',pid:de,cuentaId:c.id,t1:`${T(de)} le devolvió a ${T(para)} su parte de ${c.nombre}: ${fmt(v)}`,t2:'Ya nadie debe nada en este pago.',tag:'Devolución',fecha:Date.now()});
   toast('Devolución registrada');render()};
-ACT.borrarCuenta=async a=>{const c=porId('cuentas',a.dataset.id);if(!(await confirmar('¿Eliminar '+c.nombre+'?','Se quita de la lista con sus pagos y recibos. '+(c.recurrente?'Los meses siguientes ya no se crearán.':''),'Eliminar',{peligro:true})))return;
-  c.borrado=true;c.recurrente=false;guardar('cuentas',c);vivos('pagos').filter(p=>p.cuentaId===c.id).forEach(p=>{p.borrado=true;guardar('pagos',p,{silencio:true})});vivos('recibos').filter(r=>r.cuentaId===c.id).forEach(r=>{r.borrado=true;guardar('recibos',r,{silencio:true})});
+ACT.borrarCuenta=async a=>{const c=porId('cuentas',a.dataset.id);if(!(await confirmar('¿Eliminar '+c.nombre+'?','Se quita de la lista con sus pagos y recibos. '+(repiteDe(c)!=='no'?'Las siguientes ya no se crearán.':''),'Eliminar',{peligro:true})))return;
+  c.borrado=true;c.recurrente=false;c.repite='no';guardar('cuentas',c);vivos('pagos').filter(p=>p.cuentaId===c.id).forEach(p=>{p.borrado=true;guardar('pagos',p,{silencio:true})});vivos('recibos').filter(r=>r.cuentaId===c.id).forEach(r=>{r.borrado=true;guardar('recibos',r,{silencio:true})});
   toast('Cuenta eliminada');ir('#inicio')};
 ACT.adjPago=async a=>{const f=await elegirComprobante();if(!f)return;await guardarRecibo(f,a.dataset.c,a.dataset.p);toast('Comprobante guardado en ese pago');render()};
 function elegirComprobante(){return new Promise(ok=>{const s=hoja(`<h3>Agregar comprobante</h3><button class="btn p" data-k="f">Tomar foto</button><button class="btn o" data-k="g">Elegir de la galería</button><button class="btn o" data-k="p">Elegir PDF</button><button class="btn o" data-k="x">Cancelar</button>`);
@@ -346,8 +360,8 @@ async function limpiarCompartidos(){try{await caches.delete('cc-compartido')}cat
 /* =================== NUEVA / EDITAR CUENTA =================== */
 VISTAS.nueva=id=>{
   const ed=id?porId('cuentas',id):null;
-  if(!F.init){F.init=1;if(ed)Object.assign(F,{nombre:ed.nombre,categoria:ed.categoria||'Otros',valor:String(ed.valor),corte:ed.corte||'',limite:ed.limite||'',periodo:ed.periodo||'mensual',quincena:ed.quincena||1,compartida:!!ed.compartida,div:(ed.division||{}).tipo||'mitad',a:String((ed.division||{}).a??''),recurrente:!!ed.recurrente,link:ed.link||'',recordar:Object.assign({d3:true,dia:true,vence:true},ed.recordar),nota:ed.nota||''});
-    else Object.assign(F,{nombre:'',categoria:'Servicios',valor:'',corte:'',limite:'',periodo:'mensual',quincena:1,compartida:true,div:'mitad',a:'',recurrente:true,link:'',recordar:{d3:true,dia:true,vence:true},nota:''})}
+  if(!F.init){F.init=1;if(ed)Object.assign(F,{nombre:ed.nombre,categoria:ed.categoria||'Otros',valor:String(ed.valor),corte:ed.corte||'',limite:ed.limite||'',periodo:ed.periodo||'mensual',quincena:ed.quincena||1,compartida:!!ed.compartida,div:(ed.division||{}).tipo||'mitad',a:String((ed.division||{}).a??''),repite:repiteDe(ed),cuotas:ed.cuotas?String(ed.cuotas):'',cuota:String(ed.cuota||1),link:ed.link||'',recordar:Object.assign({d3:true,dia:true,vence:true},ed.recordar),nota:ed.nota||''});
+    else Object.assign(F,{nombre:'',categoria:'Servicios',valor:'',corte:'',limite:'',periodo:'mensual',quincena:1,compartida:true,div:'mitad',a:'',repite:'mes',cuotas:'',cuota:'1',link:'',recordar:{d3:true,dia:true,vence:true},nota:''})}
   const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};
   const seg=(on,act,d,l)=>`<button type="button" class="${on?'on':''}" data-act="${act}" data-v="${d}">${l}</button>`;
   const iaOk=CFG.ia;
@@ -365,7 +379,11 @@ VISTAS.nueva=id=>{
    ${F.div==='porc'?`<div><label class="l" for="nA">Porcentaje de ${esc(ps[0].nombre)} (%)</label><input class="in" id="nA" inputmode="numeric" data-f="a" data-live="parts" value="${esc(F.a||'50')}"></div>`:''}
    ${F.div==='fijo'?`<div><label class="l" for="nA">Valor que pone ${esc(ps[0].nombre)}</label><input class="in" id="nA" inputmode="numeric" data-f="a" data-live="parts" value="${esc(F.a)}"></div>`:''}
    <div id="nParts"></div><p class="hint">${esc(otro().nombre)} recibirá un aviso de que creaste esta cuenta.</p></div>`:''}
-  <div class="card"><div class="line"><span><b>Se repite cada mes</b><br><span class="small">Se crea sola el próximo mes</span></span>${sw(F.recurrente,'nRep','Se repite cada mes')}</div></div>
+  <div class="card"><b>¿Se repite?</b><div class="pills">${[['no','No'],['mes','Cada mes'],['quincena','Cada quincena']].map(([k,l])=>`<button type="button" class="pill ${F.repite===k?'on':''}" data-act="nRep" data-v="${k}" aria-pressed="${F.repite===k}">${l}</button>`).join('')}</div>
+   ${F.repite==='no'?'<p class="hint">Se paga una sola vez.</p>':`<p class="hint">Al pagarla, la app crea sola la siguiente con la próxima fecha${F.repite==='quincena'?' (15 días después)':' (el mes siguiente)'}.</p>
+   <div class="row2"><div><label class="l" for="nCuotas">¿Cuántas cuotas son? (opcional)</label><input class="in" id="nCuotas" inputmode="numeric" data-f="cuotas" data-live="cuotas" value="${esc(F.cuotas)}" placeholder="Sin fin"></div>
+   <div id="nCuotaW" ${money(F.cuotas)>1?'':'hidden'}><label class="l" for="nCuota">Esta es la cuota n.º</label><input class="in" id="nCuota" inputmode="numeric" data-f="cuota" value="${esc(F.cuota)}"></div></div>
+   <p class="hint">Ej.: un crédito de 24 cuotas. Al pagar la última, se termina sola. Déjalo vacío si no tiene fin (luz, internet).</p>`}</div>
   <div><label class="l" for="nLink">Página para pagar (opcional)</label><input class="in" id="nLink" type="url" inputmode="url" data-f="link" value="${esc(F.link)}" placeholder="https://"><p class="hint" style="margin-top:6px">Con esto aparece el botón "Ir a pagar" en la cuenta.</p></div>
   <div><span class="l">Recordarme</span><div class="pills">${[['d3','3 días antes'],['dia','El día'],['vence','Si se vence']].map(([k,l])=>`<button type="button" class="pill ${F.recordar[k]?'on':''}" data-act="nRec" data-v="${k}" aria-pressed="${!!F.recordar[k]}">${F.recordar[k]?'✓ ':''}${l}</button>`).join('')}</div></div>
   <div><label class="l" for="nNota">Nota (opcional)</label><textarea class="in" id="nNota" data-f="nota" rows="2">${esc(F.nota)}</textarea></div>
@@ -379,7 +397,8 @@ ACT.nPer=a=>{F.periodo=a.dataset.v;LIVE.lim();render()};
 ACT.nQ=a=>{F.quincena=+a.dataset.v;render()};
 ACT.nComp=a=>{F.compartida=a.dataset.v==='1';render()};
 ACT.nDiv=a=>{F.div=a.dataset.v;F.a=F.div==='porc'?'50':'';render()};
-ACT.nRep=()=>{F.recurrente=!F.recurrente;render()};
+ACT.nRep=a=>{F.repite=a.dataset.v;if(F.repite==='quincena'&&F.periodo!=='quincenal'){F.periodo='quincenal';LIVE.lim()}render()};
+LIVE.cuotas=()=>{const w=$('#nCuotaW');if(w)w.hidden=!(money(F.cuotas)>1)};
 ACT.nRec=a=>{F.recordar[a.dataset.v]=!F.recordar[a.dataset.v];render()};
 ACT.nGuardar=async()=>{
   const {arg}=rutaActual();const ed=arg?porId('cuentas',arg):null;
@@ -389,11 +408,12 @@ ACT.nGuardar=async()=>{
   let link=(F.link||'').trim();if(link&&!/^https?:\/\//i.test(link))link='https://'+link;
   const division=F.compartida?{tipo:F.div,a:F.div==='fijo'?money(F.a):F.div==='porc'?Math.max(0,Math.min(100,+(F.a||50))):undefined}:null;
   if(division&&division.tipo==='fijo'&&!(division.a>0&&division.a<=valor))return toast('El valor fijo debe estar entre $ 1 y el valor de la cuenta.');
-  const base={nombre,categoria:F.categoria,valor,corte:F.corte||'',limite:F.limite,periodo:F.periodo,quincena:F.periodo==='quincenal'?F.quincena:null,compartida:!!F.compartida,duenio:F.compartida?null:(ed&&ed.duenio)||yo().id,division,recurrente:!!F.recurrente,link,recordar:F.recordar,nota:(F.nota||'').trim()};
-  if(ed){Object.assign(ed,base);guardar('cuentas',ed);toast('Cambios guardados');history.length>1?history.back():ir('#detalle/'+ed.id);return}
-  const serie=uid();const c=Object.assign({id:serie+'-'+ym(F.limite),serie,creadoPor:yo().id,creada:Date.now()},base);guardar('cuentas',c);
+  const cuotas=F.repite!=='no'&&money(F.cuotas)>1?money(F.cuotas):null;const cuota=cuotas?Math.max(1,Math.min(cuotas,money(F.cuota)||1)):null;
+  const base={nombre,categoria:F.categoria,valor,corte:F.corte||'',limite:F.limite,periodo:F.periodo,quincena:F.periodo==='quincenal'?F.quincena:null,compartida:!!F.compartida,duenio:F.compartida?null:(ed&&ed.duenio)||yo().id,division,repite:F.repite,recurrente:F.repite!=='no',cuotas,cuota,link,recordar:F.recordar,nota:(F.nota||'').trim()};
+  if(ed){Object.assign(ed,base);if(base.repite!=='no')ed.fin=false;if(base.repite==='quincena')delete ed.diaQ;guardar('cuentas',ed);toast('Cambios guardados');history.length>1?history.back():ir('#detalle/'+ed.id);return}
+  const serie=uid();const c=Object.assign({id:serie+'-'+(F.repite==='quincena'?F.limite:ym(F.limite)),serie,creadoPor:yo().id,creada:Date.now()},base);guardar('cuentas',c);
   if(c.compartida)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:c.id,t1:`${T(yo().id)} creó la cuenta ${c.nombre} por ${fmt(valor)}`,t2:`Pagar hasta ${fDia(c.limite)} · ${personas().map(p=>T(p.id)+': '+fmt(parte(c,p.id))).join(' · ')}`,tag:'Cuenta nueva',fecha:Date.now()});
-  toast('Cuenta guardada');ir('#inicio')};
+  asegurarRecurrentes();toast('Cuenta guardada');ir('#inicio')};
 ACT.iaRecibo=async()=>{
   if(!enNube())return toast('La IA necesita que la app esté conectada a la nube.');
   const f=await elegirComprobante();if(!f)return;if(f.size>15e6)return toast('El archivo es muy grande (máx. 15 MB).');
@@ -511,11 +531,9 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li><b>Conectada a la nube</b>: las cuentas se comparten entre los dos celulares, los recibos se guardan en Google Drive y hay copia cada noche.</li>
-    <li>La IA queda lista para leer recibos y archivos de Excel.</li>
-    <li>🗑️ Para eliminar un comprobante, <b>deslízalo a la izquierda</b> y toca Eliminar. Si fue sin querer, toca <b>Deshacer</b>.</li>
-    <li>"Acerca de" muestra solo lo nuevo de esta versión.</li>
-    <li>📎 Cada comprobante queda <b>pegado a su pago</b>: si se te olvidó al pagar, en el Historial toca "Adjuntar comprobante a este pago".</li></ul></details>
+    <li>🔁 Las cuentas que se repiten ahora muestran la <b>siguiente cuota apenas pagas</b> la actual: cada mes o <b>cada quincena</b>.</li>
+    <li>Puedes decir <b>cuántas cuotas son</b> (ej.: cuota 3 de 24); al pagar la última se termina sola.</li>
+    <li>Botón <b>"Terminar: no crear más"</b> en la cuenta, por si la cancelas antes (con Deshacer).</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
@@ -586,9 +604,9 @@ function cerrarSesion(forzado){if(!SES)return;const local=SES.local;SES=null;sto
   if(!local){DB=null;store.del('cc-db');COLA={};store.set('cc-cola',COLA);idb.clear().catch(()=>{})}else{DB=null}ir('#bienvenida')}
 
 /* =================== EXCEL: exportar, formato e importar =================== */
-const COLS_XLS=['Nombre','Categoría','Valor','Fecha de corte','Pagar hasta','Compartida (sí/no)','Parte de cada uno','Página de pago','Mensual o quincenal','Quincena (1 o 2)','Se repite (sí/no)','Nota'];
+const COLS_XLS=['Nombre','Categoría','Valor','Fecha de corte','Pagar hasta','Compartida (sí/no)','Parte de cada uno','Página de pago','Mensual o quincenal','Quincena (1 o 2)','Se repite (no, cada mes o cada quincena)','Nota'];
 function parteTexto(c){if(!c.compartida)return'';const d=c.division||{tipo:'mitad'};if(d.tipo==='porc')return d.a+'/'+(100-d.a);if(d.tipo==='fijo')return String(d.a);return'50/50'}
-function filaCuenta(c){return[c.nombre,c.categoria||'',{money:true,v:c.valor},c.corte?{date:c.corte}:'',c.limite?{date:c.limite}:'',c.compartida?'sí':'no',parteTexto(c),c.link||'',c.periodo==='quincenal'?'Quincenal':'Mensual',c.periodo==='quincenal'?(c.quincena||1):'',c.recurrente?'sí':'no',c.nota||'']}
+function filaCuenta(c){return[c.nombre,c.categoria||'',{money:true,v:c.valor},c.corte?{date:c.corte}:'',c.limite?{date:c.limite}:'',c.compartida?'sí':'no',parteTexto(c),c.link||'',c.periodo==='quincenal'?'Quincenal':'Mensual',c.periodo==='quincenal'?(c.quincena||1):'',{mes:'cada mes',quincena:'cada quincena'}[repiteDe(c)]||'no',c.nota||'']}
 function exportarExcel(mes){const ps=personas();
   const cs=visibles().filter(c=>!mes||ym(c.limite)===mes).sort((a,b)=>String(a.limite).localeCompare(b.limite));
   const hojaC=[COLS_XLS.concat(['Estado',...ps.map(p=>'Aportó '+p.nombre)])].concat(cs.map(c=>{const x=calc(c);return filaCuenta(c).concat([ESTADO[x.k],...ps.map(p=>({money:true,v:x.ap[p.id]||0}))])}));
@@ -599,9 +617,9 @@ function exportarExcel(mes){const ps=personas();
   descargar(b,`Cuentas Claras ${mes?ymNombre(mes):'todo'} ${hoyISO()}.xlsx`);toast('Excel descargado')}
 ACT.expTodo=()=>exportarExcel(null);
 function descargarFormato(){const b=Excel.writeXlsx([{name:'Cuentas',rows:[COLS_XLS],widths:[22,12,14,14,14,10,12,30,12,10,10,24]},
-  {name:'Instrucciones',header:false,widths:[24,80],rows:[['Columna','Cómo llenarla'],['Nombre','Nombre de la cuenta (obligatorio).'],['Categoría','Hogar, Servicios, Créditos, Celular u Otros.'],['Valor','Valor total (obligatorio). Ej.: 180000 o $ 180.000.'],['Fecha de corte','Fecha en que cierra el periodo (dd/mm/aaaa).'],['Pagar hasta','Fecha límite de pago (dd/mm/aaaa). Obligatoria.'],['Compartida (sí/no)','sí = entre los dos; no = solo tuya.'],['Parte de cada uno','50/50, 60/40 (porcentaje) o un valor fijo de la primera persona.'],['Página de pago','Enlace para el botón "Ir a pagar" (opcional).'],['Mensual o quincenal','Mensual o Quincenal.'],['Quincena (1 o 2)','Solo si es quincenal.'],['Se repite (sí/no)','sí = se crea sola cada mes.'],['Nota','Opcional.']]}]);
+  {name:'Instrucciones',header:false,widths:[24,80],rows:[['Columna','Cómo llenarla'],['Nombre','Nombre de la cuenta (obligatorio).'],['Categoría','Hogar, Servicios, Créditos, Celular u Otros.'],['Valor','Valor total (obligatorio). Ej.: 180000 o $ 180.000.'],['Fecha de corte','Fecha en que cierra el periodo (dd/mm/aaaa).'],['Pagar hasta','Fecha límite de pago (dd/mm/aaaa). Obligatoria.'],['Compartida (sí/no)','sí = entre los dos; no = solo tuya.'],['Parte de cada uno','50/50, 60/40 (porcentaje) o un valor fijo de la primera persona.'],['Página de pago','Enlace para el botón "Ir a pagar" (opcional).'],['Mensual o quincenal','Mensual o Quincenal.'],['Quincena (1 o 2)','Solo si es quincenal.'],['Se repite (no, cada mes o cada quincena)','cada mes o cada quincena = al pagarla se crea sola la siguiente; no = se paga una sola vez.'],['Nota','Opcional.']]}]);
   descargar(b,'Formato Cuentas Claras.xlsx')}
-const SINON={nombre:['nombre','cuenta','servicio','concepto','descripcion','detalle'],categoria:['categoria','tipo','clase'],valor:['valor','monto','total','precio','valor a pagar','importe'],corte:['fecha de corte','corte'],limite:['pagar hasta','fecha limite','limite','vence','vencimiento','fecha de vencimiento','fecha de pago','fecha'],compartida:['compartida','compartido','compartida (si/no)'],parte:['parte de cada uno','division','parte','reparto'],link:['pagina de pago','link','enlace','url','pagina'],periodo:['mensual o quincenal','periodo','frecuencia'],quincena:['quincena','quincena (1 o 2)'],repite:['se repite','recurrente','se repite (si/no)','repetir'],nota:['nota','notas','observaciones','comentario']};
+const SINON={nombre:['nombre','cuenta','servicio','concepto','descripcion','detalle'],categoria:['categoria','tipo','clase'],valor:['valor','monto','total','precio','valor a pagar','importe'],corte:['fecha de corte','corte'],limite:['pagar hasta','fecha limite','limite','vence','vencimiento','fecha de vencimiento','fecha de pago','fecha'],compartida:['compartida','compartido','compartida (si/no)'],parte:['parte de cada uno','division','parte','reparto'],link:['pagina de pago','link','enlace','url','pagina'],periodo:['mensual o quincenal','periodo','frecuencia'],quincena:['quincena','quincena (1 o 2)'],repite:['se repite','recurrente','se repite (si/no)','se repite (no, cada mes o cada quincena)','repetir','frecuencia de pago'],nota:['nota','notas','observaciones','comentario']};
 const CAMPOS={nombre:'Nombre',categoria:'Categoría',valor:'Valor',corte:'Fecha de corte',limite:'Pagar hasta',compartida:'Compartida',parte:'Parte de cada uno',link:'Página de pago',periodo:'Mensual o quincenal',quincena:'Quincena',repite:'Se repite',nota:'Nota'};
 function mapearLocal(enc){const m={};const H=enc.map(norm);
   for(const [k,syn] of Object.entries(SINON)){let i=H.findIndex(h=>syn.includes(h));if(i<0)i=H.findIndex(h=>syn.some(s=>s.length>4&&h.startsWith(s)));if(i>=0&&!Object.values(m).includes(i))m[k]=i}return m}
@@ -613,7 +631,7 @@ function filaACuenta(row,m){const g=k=>m[k]!==undefined&&m[k]>=0?row[m[k]]:'';co
   let cat=String(g('categoria')).trim();const cm=CATS.find(c=>norm(c)===norm(cat));cat=cm||(cat?'Otros':'Otros');
   let link=String(g('link')).trim();if(link&&!/^https?:\/\//i.test(link))link='https://'+link;
   const errores=[];if(!nombre)errores.push('sin nombre');if(!(valor>0))errores.push('sin valor');if(!limite)errores.push('sin fecha "Pagar hasta"');if(corte&&limite&&corte>limite)corte='';
-  return{nombre,valor,limite,corte,compartida,division,periodo:per,quincena:per==='quincenal'?qn:null,categoria:cat,link,recurrente:m.repite!==undefined?si(g('repite')):false,nota:String(g('nota')).trim(),errores}}
+  return{nombre,valor,limite,corte,compartida,division,periodo:per,quincena:per==='quincenal'?qn:null,categoria:cat,link,...(()=>{const v=m.repite!==undefined?String(g('repite')):'';const r=/quin/i.test(norm(v))?'quincena':(si(v)||/mes|mensual/i.test(norm(v)))?'mes':'no';return{repite:r,recurrente:r!=='no'}})(),nota:String(g('nota')).trim(),errores}}
 VISTAS.importar=()=>{
   const st=F.filas?'':'';const enc=F.enc||[];const m=F.map||{};
   const filas=(F.filas||[]).map(r=>filaACuenta(r,m));
@@ -648,7 +666,7 @@ ACT.subirXls=async()=>{const f=await pedirArchivo('.xlsx,.csv,application/vnd.op
     F.iaTrab=false;F.sel=null;render()}
   else if(faltan.length){F.mapAbierto=true;render();toast('Elige qué columna es '+faltan.map(k=>CAMPOS[k]).join(', ')+'.')}};
 ACT.importarOk=()=>{let n=0;F.filas.forEach((r,i)=>{if(!F.sel[i])return;const f=filaACuenta(r,F.map);if(f.errores.length)return;delete f.errores;
-  const serie=uid();guardar('cuentas',Object.assign({id:serie+'-'+ym(f.limite),serie,creadoPor:yo().id,creada:Date.now(),duenio:f.compartida?null:yo().id,recordar:{d3:true,dia:true,vence:true}},f),{silencio:true});n++});
+  const serie=uid();guardar('cuentas',Object.assign({id:serie+'-'+(f.repite==='quincena'?f.limite:ym(f.limite)),serie,creadoPor:yo().id,creada:Date.now(),duenio:f.compartida?null:yo().id,recordar:{d3:true,dia:true,vence:true}},f),{silencio:true});n++});
   if(n&&enNube())guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:'',t1:`${T(yo().id)} importó ${n} cuenta${n===1?'':'s'} desde Excel`,t2:'Revísalas en Inicio.',tag:'Cuenta nueva',fecha:Date.now()});
   programarSync();asegurarRecurrentes();toast(n+' cuenta'+(n===1?'':'s')+' agregada'+(n===1?'':'s'));ir('#inicio')};
 

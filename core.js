@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='1.0.1',ARREGLO=2,FECHA_VERSION='14/12/2026';
+const VERSION='1.1.0',ARREGLO=0,FECHA_VERSION='15/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -66,7 +66,8 @@ const vivos=col=>(DB&&DB[col]||[]).filter(r=>!r.borrado);
 const porId=(col,id)=>(DB[col]||[]).find(r=>r.id===id);
 function guardar(col,rec,{silencio}={}){rec.mod=Date.now();
   if(col==='hogar'){DB.hogar=rec}else{const a=DB[col];const i=a.findIndex(r=>r.id===rec.id);if(i>=0)a[i]=rec;else a.push(rec)}
-  COLA[col+':'+(col==='hogar'?'h':rec.id)]=1;store.set('cc-cola',COLA);saveDB();if(!silencio)programarSync();return rec}
+  COLA[col+':'+(col==='hogar'?'h':rec.id)]=1;store.set('cc-cola',COLA);saveDB();if(!silencio)programarSync();
+  if(col==='pagos')asegurarRecurrentes();return rec}
 
 /* ---------- personas ---------- */
 const personas=()=>DB.hogar.personas;
@@ -100,7 +101,7 @@ function calc(c){
   const ult=pagos.map(p=>p.fecha).sort().pop();
   return{pagos:ps,ap,total,completo,falta,deudas,k,ult,resta:Math.max(0,c.valor-total)}}
 const ESTADO={pagado:'Pagado',pendiente:'Pendiente',acerca:'Se acerca',vencida:'Vencida'};
-function subLinea(c,x){const quien=c.compartida?'Compartida':(c.duenio===yo().id?'Solo mía':'Solo de '+nombreDe(c.duenio));
+function subLinea(c,x){const quien=(c.compartida?'Compartida':(c.duenio===yo().id?'Solo mía':'Solo de '+nombreDe(c.duenio)))+(c.cuotas?' · '+cuotaTexto(c):'');
   if(x.k==='pagado')return quien+(x.ult?' · pagado el '+fDia(x.ult):' · pagado');
   if(x.k==='vencida')return quien+' · venció el '+fDia(c.limite);
   const f=Object.values(x.falta).reduce((a,b)=>a+b,0);
@@ -109,18 +110,35 @@ function subLinea(c,x){const quien=c.compartida?'Compartida':(c.duenio===yo().id
 function iniciales(n){const w=norm(n).replace(/[^a-z0-9 ]/g,'').split(' ').filter(Boolean);if(!w.length)return'?';if(w.length===1)return w[0].slice(0,3).toUpperCase();return w.slice(0,3).map(x=>x[0]).join('').toUpperCase()}
 function quincenaDe(c){if(c.periodo!=='quincenal')return'mes';return c.quincena===2?'q2':'q1'}
 
-/* ---------- cuentas que se repiten cada mes ---------- */
+/* ---------- cuentas que se repiten (cada mes o cada quincena) ----------
+   La siguiente cuota se crea apenas se paga la actual (o si su fecha ya pasó sin pagar),
+   hasta llegar a la última cuota o hasta que alguien toque "Terminar". */
+function repiteDe(c){return c.repite||(c.recurrente?'mes':'no')}
+function cuotaTexto(c){return c.cuotas?'cuota '+(c.cuota||1)+' de '+c.cuotas:''}
+function esUltimaCuota(c){return!!c.cuotas&&(c.cuota||1)>=c.cuotas}
+function diaAncla(c){if(c.diaQ)return c.diaQ;const d=pISO(c.limite).getDate();return d<=15?d:Math.max(1,Math.min(15,d-15))}
+function siguienteFecha(c){const r=repiteDe(c);if(r==='mes')return{limite:addMonthsISO(c.limite,1),corte:addMonthsISO(c.corte,1)};
+  const d=pISO(c.limite),an=diaAncla(c);let t;
+  if(d.getDate()<=15){const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();t=new Date(d.getFullYear(),d.getMonth(),Math.min(an+15,last))}
+  else t=new Date(d.getFullYear(),d.getMonth()+1,an);
+  const limite=isoOf(t);let corte=c.corte;if(corte){const x=pISO(corte);x.setDate(x.getDate()+dias(c.limite,limite));corte=isoOf(x)}
+  return{limite,corte}}
+function siguienteDe(c){if(!c.serie)return null;return vivos('cuentas').filter(o=>o.serie===c.serie&&o.limite>c.limite).sort((a,b)=>a.limite.localeCompare(b.limite))[0]||null}
 function asegurarRecurrentes(){
-  if(!DB)return;const hoyM=ymHoy();const series={};
+  if(!DB)return;const hoy=hoyISO(),hoyM=ymHoy();const series={};
   vivos('cuentas').forEach(c=>{if(!c.serie)return;const s=series[c.serie];if(!s||c.limite>s.limite)series[c.serie]=c});
   let n=0;
   Object.values(series).forEach(u=>{let ult=u;let guard=0;
-    while(ult.recurrente&&ult.limite&&ym(ult.limite)<hoyM&&guard++<24){
-      const lim=addMonthsISO(ult.limite,1);const id=ult.serie+'-'+ym(lim);
-      if(porId('cuentas',id)){ult=porId('cuentas',id);continue}
-      const nc=Object.assign({},ult,{id,limite:lim,corte:addMonthsISO(ult.corte,1),creadoPor:ult.creadoPor,creada:Date.now()});delete nc.borrado;
+    const toca=c=>{const r=repiteDe(c);if(r==='no'||c.fin||!c.limite||esUltimaCuota(c))return false;
+      if(calc(c).completo)return true;return r==='mes'?ym(c.limite)<hoyM:c.limite<hoy};
+    while(toca(ult)&&guard++<48){
+      const r=repiteDe(ult),sg=siguienteFecha(ult);const id=ult.serie+'-'+(r==='mes'?ym(sg.limite):sg.limite);
+      const ya=porId('cuentas',id);if(ya){if(ya.borrado)break;ult=ya;continue}
+      const nc=Object.assign({},ult,{id,limite:sg.limite,corte:sg.corte||'',creadoPor:ult.creadoPor,creada:Date.now()});delete nc.borrado;
+      if(ult.cuotas)nc.cuota=(ult.cuota||1)+1;
+      if(r==='quincena'){nc.diaQ=diaAncla(ult);nc.periodo='quincenal';nc.quincena=pISO(sg.limite).getDate()<=15?1:2}
       guardar('cuentas',nc,{silencio:true});ult=nc;n++}});
-  if(n)programarSync();}
+  if(n)programarSync();return n}
 
 /* ---------- textos de avisos (con «pid» que se cambia por el nombre al mostrar) ---------- */
 const T=pid=>'«'+pid+'»';

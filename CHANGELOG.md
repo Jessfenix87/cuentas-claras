@@ -6,6 +6,13 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 1.1.0 · 15/12/2026
+- Cuentas que se repiten: la siguiente cuota se crea **apenas se paga** la actual (antes esperaba al mes nuevo). Si no se paga y la fecha pasa, igual aparece la siguiente.
+- Al crear la cuenta: **¿Se repite? No / Cada mes / Cada quincena**.
+- **Cuotas** opcionales (ej.: cuota 3 de 24): al pagar la última se termina sola.
+- Botón **"Terminar: no crear más"** en la cuenta (con Deshacer); la siguiente cuota sin pagos se quita.
+- Excel: la columna "Se repite" acepta no, cada mes o cada quincena.
+
 ## 1.0.1 arreglo 2 · 14/12/2026
 - Comprobantes unificados: siempre quedan pegados a un pago. Se quita el botón suelto "Agregar comprobante"; cada pago sin recibo muestra "Adjuntar comprobante a este pago" en el Historial.
 
