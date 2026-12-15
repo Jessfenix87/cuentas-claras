@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 1.5.0 · 15/12/2026
+- **Invitación con QR**: Personas muestra un QR (enlace con el código). Al unirse, botón 📷 QR que abre la cámara y lo lee; el enlace ?invitar= abre la app con el código ya puesto.
+- Librerías incluidas en lib/: qrcode-generator (MIT, Kazuhiko Arase) y jsQR (Apache-2.0), esta última solo si el celular no trae lector de QR propio.
+
 ## 1.4.0 · 15/12/2026
 - Detalle: tira con todas las **cuotas** de la cuenta y flechas ‹ › (sin apilar historial).
 - Calendario: iniciales de la cuenta en los días de **corte** y lista "Cortes del mes".

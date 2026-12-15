@@ -26,7 +26,7 @@ function toast(t,ms=3200,accion){document.querySelectorAll('.toast').forEach(x=>
   if(accion){const b=document.createElement('button');b.className='tbtn';b.textContent=accion.texto;b.onclick=()=>{d.remove();accion.fn()};d.appendChild(b);ms=Math.max(ms,6000)}
   document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
 function hoja(html){cerrarHoja();const s=document.createElement('div');s.className='sheet';s.id='hoja';s.innerHTML=`<div class="box" role="dialog" aria-modal="true">${html}</div>`;s.addEventListener('click',e=>{if(e.target===s)cerrarHoja()});document.body.appendChild(s);const f=s.querySelector('input,button');if(f)f.focus();return s}
-function cerrarHoja(){const s=$('#hoja');if(s)s.remove()}
+function cerrarHoja(){if(typeof pararEscaneo==='function')pararEscaneo();const s=$('#hoja');if(s)s.remove()}
 function confirmar(titulo,texto,si,{peligro}={}){return new Promise(ok=>{const s=hoja(`<h3>${esc(titulo)}</h3><p class="hint" style="font-size:.9rem">${texto}</p><button class="btn ${peligro?'d':'p'}" id="hSi">${esc(si)}</button><button class="btn o" id="hNo">Cancelar</button>`);s.querySelector('#hSi').onclick=()=>{cerrarHoja();ok(true)};s.querySelector('#hNo').onclick=()=>{cerrarHoja();ok(false)}})}
 function bar(titulo,atras='#inicio',extra=''){return`<div class="bar"><a class="ib" href="${atras}" data-back aria-label="Volver">${I.back}</a><h1>${esc(titulo)}</h1>${extra}</div>`}
 function tabs(on){const n=avisosNuevos();const t=(h,ic,l,k)=>`<a href="${h}" class="${on===k?'on':''}" ${on===k?'aria-current="page"':''}>${ic}${l}${k==='avisos'&&n?`<span class="badge" aria-label="${n} nuevos">${n}</span>`:''}</a>`;
@@ -39,6 +39,13 @@ function lateral(v){const n=avisosNuevos();const it=(h,ic,l,k)=>`<a href="${h}" 
   <nav class="lado ${ladoAbierto?'on':''}" aria-label="Secciones"><b class="lado-t">Ir a</b>
    ${it('#inicio',I.home,'Inicio','inicio')}${it('#calendario',I.cal,'Calendario','calendario')}${it('#resumen',I.res,'Resumen','resumen')}${it('#avisos',I.bell,'Avisos','avisos')}
    <hr>${it('#pagar','<span class="lado-i">$</span>','Registrar pago','pagar')}${it('#nueva','<span class="lado-i">+</span>','Nueva cuenta','nueva')}${it('#menu',I.gear,'Menú','menu')}</nav>`}
+/* ---------- invitación con QR ---------- */
+function linkInvitacion(){return location.origin+location.pathname+'?invitar='+encodeURIComponent(DB.hogar.codigo)}
+function qrSvg(txt){try{const q=qrcode(0,'M');q.addData(txt);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){return''}}
+function codigoDeQR(t){t=String(t||'').trim();try{const u=new URL(t);const c=u.searchParams.get('invitar');if(c)return c.toUpperCase()}catch(e){}return/^[A-Z0-9-]{4,12}$/i.test(t)?t.toUpperCase():''}
+let escaneo=null;
+function pararEscaneo(){if(escaneo){escaneo.vivo=false;if(escaneo.stream)escaneo.stream.getTracks().forEach(t=>t.stop());escaneo=null}}
+async function cargarJsQR(){if(window.jsQR)return;await new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/jsQR.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 const fmtIn=v=>{const n=money(v);return n?fmt(n):''};
 const sw=(on,act,lab)=>`<button type="button" class="sw ${on?'on':''}" role="switch" aria-checked="${on}" aria-label="${esc(lab)}" data-act="${act}"><i></i></button>`;
 const chip=k=>`<span class="chip k-${k}">${ESTADO[k]}</span>`;
@@ -71,6 +78,22 @@ function aplicarTema(){const t=CFG.tema==='auto'?(matchMedia('(prefers-color-sch
 
 /* ---------- eventos (delegados) ---------- */
 const ACT={};
+ACT.escanearQR=async()=>{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Este navegador no deja usar la cámara. Escribe el código.');
+  const h=hoja(`<h3>Escanea el QR de invitación</h3><div class="scan"><video id="qrVid" playsinline muted></video><div class="marco"></div></div><p class="hint" id="qrMsg">Apunta la cámara al QR que te muestra la otra persona.</p><button class="btn o" id="qrNo">Cancelar</button>`);
+  h.querySelector('#qrNo').onclick=()=>{pararEscaneo();cerrarHoja()};
+  try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});escaneo={stream,vivo:true};
+    const v=h.querySelector('#qrVid');v.srcObject=stream;await v.play();
+    let det=null;if('BarcodeDetector' in window){try{if((await BarcodeDetector.getSupportedFormats()).includes('qr_code'))det=new BarcodeDetector({formats:['qr_code']})}catch(e){}}
+    if(!det)await cargarJsQR();
+    const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+    const paso=async()=>{if(!escaneo||!escaneo.vivo)return;let txt='';
+      try{if(det){const r=await det.detect(v);if(r[0])txt=r[0].rawValue}else if(v.videoWidth){const w=Math.min(640,v.videoWidth),hh=Math.round(v.videoHeight*w/v.videoWidth);cv.width=w;cv.height=hh;cx.drawImage(v,0,0,w,hh);const r=jsQR(cx.getImageData(0,0,w,hh).data,w,hh);if(r)txt=r.data}}catch(e){}
+      const cod=codigoDeQR(txt);
+      if(cod){pararEscaneo();cerrarHoja();F.codigo=cod;render();toast('Código leído: '+cod);return}
+      if(txt){const m=$('#qrMsg');if(m)m.textContent='Ese QR no es una invitación de Cuentas Claras.'}
+      setTimeout(paso,250)};paso()}
+  catch(e){pararEscaneo();cerrarHoja();toast('No se pudo abrir la cámara. Revisa el permiso o escribe el código.')}};
 ACT.irSin=a=>irSin(a.dataset.h);
 ACT.ladoAbrir=()=>{ladoAbierto=true;render()};ACT.ladoCerrar=()=>{ladoAbierto=false;render()};ACT.ladoIr=a=>{ladoAbierto=false;if(location.hash===a.dataset.h)render();else ir(a.dataset.h)};
 document.addEventListener('click',e=>{
@@ -94,7 +117,9 @@ VISTAS.bienvenida=()=>`<div class="hero">
   <a class="btn o" href="#crear">Crear cuenta</a>
   <button class="lnk" data-go="#invitado">Me invitaron: tengo un código</button>
 </div>`;
+let codigoPendiente='';
 function vLogin(modo){
+  if(codigoPendiente&&modo==='invitado'){F.codigo=codigoPendiente;codigoPendiente=''}
   const t={entrar:'Iniciar sesión',crear:'Crear cuenta',invitado:'Entrar con código de invitación'}[modo];
   const nube=!!nubeUrl();
   return`${bar(t,'#bienvenida')}<form class="form" id="fLogin" autocomplete="on" novalidate>
@@ -102,7 +127,7 @@ function vLogin(modo){
   <div><label class="l" for="lMail">Correo</label><input class="in" id="lMail" type="email" data-f="correo" autocomplete="email" inputmode="email" required value="${esc(F.correo||'')}"></div>
   <div><label class="l" for="lPw">Contraseña</label><input class="in" id="lPw" type="password" data-f="clave" autocomplete="${modo==='entrar'?'current-password':'new-password'}" required minlength="8">${modo!=='entrar'?'<p class="hint" style="margin-top:6px">Mínimo 8 caracteres.</p>':''}</div>
   ${modo==='entrar'?'<button type="button" class="btn o sm" data-act="olvide" style="align-self:flex-start">¿Olvidaste tu contraseña?</button>':''}
-  ${modo!=='crear'?`<div><label class="l" for="lCod">Código de invitación ${modo==='entrar'?'(solo si te invitaron)':''}</label><input class="in" id="lCod" data-f="codigo" autocomplete="off" autocapitalize="characters" value="${esc(F.codigo||'')}"></div>`:''}
+  ${modo!=='crear'?`<div><label class="l" for="lCod">Código de invitación ${modo==='entrar'?'(solo si te invitaron)':''}</label><div class="cod-row"><input class="in" id="lCod" data-f="codigo" autocomplete="off" autocapitalize="characters" value="${esc(F.codigo||'')}"><button type="button" class="btn o" data-act="escanearQR" style="width:auto;padding:0 14px" aria-label="Escanear código QR">📷 QR</button></div>${modo==='invitado'?'<p class="hint" style="margin-top:6px">Escribe el código o toca 📷 QR y apunta la cámara al QR que te muestra la otra persona.</p>':''}</div>`:''}
   ${!nube?`<p class="msg w">Esta app aún no está conectada a la nube: tus datos quedan solo en este celular. ${modo==='invitado'?'Para usar un código de invitación primero hay que conectar la nube.':''}</p>`:''}
   <button class="btn p" type="submit" id="lGo">${modo==='crear'?'Crear cuenta':'Entrar'}</button>
   ${modo==='entrar'&&CFG.pin&&store.get('cc-ses-guardada')?'<button type="button" class="btn o" data-act="entrarPin">Entrar con PIN o huella</button>':''}
@@ -591,10 +616,7 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li>🔁 <b>Cuotas de cada cuenta</b> con flechas ‹ › para ir a la anterior o la siguiente.</li>
-    <li>✂ El Calendario muestra <b>de qué cuenta es cada corte</b> y la lista de cortes del mes.</li>
-    <li>🔔 <b>Avisos por fecha</b>: tócalos para ver el detalle y su comprobante; deslízalos ← para eliminarlos.</li>
-    <li>⬇ <b>Descargar todos</b> los comprobantes de una cuenta desde su detalle.</li></ul></details>
+    <li>📷 <b>Invitar con QR</b>: en Personas está tu QR; la otra persona lo escanea desde "Me invitaron" (📷 QR) o con la cámara del celular. El código escrito sigue funcionando.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
@@ -606,7 +628,9 @@ VISTAS.ajustes=()=>{const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};c
   <p class="sec" id="s-personas">Quién usa la app</p><div class="card">
    ${ps.map(p=>`<div class="line">${avatar(p.id)}<span style="flex:1"><b>${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</b><br><span class="small">${p.id===yo().id?'Tu color: '+(pIdx(p.id)===0?'verde':'mostaza'):enNube()?(p.correo||p.unido?'Conectada ✓ · comparte contigo':'Aún no se ha unido'):'Solo en este celular'}</span></span>${p.id===yo().id||SES.local?`<button class="btn o sm" data-act="renombrar" data-p="${p.id}">Cambiar nombre</button>`:''}</div>`).join('')}
    <b style="margin-top:6px">Invitar a la otra persona</b>
-   ${enNube()&&DB.hogar.codigo?`<p class="hint">Comparte este código. La otra persona lo escribe al abrir la app por primera vez (Me invitaron: tengo un código):</p><div class="line"><b style="font-size:1.4rem;letter-spacing:4px">${esc(DB.hogar.codigo)}</b><button class="btn o sm" data-act="compartirCodigo">Compartir</button></div>`:`<p class="hint">Para invitar a la otra persona, la app debe estar conectada a la nube (ver "Nube").</p>`}</div>
+   ${enNube()&&DB.hogar.codigo?`<p class="hint">La otra persona puede escanear este QR con la cámara (desde la app, en "Me invitaron", o con la cámara del celular), o escribir el código.</p>
+   <div class="qr"><div class="img" aria-label="Código QR de invitación">${qrSvg(linkInvitacion())}</div><span class="small">o escribe el código</span><b style="font-size:1.4rem;letter-spacing:4px">${esc(DB.hogar.codigo)}</b></div>
+   <button class="btn o sm" data-act="compartirCodigo">Compartir invitación</button>`:`<p class="hint">Para invitar a la otra persona, la app debe estar conectada a la nube (ver "Nube").</p>`}</div>
   <p class="sec" id="s-quincenas">Quincenas</p><div class="card"><div class="row2"><div><label class="l" for="q1d">1.ª quincena del</label><input class="in" id="q1d" type="number" min="1" max="28" value="${qc.q1d}"></div><div><label class="l" for="q1h">al</label><input class="in" id="q1h" type="number" min="1" max="28" value="${qc.q1h}"></div></div>
    <div class="row2"><div><label class="l" for="q2d">2.ª quincena del</label><input class="in" id="q2d" type="number" min="2" max="31" value="${qc.q2d}"></div><div style="align-self:end;padding-bottom:12px" class="small">a fin de mes</div></div>
    <button class="btn o sm" data-act="guardarQ">Guardar quincenas</button><p class="hint">Cada cuenta se marca como quincenal o mensual al crearla.</p></div>
@@ -645,7 +669,7 @@ POST.ajustes=async sec=>{if(sec){const el=document.getElementById('s-'+sec);if(e
   const bk=$('#bkf');if(bk)bk.onchange=()=>{CFG.bkfreq=+bk.value;saveCfg();store.del('cc-bksnooze');toast('Listo')}};
 ACT.renombrar=a=>{const p=personas().find(x=>x.id===a.dataset.p);const s=hoja(`<h3>Nombre</h3><input class="in" id="rnN" value="${esc(p.nombre)}" maxlength="30"><button class="btn p" id="rnOk">Guardar</button><button class="btn o" data-act="cerrarHoja">Cancelar</button>`);
   s.querySelector('#rnOk').onclick=()=>{const n=s.querySelector('#rnN').value.trim();if(!n)return;p.nombre=n;if(p.id===yo().id){SES.nombre=n;store.set('cc-ses',SES)}guardar('hogar',DB.hogar);cerrarHoja();render()}};
-ACT.compartirCodigo=async()=>{const t=`Únete a Cuentas Claras para llevar las cuentas de la casa conmigo. Abre la app, toca "Me invitaron: tengo un código" y escribe: ${DB.hogar.codigo}`;
+ACT.compartirCodigo=async()=>{const t=`Únete a Cuentas Claras para llevar las cuentas de la casa conmigo. Abre este enlace: ${linkInvitacion()} (o en la app toca "Me invitaron: tengo un código" y escribe: ${DB.hogar.codigo})`;
   if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else{try{await navigator.clipboard.writeText(t);toast('Invitación copiada')}catch(e){toast(DB.hogar.codigo)}}};
 ACT.guardarQ=()=>{const q1d=+$('#q1d').value,q1h=+$('#q1h').value,q2d=+$('#q2d').value;if(!(q1d>=1&&q1h>q1d&&q2d>q1h&&q2d<=31))return toast('Revisa los días: la 2.ª quincena debe empezar después de la 1.ª.');DB.hogar.cfg={q1d,q1h,q2d};guardar('hogar',DB.hogar);toast('Quincenas guardadas')};
 ACT.tema=a=>{CFG.tema=a.dataset.v;saveCfg();render()};
@@ -756,6 +780,7 @@ async function iniciar(){
   const q=new URLSearchParams(location.search);
   if(q.get('compartido')&&SES&&DB){history.replaceState(null,'',location.pathname+'#elegir')}
   if(q.get('go')){history.replaceState(null,'',location.pathname+q.get('go'))}
+  if(q.get('invitar')){const cod=codigoDeQR(location.href);history.replaceState(null,'',location.pathname+(SES?'#inicio':'#invitado'));if(!SES){codigoPendiente=cod}else toast('Ya tienes la sesión iniciada.')}
   if(DB)asegurarRecurrentes();
   render();bloquear();
   if(SES&&DB){sincronizar();revisarRecordatorios();setInterval(()=>{sincronizar();revisarRecordatorios()},60e3)}
