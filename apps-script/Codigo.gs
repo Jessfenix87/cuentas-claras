@@ -253,7 +253,7 @@ function pushAviso(u, a, h) {
     if (v[i][4] !== u.hogar || v[i][5] === u.pid) continue;
     let lista = []; try { lista = JSON.parse(v[i][COL_PUSH - 1] || '[]'); } catch (e) { }
     const antes = lista.length;
-    lista = lista.filter(x => !x.on || enviarFCM(x.t, titulo, cuerpo, '#detalle/' + (a.cuentaId || '')) !== 'borrar');
+    lista = lista.filter(x => !x.on || enviarFCM(x.t, titulo, cuerpo, '#avisos/' + a.id) !== 'borrar');
     if (lista.length !== antes) sh.getRange(i + 1, COL_PUSH).setValue(JSON.stringify(lista));
   }
 }

@@ -29,7 +29,7 @@ async function enviarAviso(titulo,cuerpo,tag,go,cuando){await canal;
   if(cuando)n.schedule={at:new Date(cuando),allowWhileIdle:true};
   return P.LocalNotifications.schedule({notifications:[n]})}
 window.notificar=async(titulo,cuerpo,data={})=>{if(Notificacion.permission!=='granted')return;
-  if(conPush&&store.get('cc-push-on')&&data.go&&!data.tag)return; /* el aviso del otro ya llegó por push */
+  if(conPush&&store.get('cc-push-on')&&data.aviso)return; /* el aviso del otro ya llegó por push */
   try{await enviarAviso(titulo,cuerpo,data.tag,data.go)}catch(e){}};
 oir(P.LocalNotifications,'localNotificationActionPerformed',a=>{const go=a&&a.notification&&a.notification.extra&&a.notification.extra.go;if(go)setTimeout(()=>{try{ir(go)}catch(e){location.hash=go}},document.getElementById('lock')&&!document.getElementById('lock').hidden?1500:300)});
 

@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.1.0 arreglo 1 · 15/12/2026
+- APK a pantalla completa, como Kernel soft (sin franjas a los lados). En el navegador el ancho máximo sube a 760 px.
+- Tocar una notificación abre su pantalla: un pago de la otra persona abre Avisos con la vista previa de ese aviso (sincroniza si aún no llegó), un recordatorio abre la cuenta y la notificación de prueba abre Avisos. Cerebro: el push manda el aviso exacto (volver a implementar).
+
 ## 2.1.0 · 15/12/2026
 - **Tu foto en el círculo**: toca tu círculo (Lo que pagó cada uno) o ve a Menú › Personas para poner una foto de la galería o la cámara en vez de tu inicial. Se recorta en cuadrado pequeño, se guarda en la nube y la otra persona también la ve. Se puede quitar o deshacer.
 - **Borrar mi historial**: en tu pantalla de "Lo que pagó cada uno" limpia la lista de tus pagos (con confirmación y Deshacer). No borra pagos: las cuentas, los totales, el Resumen y los comprobantes no cambian.
