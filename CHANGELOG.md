@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.5.0 arreglo 1 · 15/12/2026
+- Resumen › Por categoría: solo aparece si hay 2 o más categorías en el mes. Cada fila dice "A pagar este mes: $ X · Pagado: $ Y" y cuántas cuentas suma; al tocarla se ven esas cuentas (y se puede abrir cada una).
+
 ## 2.5.0 · 15/12/2026
 - **Saldo del crédito como lo calcula el banco**: cuota fija (sistema francés), donde al final queda más capital por pagar que "total ÷ cuotas". La tasa se toma de la que anotes (% E.M. o % E.A.) o se calcula con el valor del crédito, la cuota (sin seguro) y el número de cuotas. En Resumen sale "Debes aprox. ≈ $ …" con la tasa usada.
 - Nuevos campos opcionales en créditos: **Saldo que debes hoy (según tu banco)**, que manda sobre el cálculo y desde ahí se van restando las cuotas pagadas; **seguro u otros cargos por cuota** y **tasa de interés**.

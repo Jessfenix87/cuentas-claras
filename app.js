@@ -625,7 +625,7 @@ function datosMes(mes){const cs=visibles().filter(c=>ym(c.limite)===mes);const p
   let total=0,pagado=0;const ap={};ps.forEach(p=>ap[p.id]=0);const cat={};
   cs.forEach(c=>{const x=calc(c);total+=c.valor;const pg=x.completo?c.valor:Math.min(c.valor,x.total);pagado+=pg;
     if(c.compartida)x.pagos.filter(p=>p.tipo!=='devolucion').forEach(p=>ap[p.pid]=(ap[p.pid]||0)+p.valor);
-    const k=c.categoria||'Otros';cat[k]=cat[k]||{t:0,p:0};cat[k].t+=c.valor;cat[k].p+=pg});
+    const k=c.categoria||'Otros';cat[k]=cat[k]||{t:0,p:0,cs:[]};cat[k].t+=c.valor;cat[k].p+=pg;cat[k].cs.push({c,pg})});
   return{cs,total,pagado,ap,cat}}
 VISTAS.resumen=()=>{const mes=F.mes||ymHoy();const d=datosMes(mes);const ps=personas();const sumAp=Object.values(d.ap).reduce((a,b)=>a+b,0);
   return`<div class="bar"><button class="ib" data-act="rMes" data-d="-1" aria-label="Mes anterior">${I.back}</button><h1 style="text-align:center">Resumen de ${MESES[+mes.slice(5)-1]}</h1><button class="ib" data-act="rMes" data-d="1" aria-label="Mes siguiente" style="transform:scaleX(-1)">${I.back}</button></div>
@@ -635,7 +635,8 @@ VISTAS.resumen=()=>{const mes=F.mes||ymHoy();const d=datosMes(mes);const ps=pers
     <div class="prog"><i style="width:${Math.min(100,o.pagado/o.total*100)}%"></i></div><span class="small"><b>${o.pagadas} cuota${o.pagadas===1?'':'s'} pagada${o.pagadas===1?'':'s'} · ${o.faltan} por pagar</b></span><div class="line"><span>${o.fuente==='banco'?'Debes (según tu banco)':'Debes aprox.'}</span><b>${o.fuente==='banco'?'':'≈ '}${fmt(o.saldo)}</b></div>
     <span class="small">Llevas pagado del crédito ${o.fuente==='banco'?'':'≈ '}${fmt(o.pagado)} de ${fmt(o.total)} (${Math.round(o.pagado/o.total*100)} %)${o.antes?` · incluye ${o.antes} cuota${o.antes===1?'':'s'} pagada${o.antes===1?'':'s'} antes de usar la app`:''}</span>
     ${o.fuente==='banco'?'':`<span class="small" style="opacity:.8">${o.fuente==='desdeBanco'?'Calculado desde el último saldo que anotaste de tu banco.':'Cálculo aproximado con cuota fija, como los bancos'+(o.r?' (tasa ≈ '+pctTxt(o.r)+' mensual)':'')+'. Para el valor exacto, anota el saldo que te dice tu banco al editar la cuenta.'}</span>`}${o.enCuotas>o.total?`<span class="small" style="opacity:.8">En cuotas pagas en total ${fmt(o.enCuotas)} (${o.c.cuotas} × ${fmt(o.c.valor)}).</span>`:''}</div>`).join('')}</div>`:''})()}
-  <p class="sec">Por categoría</p><div class="card">${Object.entries(d.cat).sort((a,b)=>b[1].t-a[1].t).map(([k,v])=>`<div class="line"><span>${esc(k)}</span><span><b>${fmt(v.t)}</b><br><span class="small">pagado ${fmt(v.p)}</span></span></div>`).join('')||'<p class="hint">No hay cuentas este mes.</p>'}</div>
+  ${Object.keys(d.cat).length>=2?`<p class="sec">Por categoría</p><div class="card">${Object.entries(d.cat).sort((a,b)=>b[1].t-a[1].t).map(([k,v])=>`<details class="catd"><summary><span style="flex:1"><b>${esc(k)}</b> <span class="small">· ${v.cs.length} cuenta${v.cs.length===1?'':'s'}</span><br><span class="small">A pagar este mes: <b>${fmt(v.t)}</b> · Pagado: <b>${fmt(v.p)}</b></span></span><span class="chev">›</span></summary>
+    ${v.cs.map(({c,pg})=>`<button class="line catc" data-go="#detalle/${c.id}"><span>${iconoDe(c)} ${esc(c.nombre)}</span><span class="small">${fmt(c.valor)} · pagado ${fmt(pg)}</span></button>`).join('')}</details>`).join('')}<p class="hint">Toca una categoría para ver qué cuentas suman.</p></div>`:''}
   <p class="sec">Exportar el mes</p><button class="btn p" data-act="expMes">${I.save} Descargar Excel</button><p class="hint">Incluye cada pago, quién aportó, fecha de corte y de pago. Los recibos se descargan aparte desde cada cuenta o en Ajustes.</p>
   </main>${tabs('resumen')}`};
 /* ===== créditos con cuotas =====
