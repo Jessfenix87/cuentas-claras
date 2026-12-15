@@ -1,0 +1,142 @@
+/* Cuentas Claras · capa del APK (Capacitor). En el navegador no hace nada.
+   Se carga después de core.js y antes de app.js. Es como un adaptador de enchufe:
+   la app web sigue igual y aquí se conecta a la huella, avisos, archivos y "Compartir" de Android. */
+const NATIVO=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+if(NATIVO){(()=>{
+const P=Capacitor.Plugins,SITIO='https://jessfenix87.github.io/cuentas-claras/',VERDE='#17604A',CANAL='cc-avisos';
+document.documentElement.classList.add('nativo');
+const b64de=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
+const num=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%2000000000||1};
+const limpio=n=>String(n||'archivo').replace(/[\\/:*?"<>|]+/g,'_');
+const aviso=t=>{try{toast(t)}catch(e){}};
+
+/* sin service worker: la app ya viene guardada dentro del APK */
+const swNo={register:()=>Promise.reject(new Error('APK')),addEventListener(){},removeEventListener(){},getRegistrations:()=>Promise.resolve([]),get ready(){return Promise.reject(new Error('APK'))},controller:null};
+try{Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:swNo})}catch(e){}
+
+/* ---------- notificaciones del teléfono ---------- */
+const canal=P.LocalNotifications.createChannel({id:CANAL,name:'Avisos de Cuentas Claras',description:'Pagos de la otra persona y fechas de pago',importance:4,visibility:1,vibration:true,lights:true,lightColor:'#E7B53C'}).catch(()=>{});
+function Notificacion(titulo,o){o=o||{};enviarAviso(titulo,o.body||'',o.tag,o.data&&o.data.go)}
+Notificacion.permission='default';
+Notificacion.requestPermission=async()=>{try{const r=await P.LocalNotifications.requestPermissions();Notificacion.permission=r.display==='granted'?'granted':r.display==='denied'?'denied':'default'}catch(e){}return Notificacion.permission};
+window.Notification=Notificacion;
+P.LocalNotifications.checkPermissions().then(r=>{Notificacion.permission=r.display==='granted'?'granted':r.display==='denied'?'denied':'default'}).catch(()=>{});
+async function enviarAviso(titulo,cuerpo,tag,go,cuando){await canal;
+  const n={id:tag?num(tag):(Date.now()%1000000)+1,title:titulo,body:String(cuerpo).split('\n')[0],largeBody:cuerpo,extra:go?{go}:null,channelId:CANAL,smallIcon:'ic_stat_cc',iconColor:VERDE};
+  if(cuando)n.schedule={at:new Date(cuando),allowWhileIdle:true};
+  return P.LocalNotifications.schedule({notifications:[n]})}
+window.notificar=async(titulo,cuerpo,data={})=>{if(Notificacion.permission!=='granted')return;
+  if(conPush&&store.get('cc-push-on')&&data.go&&!data.tag)return; /* el aviso del otro ya llegó por push */
+  try{await enviarAviso(titulo,cuerpo,data.tag,data.go)}catch(e){}};
+P.LocalNotifications.addListener('localNotificationActionPerformed',a=>{const go=a&&a.notification&&a.notification.extra&&a.notification.extra.go;if(go)setTimeout(()=>{try{ir(go)}catch(e){location.hash=go}},document.getElementById('lock')&&!document.getElementById('lock').hidden?1500:300)}).catch(()=>{});
+
+/* avisos push (Firebase): solo si el APK se compiló con google-services.json (lo marca el agente "CCPush") */
+const conPush=/\bCCPush\b/.test(navigator.userAgent)&&!!P.PushNotifications;
+if(conPush){
+  P.PushNotifications.addListener('registration',async t=>{try{const j=await api('registrarPush',{push:t.value,activo:CFG.notifOtro!==false});store.set('cc-push-on',!!(j&&j.push));store.set('cc-push-reg',Date.now())}catch(e){}}).catch(()=>{});
+  P.PushNotifications.addListener('pushNotificationReceived',n=>{const d=n.data||{};enviarAviso(n.title||'Cuentas Claras',n.body||'',null,d.go);try{sincronizar()}catch(e){}}).catch(()=>{});
+  P.PushNotifications.addListener('pushNotificationActionPerformed',a=>{const go=a&&a.notification&&a.notification.data&&a.notification.data.go;if(go)setTimeout(()=>{try{ir(go)}catch(e){location.hash=go}},1500)}).catch(()=>{});
+}
+const registrarPush=(forzar)=>{if(!conPush||!enNube()||Notificacion.permission!=='granted')return;
+  const otroOn=CFG.notifOtro!==false;if(store.get('cc-push-otro')!==otroOn){store.set('cc-push-otro',otroOn);forzar=true}
+  if(!forzar&&Date.now()-(+store.get('cc-push-reg')||0)<12*3600e3)return;P.PushNotifications.register().catch(()=>{})};
+const pedirPermiso=Notificacion.requestPermission;
+Notificacion.requestPermission=async()=>{const p=await pedirPermiso();if(p==='granted')setTimeout(()=>registrarPush(true),500);return p};
+setTimeout(()=>registrarPush(),4000);setInterval(()=>registrarPush(),60e3);
+P.App.addListener('resume',()=>registrarPush()).catch(()=>{});
+
+/* recordatorios de fechas: se dejan programados en Android, así suenan con la app cerrada */
+let firmaRec='';
+window.revisarRecordatorios=async()=>{try{
+  if(!DB||Notificacion.permission!=='granted')return;
+  const ahora=Date.now(),hoy=hoyISO(),env=store.get('cc-rec-env')||{},lista=[];
+  if(CFG.notifRec)vivos('cuentas').forEach(c=>{if(!c.limite)return;if(!c.compartida&&c.duenio!==yo().id)return;const x=calc(c);if(x.completo)return;
+    const r=c.recordar||{},f=x.falta[yo().id],cuerpo=(f?'Te faltan '+fmt(f):'Valor '+fmt(c.valor))+' · pagar hasta '+fDia(c.limite);
+    const en=d=>{const t=new Date(c.limite+'T00:00:00');t.setDate(t.getDate()+d);t.setHours(CFG.hora,0,0,0);return t};
+    const poner=(d,clave,titulo)=>{const t=en(d),dia=t.toISOString().slice(0,10),k=c.id+':'+clave+(clave==='vence'?':'+dia:'');
+      let at=+t;if(at<=ahora){if(dias(hoy,c.limite)!==-d||new Date().getHours()>=21||env[k])return;at=ahora+5000}
+      lista.push({id:num(k),k,titulo,cuerpo,at,go:'#detalle/'+c.id})};
+    if(r.d3)poner(-3,'d3','Faltan 3 días para pagar '+c.nombre);
+    if(r.dia)poner(0,'dia','Hoy vence '+c.nombre);
+    if(r.vence)for(let d=1;d<=5;d++)poner(d,'vence',c.nombre+' está vencida')});
+  const firma=JSON.stringify(lista.map(n=>[n.id,n.at,n.cuerpo]));if(firma===firmaRec)return;firmaRec=firma;
+  const antes=store.get('cc-rec-ids')||[];if(antes.length)await P.LocalNotifications.cancel({notifications:antes.map(id=>({id}))}).catch(()=>{});
+  if(lista.length){await canal;await P.LocalNotifications.schedule({notifications:lista.map(n=>({id:n.id,title:n.titulo,body:n.cuerpo,schedule:{at:new Date(n.at),allowWhileIdle:true},extra:{go:n.go},channelId:CANAL,smallIcon:'ic_stat_cc',iconColor:VERDE}))})}
+  lista.forEach(n=>{env[n.k]=1});store.set('cc-rec-env',env);store.set('cc-rec-ids',lista.map(n=>n.id));
+}catch(e){}};
+
+/* ---------- huella del teléfono (en vez de la del navegador) ---------- */
+const huellaOk=async()=>{try{return!!(await P.NativeBiometric.isAvailable({useFallback:false})).isAvailable}catch(e){return false}};
+const pedir=()=>P.NativeBiometric.verifyIdentity({title:'Cuentas Claras',subtitle:'Desbloquear la app',negativeButtonText:'Usar PIN',maxAttempts:5});
+window.PublicKeyCredential={isUserVerifyingPlatformAuthenticatorAvailable:huellaOk};
+try{Object.defineProperty(navigator,'credentials',{configurable:true,value:{create:async()=>{await pedir();return{rawId:new Uint8Array([99,99]).buffer}},get:async()=>{await pedir();return{}}}})}catch(e){}
+
+/* ---------- compartir y guardar archivos ---------- */
+const aCache=async(blob,nombre)=>{const p='compartir/'+limpio(nombre);await P.Filesystem.writeFile({path:p,data:await b64de(blob),directory:'CACHE',recursive:true});return(await P.Filesystem.getUri({path:p,directory:'CACHE'})).uri};
+navigator.canShare=()=>true;
+navigator.share=async d=>{d=d||{};const files=[];for(const f of d.files||[])files.push(await aCache(f,f.name));
+  try{await P.Share.share({title:d.title,text:d.text,url:d.url,files:files.length?files:undefined,dialogTitle:'Compartir'})}
+  catch(e){if(/cancel/i.test(String(e&&e.message)))throw new DOMException('Cancelado','AbortError');throw e}};
+/* descargar(): Documentos › Cuentas Claras; si no se puede, el menú de compartir */
+async function guardarArchivo(blob,nombre){nombre=limpio(nombre);
+  try{await P.Filesystem.writeFile({path:'Cuentas Claras/'+nombre,data:await b64de(blob),directory:'DOCUMENTS',recursive:true});aviso('Guardado en Documentos › Cuentas Claras');return}catch(e){}
+  try{await navigator.share({files:[new File([blob],nombre,{type:blob.type||'application/octet-stream'})]})}catch(e){}}
+const clicOriginal=HTMLAnchorElement.prototype.click;
+HTMLAnchorElement.prototype.click=function(){const h=this.href||'';
+  if(this.hasAttribute('download')&&/^(blob|data):/.test(h)){fetch(h).then(r=>r.blob()).then(b=>guardarArchivo(b,this.getAttribute('download')||'archivo')).catch(()=>aviso('No se pudo guardar el archivo'));return}
+  return clicOriginal.call(this)};
+/* enlaces: los de pago los abre Android; los archivos (vista previa) se abren con la app que elijas */
+window.open=u=>{u=String(u||'');
+  if(/^(blob|data):/.test(u))fetch(u).then(r=>r.blob()).then(b=>navigator.share({files:[new File([b],'comprobante.'+((b.type.split('/')[1]||'bin').replace('jpeg','jpg')),{type:b.type})]})).catch(()=>{});
+  else if(u)location.href=u;
+  return{closed:false,close(){}}};
+
+/* ---------- recibir comprobantes desde "Compartir" de otra app ---------- */
+P.CapacitorShareTarget&&P.CapacitorShareTarget.addListener('shareReceived',async ev=>{try{
+  const fs=(ev&&ev.files)||[];if(!fs.length)return aviso('Solo se pueden recibir fotos o PDF');
+  const c=await caches.open('cc-compartido');for(const k of await c.keys())await c.delete(k);
+  let i=0;for(const f of fs){const r=await fetch(Capacitor.convertFileSrc(f.uri));const b=await r.blob();
+    await c.put('./compartido/'+(i++),new Response(b,{headers:{'Content-Type':f.mimeType||b.type||'application/octet-stream','X-Nombre':encodeURIComponent(f.name||'comprobante')}}))}
+  const abrir=()=>{if(typeof SES!=='undefined'&&SES&&DB){F={};ir('#elegir')}else aviso('Inicia sesión para guardar el comprobante')};
+  if(typeof ir==='function')abrir();else addEventListener('load',abrir,{once:true});
+}catch(e){aviso('No se pudo recibir el archivo')}}).catch(()=>{});
+
+/* ---------- botón Atrás de Android ---------- */
+P.App.addListener('backButton',()=>{const lk=document.getElementById('lock');
+  if(lk&&!lk.hidden)return P.App.minimizeApp();
+  const h=document.querySelector('.hoja,.sheet,[role=dialog]');if(h){const x=h.querySelector('[data-k=no],[data-act=cerrar],.cerrar');if(x){x.click();return}}
+  if(location.hash&&!/^#(inicio)?$/.test(location.hash)&&history.length>1)history.back();else P.App.minimizeApp()}).catch(()=>{});
+
+/* ---------- actualizaciones (igual que Kernel soft) ----------
+   Como un periódico que llega solo: la app baja en segundo plano la versión nueva publicada en GitHub Pages
+   y la usa la próxima vez que se abre. Solo hace falta un APK nuevo si cambian permisos o plugins. */
+const puntaje=(v,a)=>{const p=String(v).split('.').map(n=>+n||0);return((p[0]*100+(p[1]||0))*100+(p[2]||0))*100+(+a||0)};
+const ACTUAL=puntaje(VERSION,ARREGLO);
+const BINARIOS=/\.(png|jpe?g|webp|ico)$/i;
+async function buscarActualizacion(){try{
+  if(!navigator.onLine)return;store.set('cc-upd-visto',Date.now());
+  const rc=await fetch(SITIO+'core.js?t='+Date.now(),{cache:'no-store'});if(!rc.ok)return;const core=await rc.text();
+  const mv=core.match(/VERSION\s*=\s*'([\d.]+)'/),ma=core.match(/ARREGLO\s*=\s*(\d+)/);if(!mv)return;
+  const sc=puntaje(mv[1],ma?ma[1]:0);if(sc<=ACTUAL||(+store.get('cc-upd-s')||0)>=sc)return;
+  const ri=await fetch(SITIO+'index.html?t='+Date.now(),{cache:'no-store'});if(!ri.ok)return;const html=await ri.text();
+  const lista=new Set(['index.html','core.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','badge-96.png','lib/jsQR.js']);
+  for(const m of html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"/g)){const u=m[1];if(!/^(https?:)?\/\//.test(u)&&!u.startsWith('data:'))lista.add(u.replace(/^\.\//,'').split('?')[0])}
+  if(!lista.has('nativo.js'))return; /* una versión sin la capa del APK no sirve aquí */
+  const dir='web/'+sc,archivos=[];
+  for(const n of lista){const r=n==='index.html'?{ok:true,text:async()=>html}:n==='core.js'?{ok:true,text:async()=>core}:await fetch(SITIO+n+'?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok){if(n==='lib/jsQR.js'||BINARIOS.test(n))continue;return}
+    archivos.push(BINARIOS.test(n)?{path:dir+'/'+n,data:await b64de(await r.blob())}:{path:dir+'/'+n,data:await r.text(),encoding:'utf8'})}
+  for(const a of archivos)await P.Filesystem.writeFile(Object.assign({directory:'DATA',recursive:true},a));
+  const uri=(await P.Filesystem.getUri({path:dir,directory:'DATA'})).uri;
+  store.set('cc-upd-p',uri.replace(/^file:\/\//,''));store.set('cc-upd-s',sc);store.set('cc-upd-v',mv[1]+(ma&&+ma[1]?' arreglo '+ma[1]:''));
+  aviso('Versión '+store.get('cc-upd-v')+' descargada: se aplica al volver a abrir la app');
+}catch(e){}}
+/* al abrir: si hay una versión descargada más nueva que esta, se usa (la app se recarga una vez, sin pedir la huella dos veces) */
+{const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');
+ if(sc>ACTUAL&&p){window.pedirHuella=()=>new Promise(()=>{});document.documentElement.style.visibility='hidden';
+   P.WebView.setServerBasePath({path:p}).then(()=>P.WebView.persistServerBasePath()).catch(()=>{document.documentElement.style.visibility=''})}
+ else{setTimeout(buscarActualizacion,8000);
+   /* borra versiones descargadas que ya no se usan */
+   setTimeout(()=>{P.Filesystem.readdir({path:'web',directory:'DATA'}).then(r=>{for(const f of r.files||[]){const n=+(f.name||f);if(n&&n!==ACTUAL&&n!==(+store.get('cc-upd-s')||0))P.Filesystem.rmdir({path:'web/'+n,directory:'DATA',recursive:true}).catch(()=>{})}}).catch(()=>{})},20000);
+   P.App.addListener('resume',()=>{if(Date.now()-(+store.get('cc-upd-visto')||0)>6*3600e3)buscarActualizacion()}).catch(()=>{})}}
+})()}

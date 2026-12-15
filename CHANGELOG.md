@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.0.0 · 15/12/2026
+- **App de Android (APK)** con Capacitor, en el repositorio cuentas-claras-android (igual que Kernel soft). Se compila en GitHub Actions.
+- **Actualizaciones solas**: el APK baja en segundo plano la versión nueva publicada en GitHub Pages y la usa al volver a abrir la app. Solo hace falta un APK nuevo si cambian permisos o plugins.
+- nativo.js: capa del APK (en el navegador no hace nada). Huella del celular, notificaciones de Android, recordatorios programados (suenan con la app cerrada), recibir comprobantes desde Compartir, guardar archivos en Documentos › Cuentas Claras, botón Atrás.
+- **Avisos push con Firebase** al otro celular cuando alguien registra un pago. Cerebro 2.0.0: acción registrarPush, envío por FCM y función probarPush. Necesita la propiedad FCM_CUENTA; sin ella todo sigue como antes.
+
 ## 1.7.0 · 15/12/2026
 - Animación de apertura: moneda con check y un anillo mostaza que se llena alrededor; dura unos 2,7 s, se salta tocando la pantalla y la huella espera a que termine.
 - Animaciones: transición entre páginas (adelante/atrás) y pestañas (izquierda/derecha), pestaña activa con rebote y raya, barra lateral que entra y sale con sus opciones en cascada, toque en círculos de perfil (rebote y anillo), botones que se hunden, tarjetas que aparecen en cascada, avisos y hojas que suben, barras de progreso que se llenan. Respetan "reducir movimiento".
