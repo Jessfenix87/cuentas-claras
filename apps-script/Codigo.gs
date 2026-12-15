@@ -1,6 +1,6 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 1.0.0
+ * Versión 2.0.0 (avisos push al otro celular con Firebase)
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
@@ -9,7 +9,7 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '1.0.0';
+const VERSION = '2.0.0';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
@@ -32,10 +32,18 @@ function configurar() {
     PROP.setProperty('RESPALDOS_ID', raiz.createFolder('Respaldos').getId());
     DriveApp.getFileById(ssId).moveTo(raiz);
   }
-  if (!PROP.getProperty('AZURE_ACTIVO')) PROP.setProperty('AZURE_ACTIVO', 'no');
+  limpiarAzure();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'respaldoNocturno').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('respaldoNocturno').timeBased().everyDays(1).atHour(3).inTimezone('America/Bogota').create();
   Logger.log('Listo. Hoja: https://docs.google.com/spreadsheets/d/' + ssId);
+}
+
+/* Borra una sola vez las propiedades viejas de Azure (AZURE_ACTIVO, AZURE_ENDPOINT, AZURE_LLAVE, AZURE_DESPLIEGUE…).
+ * Corre sola con el primer pedido de la app después de publicar esta versión, o al ejecutar `configurar`. */
+function limpiarAzure() {
+  if (PROP.getProperty('LIMPIEZA_AZURE') === 'si') return;
+  PROP.getKeys().filter(k => k.indexOf('AZURE_') === 0).forEach(k => PROP.deleteProperty(k));
+  PROP.setProperty('LIMPIEZA_AZURE', 'si');
 }
 
 /* ====================== ENTRADA WEB ====================== */
@@ -43,6 +51,7 @@ function doGet() { return salida({ ok: true, app: 'cuentas-claras', version: VER
 
 function doPost(e) {
   try {
+    limpiarAzure();
     const q = JSON.parse(e.postData.contents);
     const fn = ACCIONES[q.accion];
     if (!fn) throw fallo('accion');
@@ -57,7 +66,7 @@ function fallo(codigo) { const e = new Error(codigo); e.codigo = codigo; return 
 const ACCIONES = {
   estado: () => ({ version: VERSION }),
   registrar, entrar, unirse, recuperar, restablecer,
-  sync, subirRecibo, bajarRecibo, ia
+  sync, subirRecibo, bajarRecibo, ia, registrarPush
 };
 
 /* ====================== HOJAS ====================== */
@@ -199,8 +208,73 @@ function sync(q) {
     }
     const h = leerHogar(u.hogar).h;
     if (+h.srv > desde) sale.hogar = [h];
+    /* avisos nuevos para la otra persona: se mandan por push al terminar */
+    (cambios.avisos || []).forEach(a => { if (a && idx['avisos:' + a.id] === -1 && !a.privado) pushPendientes.push({ a, h }); });
     return { ahora, cambios: sale };
-  } finally { lock.releaseLock(); }
+  } finally { lock.releaseLock(); enviarPushPendientes(u); }
+}
+const pushPendientes = [];
+function enviarPushPendientes(u) {
+  while (pushPendientes.length) { const x = pushPendientes.shift(); try { pushAviso(u, x.a, x.h); } catch (e) { console.log('push: ' + e); } }
+}
+
+/* ====================== AVISOS PUSH (Firebase Cloud Messaging) ======================
+ * Como un timbre: cuando una persona registra un pago, el Cerebro "toca el timbre"
+ * del otro celular aunque la app esté cerrada.
+ * Necesita la propiedad del script FCM_CUENTA = el JSON completo de la cuenta de servicio de Firebase.
+ * Sin ella todo sigue igual (los avisos llegan al abrir la app). */
+const COL_PUSH = 11; // columna K de Usuarios: celulares registrados para push
+function registrarPush(q) {
+  const u = autenticar(q); const r = buscarUsuario(u.correo); if (!r) throw fallo('sesion');
+  const token = String(q.push || '').slice(0, 400); if (!token) throw fallo('push');
+  if (r.sh.getRange(1, COL_PUSH).getValue() !== 'push') r.sh.getRange(1, COL_PUSH).setValue('push');
+  let lista = []; try { lista = JSON.parse(r.sh.getRange(r.fila, COL_PUSH).getValue() || '[]'); } catch (e) { }
+  lista = lista.filter(x => x.t !== token);
+  lista.unshift({ t: token, on: q.activo !== false, f: Date.now() });
+  r.sh.getRange(r.fila, COL_PUSH).setValue(JSON.stringify(lista.slice(0, 3)));
+  return { push: !!PROP.getProperty('FCM_CUENTA') };
+}
+function pushAviso(u, a, h) {
+  if (!PROP.getProperty('FCM_CUENTA')) return;
+  const nombre = pid => { const p = (h.personas || []).filter(x => x.id === pid)[0]; return p ? p.nombre : 'la otra persona'; };
+  const plano = t => String(t || '').replace(/«([^»]+)»/g, (m, pid) => nombre(pid));
+  const titulo = plano(a.t1).slice(0, 120), cuerpo = plano(a.t2).slice(0, 400);
+  const { sh, v } = filas('Usuarios');
+  for (let i = 1; i < v.length; i++) {
+    if (v[i][4] !== u.hogar || v[i][5] === u.pid) continue;
+    let lista = []; try { lista = JSON.parse(v[i][COL_PUSH - 1] || '[]'); } catch (e) { }
+    const antes = lista.length;
+    lista = lista.filter(x => !x.on || enviarFCM(x.t, titulo, cuerpo, '#detalle/' + (a.cuentaId || '')) !== 'borrar');
+    if (lista.length !== antes) sh.getRange(i + 1, COL_PUSH).setValue(JSON.stringify(lista));
+  }
+}
+function enviarFCM(token, titulo, cuerpo, go) {
+  const cta = JSON.parse(PROP.getProperty('FCM_CUENTA'));
+  const r = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + cta.project_id + '/messages:send', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + accesoFCM(cta) },
+    payload: JSON.stringify({ message: { token, notification: { title: titulo, body: cuerpo }, data: { go },
+      android: { priority: 'high', notification: { channel_id: 'cc-avisos', icon: 'ic_stat_cc', color: '#17604A' } } } })
+  });
+  const c = r.getResponseCode();
+  if (c === 404 || (c === 400 && /UNREGISTERED|INVALID_ARGUMENT/.test(r.getContentText()))) return 'borrar'; // ese celular ya no tiene la app
+  if (c !== 200) console.log('FCM ' + c + ': ' + r.getContentText().slice(0, 300));
+  return c;
+}
+function accesoFCM(cta) {
+  const cache = CacheService.getScriptCache(); const guardado = cache.get('fcm-acceso'); if (guardado) return guardado;
+  const ahora = Math.floor(Date.now() / 1000);
+  const b64 = o => Utilities.base64EncodeWebSafe(typeof o === 'string' ? o : JSON.stringify(o)).replace(/=+$/, '');
+  const firmar = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: cta.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: cta.token_uri || 'https://oauth2.googleapis.com/token', iat: ahora, exp: ahora + 3600 });
+  const jwt = firmar + '.' + Utilities.base64EncodeWebSafe(Utilities.computeRsaSha256Signature(firmar, cta.private_key)).replace(/=+$/, '');
+  const r = UrlFetchApp.fetch(cta.token_uri || 'https://oauth2.googleapis.com/token', { method: 'post', payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt } });
+  const t = JSON.parse(r.getContentText()).access_token; cache.put('fcm-acceso', t, 3000); return t;
+}
+/* Prueba desde el editor: manda un aviso de prueba a todos tus celulares registrados. */
+function probarPush() {
+  const { v } = filas('Usuarios');
+  for (let i = 1; i < v.length; i++) { let l = []; try { l = JSON.parse(v[i][COL_PUSH - 1] || '[]'); } catch (e) { }
+    l.forEach(x => Logger.log(v[i][1] + ': ' + enviarFCM(x.t, 'Cuentas Claras', 'Así te llegarán los avisos del otro celular.', '#avisos'))); }
 }
 
 /* ====================== RECIBOS EN DRIVE (calidad original) ====================== */
@@ -235,10 +309,9 @@ function respaldoNocturno() {
 }
 
 /* ====================== INTELIGENCIA ARTIFICIAL (rotación interna) ======================
- * Orden: 1 Gemini → 2 Mistral → 3 Groq → 4 Azure OpenAI (solo si AZURE_ACTIVO = si).
+ * Orden: 1 Gemini → 2 Mistral → 3 Groq (todas con plan gratis).
  * Si uno no tiene llave, se agotó el cupo o falla, pasa al siguiente.
  * La app nunca muestra qué proveedor respondió.
- * ⚠ Azure es SOLO para la versión personal de Jei: quitar antes de publicar en Play Store.
  */
 const PROMPTS = {
   recibo: 'Lee este recibo o factura colombiana y responde SOLO un objeto JSON con estas llaves: ' +
@@ -276,8 +349,7 @@ function rotarIA(prompt, archivo) {
   const orden = [
     ['gemini', llamarGemini],
     ['mistral', llamarMistral],
-    ['groq', llamarGroq],
-    ['azure', llamarAzure]
+    ['groq', llamarGroq]
   ];
   for (let i = 0; i < orden.length; i++) {
     const nombre = orden[i][0], fn = orden[i][1];
@@ -340,20 +412,10 @@ function llamarGroq(prompt, archivo) {
     { model: PROP.getProperty('GROQ_MODELO') || 'qwen/qwen3.8-27b', messages: mensajesOpenAI(prompt, archivo, true), temperature: 0 });
   return j.choices[0].message.content;
 }
-/* ⚠ SOLO versión personal: borrar esta función y su línea en `rotarIA` antes de Play Store */
-function llamarAzure(prompt, archivo) {
-  if (PROP.getProperty('AZURE_ACTIVO') !== 'si') return null;
-  const ep = PROP.getProperty('AZURE_ENDPOINT'), key = PROP.getProperty('AZURE_LLAVE'), dep = PROP.getProperty('AZURE_DESPLIEGUE');
-  if (!ep || !key || !dep || !esImagen(archivo)) return null;
-  const j = pedir(ep.replace(/\/+$/, '').replace(/\/openai\/v1$/, '') + '/openai/v1/chat/completions', { 'api-key': key },
-    { model: dep, messages: mensajesOpenAI(prompt, archivo, true) });
-  return j.choices[0].message.content;
-}
-
 /* Prueba rápida desde el editor: dice qué IA responde (sin gastar el cupo diario de la app) */
 function probarIA() {
   const prueba = 'Responde solo este JSON: {"ok": true}';
-  [['Gemini', llamarGemini], ['Mistral', llamarMistral], ['Groq', llamarGroq], ['Azure', llamarAzure]].forEach(p => {
+  [['Gemini', llamarGemini], ['Mistral', llamarMistral], ['Groq', llamarGroq]].forEach(p => {
     try { const t = p[1](prueba, null); Logger.log(p[0] + ': ' + (t === null ? 'sin llave o apagado' : 'responde ✓ ' + String(t).slice(0, 60))); }
     catch (e) { Logger.log(p[0] + ': ERROR ' + String(e.message).slice(0, 200)); }
   });

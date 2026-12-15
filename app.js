@@ -639,10 +639,10 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li>✨ <b>Animaciones suaves</b> al cambiar de pestaña y de página, en la barra lateral, al tocar los círculos de perfil, en botones, avisos y hojas. Se apagan si el celular tiene "reducir movimiento".</li>
-    <li>🔢 Las teclas del <b>PIN</b> se iluminan al tocarlas, sin salirse de su círculo.</li>
-    <li>🪙 <b>Animación de apertura</b>: moneda con check y anillo que se llena. Toca para saltarla.</li>
-    <li>🏷️ <b>Marca de agua</b> en las fotos de comprobantes: dice a qué cuenta y pago pertenecen al verlas, descargarlas o compartirlas. También puedes bajar el original sin marca.</li></ul></details>
+    <li>📱 <b>App de Android (APK)</b>: se instala como cualquier app y se actualiza sola, igual que Kernel soft.</li>
+    <li>🔔 <b>Avisos con la app cerrada</b>: cuando la otra persona paga, te llega el aviso al celular; los recordatorios de fechas quedan programados en Android.</li>
+    <li>📤 <b>Compartir a Cuentas Claras</b>: desde la app del banco, comparte la foto o el PDF del comprobante y elige la cuenta.</li>
+    <li>👆 <b>Huella del celular</b>, botón Atrás de Android y archivos guardados en Documentos › Cuentas Claras.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
