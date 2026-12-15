@@ -118,7 +118,8 @@ window.open=u=>{u=String(u||'');
 
 /* ---------- recibir comprobantes desde "Compartir" de otra app ---------- */
 oir(P.CapacitorShareTarget,'shareReceived',async ev=>{try{
-  const fs=(ev&&ev.files)||[];if(!fs.length)return aviso('Solo se pueden recibir fotos o PDF');
+  const fs=((ev&&ev.files)||[]).filter(f=>/^image\/|^application\/pdf$/i.test(f.mimeType||'')||/\.(jpe?g|png|webp|heic|gif|pdf)$/i.test(f.name||''));if(!fs.length)return aviso('Solo se pueden recibir fotos o PDF');
+  if(fs.length<((ev&&ev.files)||[]).length)aviso('Se dejaron por fuera los archivos que no son fotos ni PDF');
   const c=await caches.open('cc-compartido');for(const k of await c.keys())await c.delete(k);
   let i=0;for(const f of fs){const r=await fetch(Capacitor.convertFileSrc(f.uri));const b=await r.blob();
     await c.put('./compartido/'+(i++),new Response(b,{headers:{'Content-Type':f.mimeType||b.type||'application/octet-stream','X-Nombre':encodeURIComponent(f.name||'comprobante')}}))}
