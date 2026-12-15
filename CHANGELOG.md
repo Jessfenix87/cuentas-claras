@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 1.6.0 arreglo 1 · 15/12/2026
+- Detalle: se quita el recuadro "Pagada. La siguiente ya está lista / Ver la siguiente cuota" porque repetía la tira de cuotas. La tira muestra ahora "Siguiente: pagar hasta … · valor".
+
 ## 1.6.0 · 15/12/2026
 - **Íconos** genéricos (sin logos de marcas) por palabras del nombre o por categoría; se pueden elegir a mano (24 opciones) o dejar en Automático. Se ven en Inicio, Calendario (también en los cortes), Avisos y el detalle.
 

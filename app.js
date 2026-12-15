@@ -320,11 +320,12 @@ function tiraCuotas(c){if(!c.serie)return'';const cs=vivos('cuentas').filter(o=>
   return`<div class="card cuotas"><div class="line"><b>Cuotas de ${esc(c.nombre)}</b><span class="small">${i+1} de ${cs.length}${c.cuotas?' · '+cuotaTexto(c):''}</span></div>
    <div class="cuo-nav"><button class="ib" data-act="irSin" data-h="#detalle/${ant?ant.id:''}" ${ant?'':'disabled'} aria-label="Cuota anterior">‹</button>
    <div class="cuo-lista">${cs.map(o=>{const k=calc(o).k;return`<button class="cuo ${o.id===c.id?'on':''} k-${k}" data-act="irSin" data-h="#detalle/${o.id}"><b>${et(o)}</b><span>${ESTADO[k]}</span></button>`}).join('')}</div>
-   <button class="ib" data-act="irSin" data-h="#detalle/${sig?sig.id:''}" ${sig?'':'disabled'} aria-label="Cuota siguiente">›</button></div></div>`}
+   <button class="ib" data-act="irSin" data-h="#detalle/${sig?sig.id:''}" ${sig?'':'disabled'} aria-label="Cuota siguiente">›</button></div>
+   ${sig?`<span class="small">Siguiente${sig.cuotas?' ('+cuotaTexto(sig)+')':''}: pagar hasta ${fDia(sig.limite)} · ${fmt(sig.valor)}</span>`:''}</div>`}
 function bloqueRepite(c,x){const r=repiteDe(c);if(r==='no'&&!c.fin)return'';
   const sg=siguienteDe(c);let h='';
-  if(x.completo&&sg)h+=`<div class="msg"><b>✓ Pagada. La siguiente ya está lista</b><span>${sg.cuotas?cuotaTexto(sg).replace(/^c/,'C')+' · ':''}pagar hasta ${fDia(sg.limite)} · ${fmt(sg.valor)}</span><button class="btn o sm" style="margin-top:6px" data-act="irSin" data-h="#detalle/${sg.id}">Ver la siguiente cuota</button></div>`;
-  else if(x.completo&&esUltimaCuota(c))h+=`<div class="msg"><b>✓ Pagaste la última cuota (${c.cuota} de ${c.cuotas})</b><span>Esta cuenta ya terminó: no se crean más.</span></div>`;
+  /* la siguiente cuota se ve en la tira de cuotas (arriba), sin recuadro aparte */
+  if(x.completo&&esUltimaCuota(c))h+=`<div class="msg"><b>✓ Pagaste la última cuota (${c.cuota} de ${c.cuotas})</b><span>Esta cuenta ya terminó: no se crean más.</span></div>`;
   if(c.fin)return h+`<div class="card"><b>Esta cuenta ya no se repite</b><p class="hint" style="margin:0">La terminaste: no se crean más cuotas. Si fue un error, edítala y elige otra vez "Cada mes" o "Cada quincena".</p></div>`;
   if(r!=='no'&&!esUltimaCuota(c))h+=`<div class="card"><b>¿Ya terminaste de pagar esta cuenta?</b><p class="hint" style="margin:0">Por ejemplo, si cancelaste el crédito antes. Deja de crearse y queda en el historial.</p><button class="btn d" data-act="terminarSerie" data-id="${c.id}">Terminar: no crear más</button></div>`;
   return h}
@@ -621,7 +622,8 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li>🎮 <b>Íconos automáticos</b>: cada cuenta toma un ícono según su nombre (Xbox, Netflix, Internet, crédito…) o su categoría. Puedes cambiarlo a mano al crear o editar la cuenta.</li></ul></details>
+    <li>🎮 <b>Íconos automáticos</b>: cada cuenta toma un ícono según su nombre (Xbox, Netflix, Internet, crédito…) o su categoría. Puedes cambiarlo a mano al crear o editar la cuenta.</li>
+    <li>Arreglo 1: se quita el recuadro "Ver la siguiente cuota"; la siguiente se ve en la tira de cuotas con su fecha.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
