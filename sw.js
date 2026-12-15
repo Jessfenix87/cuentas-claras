@@ -1,5 +1,5 @@
 /* Cuentas Claras · app sin internet · versión 1.0.1 arreglo 2 */
-const C='cc-2.3.0-a1';
+const C='cc-2.3.0-a2';
 const BASE=['./','index.html','core.js','app.js','excel.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','badge-96.png','lib/qrcode.js','nativo.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(BASE)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=='cc-compartido').map(x=>caches.delete(x)))));self.clients.claim()});

@@ -83,16 +83,27 @@ navigator.share=async d=>{d=d||{};const files=[];for(const f of d.files||[])file
 /* descargar(): Documentos › Cuentas Claras; si no se puede, el menú de compartir */
 /* descargar(): Descargas › Cuentas Claras (la carpeta que todos los celulares muestran); si no, Documentos; si no, compartir.
    Se revisa que el archivo quedó escrito antes de decir "Guardado". */
-async function guardarArchivo(blob,nombre){nombre=limpio(nombre);const data=await b64de(blob);
-  const conHora=n=>{const i=n.lastIndexOf('.'),h=new Date(),t=' '+pad2(h.getHours())+'-'+pad2(h.getMinutes())+'-'+pad2(h.getSeconds());return i>0?n.slice(0,i)+t+n.slice(i):n+t};
-  for(const [directory,base,donde] of [['EXTERNAL_STORAGE','Download/Cuentas Claras/','Descargas › Cuentas Claras'],['DOCUMENTS','Cuentas Claras/','Documentos › Cuentas Claras']]){
+const DESTINOS=[['EXTERNAL_STORAGE','Download/Cuentas Claras/','Descargas › Cuentas Claras'],['DOCUMENTS','Cuentas Claras/','Documentos › Cuentas Claras']];
+const conHora=n=>{const i=n.lastIndexOf('.'),h=new Date(),t=' '+pad2(h.getHours())+'-'+pad2(h.getMinutes())+'-'+pad2(h.getSeconds());return i>0?n.slice(0,i)+t+n.slice(i):n+t};
+/* escribe un archivo y comprueba que quedó; devuelve {uri,donde,n} o null */
+async function escribir(data,nombre,desde=0){
+  for(let d=desde;d<DESTINOS.length;d++){const [directory,base,donde]=DESTINOS[d];
     for(const n of [nombre,conHora(nombre)]){try{
       const r=await P.Filesystem.writeFile({path:base+n,data,directory,recursive:true});
       const st=await P.Filesystem.stat({path:base+n,directory});if(!(+st.size>0))throw new Error('vacío');
-      const uri=r.uri||st.uri;
-      try{toast('Guardado en '+donde+': '+n,8000,{texto:'Compartir',fn:()=>P.Share.share({files:[uri],dialogTitle:'Abrir o compartir'}).catch(()=>{})})}catch(e){aviso('Guardado en '+donde)}
-      return}catch(e){}}}
+      return{uri:r.uri||st.uri,donde,n,d}}catch(e){}}}
+  return null}
+const compartirUris=uris=>P.Share.share({files:uris,dialogTitle:'Abrir o compartir'}).catch(()=>{});
+async function guardarArchivo(blob,nombre){nombre=limpio(nombre);
+  const r=await escribir(await b64de(blob),nombre);
+  if(r){try{toast('Guardado en '+r.donde+': '+r.n,8000,{texto:'Compartir',fn:()=>compartirUris([r.uri])})}catch(e){aviso('Guardado en '+r.donde)}return}
   try{await navigator.share({files:[new File([blob],nombre,{type:blob.type||'application/octet-stream'})]})}catch(e){}}
+/* varios archivos sueltos (p. ej. "Descargar todos" los recibos, cada uno en su formato original) */
+window.guardarVarios=async files=>{const uris=[];let donde='',d=0;
+  for(const f of files){const blob=f instanceof Blob?f:new Blob([f.data],{type:f.type||''});const r=await escribir(await b64de(blob),limpio(f.name),d);if(r){uris.push(r.uri);donde=r.donde;d=r.d}}
+  if(uris.length){const t=uris.length===1?'1 comprobante guardado':uris.length+' comprobantes guardados';
+    try{toast(t+' en '+donde,8000,{texto:'Compartir',fn:()=>compartirUris(uris)})}catch(e){aviso(t+' en '+donde)}}
+  return uris.length};
 const clicOriginal=HTMLAnchorElement.prototype.click;
 HTMLAnchorElement.prototype.click=function(){const h=this.href||'';
   if(this.hasAttribute('download')&&/^(blob|data):/.test(h)){fetch(h).then(r=>r.blob()).then(b=>guardarArchivo(b,this.getAttribute('download')||'archivo')).catch(()=>aviso('No se pudo guardar el archivo'));return}
