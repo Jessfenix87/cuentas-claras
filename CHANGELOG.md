@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.4.0 · 15/12/2026
+- **Valor total del crédito**: al poner el número de cuotas aparece un campo opcional para el total del crédito.
+- **Resumen › Créditos**: cada crédito del mes muestra la cuota frente al total (ej.: "$ 81.453 de $ 2.000.000"), en qué cuota vas y una barra con lo que llevas pagado sumando todas las cuotas, y lo que falta.
+- No cambia el Cerebro ni el APK: llega con la actualización automática.
+
 ## 2.3.0 arreglo 2 · 15/12/2026
 - APK: "Descargar todos" guarda cada comprobante suelto, en su formato original (foto o PDF), en Descargas › Cuentas Claras, sin zip. El aviso dice cuántos se guardaron y trae Compartir. En el navegador sigue siendo un .zip.
 
