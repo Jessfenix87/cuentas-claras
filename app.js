@@ -375,7 +375,13 @@ function deslizables(){document.querySelectorAll('[data-swipe]').forEach(el=>{le
   el.addEventListener('keydown',e=>{if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();ACT[el.dataset.swdel||'borrarRecibo']({dataset:{id:el.dataset.swipe}})}})})}
 ACT.borrarRecibo=a=>{swipeAbierto=false;const r=porId('recibos',a.dataset.id);if(!r)return;r.borrado=true;guardar('recibos',r);render();
   toast('Comprobante eliminado',6000,{texto:'Deshacer',fn:()=>{r.borrado=false;guardar('recibos',r);render();toast('Comprobante recuperado')}})};
-async function miniaturas(){for(const el of document.querySelectorAll('[data-thumb]')){const r=porId('recibos',el.dataset.thumb);if(!r||/pdf/.test(r.mime))continue;const b=await idb.get(r.id).catch(()=>null);if(b){const u=URL.createObjectURL(b);el.innerHTML=`<img src="${u}" alt="">`}}}
+/* PDF: el WebView de Android no muestra PDF en un iframe (queda en blanco), así que se dibujan sus páginas con pdf.js (Mozilla, Apache-2.0, en lib/pdfjs) */
+let pdfjsLib=null;async function pdfjs(){if(!pdfjsLib){const m=await import('./lib/pdfjs/pdf.min.js');m.GlobalWorkerOptions.workerSrc=new URL('lib/pdfjs/pdf.worker.min.js',location.href).href;pdfjsLib=m}return pdfjsLib}
+async function abrirPdf(blob){const L=await pdfjs();return L.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise}
+async function pintarPagina(doc,n,ancho){const pg=await doc.getPage(n);const v1=pg.getViewport({scale:1});const esc=ancho/v1.width;const vp=pg.getViewport({scale:esc});
+  const cv=document.createElement('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:x,viewport:vp}).promise;return cv}
+async function miniaturas(){for(const el of document.querySelectorAll('[data-thumb]')){const r=porId('recibos',el.dataset.thumb);if(!r)continue;
+  if(/pdf/.test(r.mime)){try{const b=await idb.get(r.id).catch(()=>null);if(!b)continue;const doc=await abrirPdf(b);const cv=await pintarPagina(doc,1,Math.max(120,el.clientWidth*2||120));cv.className='pdfmini';el.innerHTML='';el.appendChild(cv);doc.destroy()}catch(e){}continue}const b=await idb.get(r.id).catch(()=>null);if(b){const u=URL.createObjectURL(b);el.innerHTML=`<img src="${u}" alt="">`}}}
 ACT.irPagar=a=>{const u=a.dataset.u;const url=/^https?:\/\//i.test(u)?u:'https://'+u;window.open(url,'_blank','noopener')};
 ACT.devolver=async a=>{const c=porId('cuentas',a.dataset.id),de=a.dataset.de,para=a.dataset.para,v=+a.dataset.v;
   if(!(await confirmar('¿Registrar devolución?',`${esc(nombreDe(de))} le devolvió a ${esc(nombreDe(para))} ${fmt(v)}, su parte de ${esc(c.nombre)}.`,'Sí, registrar')))return;
@@ -727,7 +733,12 @@ POST.recibo=async id=>{const r=porId('recibos',id);if(!r)return;zoom=1;
   if(!(r.vistoPor||[]).includes(yo().id)){r.vistoPor=(r.vistoPor||[]).concat(yo().id);guardar('recibos',r)}
   try{const b=await archivoDe(r);const vw=$('#vw');if(!vw)return;if(!b){vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc">El archivo aún no está en este celular. Se descargará cuando haya conexión con la nube.</div>';return}
     const u=URL.createObjectURL(b);
-    if(/pdf/.test(r.mime)){vw.innerHTML=`<iframe src="${u}" title="Comprobante PDF"></iframe>`;vw.insertAdjacentHTML('afterend','<button class="btn o sm" data-act="recAbrir" data-id="'+r.id+'">Abrir PDF en pantalla completa</button>')}
+    if(/pdf/.test(r.mime)){vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span> Cargando PDF…</div>';
+      try{const doc=await abrirPdf(b);const W=vw.clientWidth;const ancho=Math.min(2600,Math.round(W*Math.max(2,devicePixelRatio||1)*1.5));const cont=document.createElement('div');cont.id='vPdf';cont.style.width=W+'px';
+        const n=Math.min(doc.numPages,15);for(let i=1;i<=n;i++){const cv=await pintarPagina(doc,i,ancho);cv.setAttribute('aria-label','Página '+i+' de '+doc.numPages);cont.appendChild(cv);if(i===1){vw.innerHTML='';vw.appendChild(cont)}}
+        if(doc.numPages>n)cont.insertAdjacentHTML('beforeend',`<p class="small" style="color:#ccc;text-align:center">Se muestran ${n} de ${doc.numPages} páginas. Descárgalo para verlo completo.</p>`);$('#zoomBar').hidden=false}
+      catch(e){vw.innerHTML=`<iframe src="${u}" title="Comprobante PDF"></iframe>`}
+      vw.insertAdjacentHTML('afterend','<button class="btn o sm" data-act="recAbrir" data-id="'+r.id+'">Abrir PDF en pantalla completa</button>')}
     else{let uu=u;try{uu=URL.createObjectURL(await conMarca(b,r))}catch(e){}vw.innerHTML=`<img id="vImg" src="${uu}" alt="Comprobante de ${esc(nombreDe(r.pid))}">`;$('#zoomBar').hidden=false;const img=$('#vImg');img.onload=()=>{img.style.width=vw.clientWidth+'px'}}}
   catch(e){const vw=$('#vw');if(vw)vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc">No se pudo cargar el archivo.</div>'}};
 /* marca de agua: dice a qué cuenta y pago pertenece la foto (el archivo guardado queda original) */
@@ -742,7 +753,7 @@ async function conMarca(blob,r){if(!/^image\//.test(blob.type||r.mime||''))retur
   x.fillStyle='#fff';x.textAlign='left';x.font=`700 ${u*1.15}px Inter,system-ui,sans-serif`;x.fillText(m.t1,u,H-bh+u*1.55,W-u*2);x.font=`500 ${u*.95}px Inter,system-ui,sans-serif`;x.fillStyle='#e6f2ec';x.fillText(m.t2,u,H-bh+u*2.95,W-u*2);
   const tipo=/png/.test(blob.type)?'image/png':'image/jpeg';return await new Promise(ok=>cv.toBlob(b=>ok(b||blob),tipo,.95))}
 function nombreConMarca(r){return r.nombre.replace(/(\.[a-z0-9]{2,4})?$/i,m=>' (Cuentas Claras)'+(/png/.test(r.mime)?'.png':'.jpg'))}
-ACT.zoom=a=>{const img=$('#vImg');if(!img)return;zoom=Math.max(1,Math.min(5,zoom+(+a.dataset.d)*.5));img.style.width=($('#vw').clientWidth*zoom)+'px'};
+ACT.zoom=a=>{const img=$('#vImg')||$('#vPdf');if(!img)return;zoom=Math.max(1,Math.min(5,zoom+(+a.dataset.d)*.5));img.style.width=($('#vw').clientWidth*zoom)+'px'};
 ACT.recBajar=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
   if(/^image\//.test(r.mime)&&!a.dataset.orig){descargar(await conMarca(b,r).catch(()=>b),nombreConMarca(r));toast('Comprobante descargado con su marca')}else{descargar(b,r.nombre);toast('Comprobante descargado')}};
 ACT.recAbrir=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(b)window.open(URL.createObjectURL(b),'_blank')};
