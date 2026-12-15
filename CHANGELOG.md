@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.6.0 arreglo 1 · 15/12/2026
+- APK: "Compartir" acepta varias fotos y PDF juntos desde otra app (necesita el APK nuevo). Si llega algo que no es foto ni PDF, se deja por fuera y se avisa.
+
 ## 2.6.0 · 15/12/2026
 - **Anular un pago** hecho por error: en el Historial de la cuenta, "Anular este pago". La cuota vuelve a pendiente; si al pagarla se había creado la siguiente y esa no tiene pagos, se quita. Su comprobante se puede pasar a otro pago de la misma cuenta o quitar con el pago. A la otra persona le llega el aviso "Pago anulado". Con Deshacer.
 - **Varios comprobantes a la vez**: al llegar desde "Compartir" de otra app se ven todos y se pueden agregar más; en Registrar pago, Galería permite elegir varios.
