@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.6.0 · 15/12/2026
+- **Anular un pago** hecho por error: en el Historial de la cuenta, "Anular este pago". La cuota vuelve a pendiente; si al pagarla se había creado la siguiente y esa no tiene pagos, se quita. Su comprobante se puede pasar a otro pago de la misma cuenta o quitar con el pago. A la otra persona le llega el aviso "Pago anulado". Con Deshacer.
+- **Varios comprobantes a la vez**: al llegar desde "Compartir" de otra app se ven todos y se pueden agregar más; en Registrar pago, Galería permite elegir varios.
+
 ## 2.5.0 arreglo 2 · 15/12/2026
 - Resumen › Por categoría vuelve a salir aunque haya una sola categoría: si no, las cuentas sin valor total de crédito (como Addi) no se veían en ninguna parte del Resumen.
 

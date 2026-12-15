@@ -59,6 +59,7 @@ function guardarPerfil(cambio){const p=yo();const ant=perfilDe(p.id);const n=Obj
 const avIn=pid=>{const f=perfilDe(pid).foto;return f&&/^data:image\/(jpeg|png|webp);base64,/.test(f)?`<img src="${f}" alt="">`:esc(iniDe(pid))};
 const avatar=(pid,cls='')=>`<span class="av ${dotCls(pid)} ${cls}">${avIn(pid)}</span>`;
 function descargar(blob,nombre){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+function pedirArchivos(accept,capture){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept=accept;if(capture)i.capture='environment';else i.multiple=true;i.onchange=()=>ok([...(i.files||[])]);i.click()})}
 function pedirArchivo(accept,capture){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept=accept;if(capture)i.capture='environment';i.onchange=()=>ok(i.files&&i.files[0]);i.click()})}
 function visibles(){return vivos('cuentas').filter(c=>c.compartida||c.duenio===yo().id||SES.local)}
 /* un aviso se ve si no lo ocultaste y su cuenta no fue eliminada (al Deshacer la cuenta, vuelven) */
@@ -320,7 +321,7 @@ VISTAS.detalle=id=>{
   const recHtml=recs.length?recs.map(r=>{const visto=(r.vistoPor||[]).filter(p=>p!==r.pid);const ot=ps.find(p=>p.id!==r.pid);
     return`<div class="recw"><button class="recdel" data-act="borrarRecibo" data-id="${r.id}" tabindex="-1">Eliminar</button><button class="rec" data-go="#recibo/${r.id}" data-swipe="${r.id}" aria-label="Comprobante de ${esc(nombreDe(r.pid))}. Desliza a la izquierda para eliminar"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1;min-width:0"><b>Comprobante de ${esc(nombreDe(r.pid))}</b><br><span class="small">${[(r.pagoId&&porId('pagos',r.pagoId))?'Pago de '+fmt(porId('pagos',r.pagoId).valor):'',fDia(r.fecha),ot?(visto.length?'Visto por '+esc(ot.nombre)+' ✓':'Sin ver todavía'):''].filter(Boolean).join(' · ')}</span><br><span class="small">Toca para ver en grande · desliza ← para eliminar</span></span></button></div>`}).join(''):'<p class="hint">Aún no hay comprobantes.</p>';
   const conRec=new Set(recs.map(r=>r.pagoId).filter(Boolean));
-  const hist=x.pagos.slice().sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).map(p=>`<div><span class="small" style="flex:none;width:48px">${fDia(p.fecha)}</span><span style="flex:1">${descPago(p,c)}${conRec.has(p.id)?' <span class="small">· 📎 con comprobante</span>':`<br><button class="btn o sm" style="margin-top:6px;min-height:36px" data-act="adjPago" data-c="${c.id}" data-p="${p.id}">📎 Adjuntar comprobante a este pago</button>`}</span></div>`).join('')||'<p class="hint">Aún no hay pagos.</p>';
+  const hist=x.pagos.slice().sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).map(p=>`<div><span class="small" style="flex:none;width:48px">${fDia(p.fecha)}</span><span style="flex:1">${descPago(p,c)}${conRec.has(p.id)?' <span class="small">· 📎 con comprobante</span>':`<br><button class="btn o sm" style="margin-top:6px;min-height:36px" data-act="adjPago" data-c="${c.id}" data-p="${p.id}">📎 Adjuntar comprobante a este pago</button>`}<br><button class="lnk d" style="min-height:32px;padding:2px 0" data-act="anularPago" data-p="${p.id}">Anular este pago</button></span></div>`).join('')||'<p class="hint">Aún no hay pagos.</p>';
   return`${bar(c.nombre,'#inicio',`<button class="ib" data-go="#nueva/${c.id}" aria-label="Editar cuenta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></button>`)}
   <main><div class="card"><span class="small">${esc(c.categoria||'')} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}${c.periodo==='quincenal'?' · '+(c.quincena===2?'2.ª':'1.ª')+' quincena':''}${c.cuotas?' · '+cuotaTexto(c):''}</span>
    <div class="line"><h2 style="margin:0;font-size:1.35rem">${iconoDe(c)} ${esc(c.nombre)}</h2>${chip(x.k)}</div>
@@ -396,6 +397,26 @@ ACT.borrarCuenta=async a=>{const c=porId('cuentas',a.dataset.id);const {quitar,q
   const deshacer=borrarCuentaYa(c);ir('#inicio');toast('Cuenta eliminada',6000,{texto:'Deshacer',fn:()=>{deshacer();render();toast(c.nombre+' recuperada')}})};
 ACT.borrarCuentaSw=a=>{swipeAbierto=false;const c=porId('cuentas',a.dataset.id);if(!c)return;const deshacer=borrarCuentaYa(c);render();
   toast(c.nombre+' eliminada',6000,{texto:'Deshacer',fn:()=>{deshacer();render();toast(c.nombre+' recuperada')}})};
+/* anular un pago hecho por error: la cuota vuelve a pendiente; si al pagarla se creó la siguiente y esa no tiene pagos, se quita.
+   El comprobante se puede pasar a otro pago de la misma cuenta o quitar con el pago. Todo con Deshacer. */
+ACT.anularPago=async a=>{const p=porId('pagos',a.dataset.p);if(!p||p.borrado)return;const c=porId('cuentas',p.cuentaId);if(!c)return;
+  const recs=vivos('recibos').filter(r=>r.pagoId===p.id);
+  const otros=(c.serie?vivos('cuentas').filter(o=>o.serie===c.serie):[c]).flatMap(o=>vivos('pagos').filter(q=>q.cuentaId===o.id&&q.id!==p.id).map(q=>({q,o}))).sort((x,y)=>(y.q.fecha+y.q.mod).localeCompare(x.q.fecha+x.q.mod)).slice(0,4);
+  const etq=o=>o.limite?MESES[+o.limite.slice(5,7)-1].slice(0,3)+' '+o.limite.slice(0,4):o.nombre;
+  const dest=await new Promise(ok=>{const sh=hoja(`<h3>¿Anular este pago?</h3><p class="hint" style="font-size:.9rem">${esc(descPagoPlano(p,c))} · ${fDia(p.fecha)}. La cuota ${c.cuotas?c.cuota+' de '+c.cuotas+' ':''}(${esc(etq(c))}) vuelve a quedar pendiente${personas().length>1&&c.compartida?' y se le avisa a '+esc(otro().nombre):''}.</p>
+    ${recs.length?`<b style="font-size:.9rem">¿Qué hago con ${recs.length===1?'su comprobante':'sus '+recs.length+' comprobantes'}?</b>${otros.map(({q,o})=>`<button class="btn o" data-d="${q.id}">Pasarlo al pago del ${fDia(q.fecha)} (${esc(etq(o))}, ${fmt(q.valor)})</button>`).join('')}<button class="btn o" data-d="borrar">Quitarlo junto con el pago</button>`:`<button class="btn d" data-d="borrar">Anular pago</button>`}
+    <button class="btn o" data-d="no">Cancelar</button>`);sh.onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;cerrarHoja();ok(b.dataset.d==='no'?null:b.dataset.d)}});
+  if(!dest)return;const antes=[];const guarda=(col,r)=>antes.push([col,r,r.borrado,r.pagoId,r.cuentaId]);
+  guarda('pagos',p);p.borrado=true;guardar('pagos',p,{silencio:true});
+  const destP=dest!=='borrar'&&porId('pagos',dest);
+  recs.forEach(r=>{guarda('recibos',r);if(destP){r.pagoId=destP.id;r.cuentaId=destP.cuentaId}else r.borrado=true;guardar('recibos',r,{silencio:true})});
+  /* la siguiente cuota que se creó por este pago y aún no tiene pagos */
+  if(c.serie&&!calc(c).completo)vivos('cuentas').filter(o=>o.serie===c.serie&&o.limite>c.limite&&!vivos('pagos').some(q=>q.cuentaId===o.id)&&(o.creada||0)>=(p.creada||p.mod||0)-1000).forEach(o=>{guarda('cuentas',o);o.borrado=true;guardar('cuentas',o,{silencio:true})});
+  if(personas().length>1&&c.compartida)guardar('avisos',{id:uid(),tipo:'anulado',pid:yo().id,cuentaId:c.id,t1:`${T(yo().id)} anuló un pago de ${c.nombre}: ${fmt(p.valor)}`,t2:`Era de la cuota ${c.cuotas?c.cuota+' de '+c.cuotas+' ':''}(${etq(c)}), que vuelve a quedar pendiente.`,tag:'Pago anulado',fecha:Date.now()},{silencio:true});
+  programarSync();render();
+  toast('Pago anulado',8000,{texto:'Deshacer',fn:()=>{antes.reverse().forEach(([col,r,bo,pg,cu])=>{r.borrado=bo;if(col==='recibos'){r.pagoId=pg;r.cuentaId=cu}guardar(col,r,{silencio:true})});
+    const av=vivos('avisos').filter(x=>x.tipo==='anulado'&&x.cuentaId===c.id).pop();if(av){av.borrado=true;guardar('avisos',av,{silencio:true})}programarSync();render();toast('Pago recuperado')}})};
+const descPagoPlano=(p,c)=>textoPlano(descPago(p,c).replace(/<[^>]+>/g,''));
 ACT.adjPago=async a=>{const f=await elegirComprobante();if(!f)return;await guardarRecibo(f,a.dataset.c,a.dataset.p);toast('Comprobante guardado en ese pago');render()};
 function elegirComprobante(){return new Promise(ok=>{const s=hoja(`<h3>Agregar comprobante</h3><button class="btn p" data-k="f">Tomar foto</button><button class="btn o" data-k="g">Elegir de la galería</button><button class="btn o" data-k="p">Elegir PDF</button><button class="btn o" data-k="x">Cancelar</button>`);
   s.onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;cerrarHoja();if(k==='x')return ok(null);ok(await pedirArchivo(k==='p'?'application/pdf':'image/*',k==='f'))}})}
@@ -426,7 +447,7 @@ function vPagar(id,compartido){
   const r=calcPago();const c=r&&r.c;
   const opt=(on,act,data,tit,sub,der='')=>`<button type="button" class="opt ${on?'on':''}" data-act="${act}" ${data} aria-pressed="${on}"><span class="radio"></span><span style="flex:1;min-width:0"><b>${tit}</b><br><span class="small">${sub}</span></span>${der}</button>`;
   return`${bar(compartido?'Guardar recibo':'Registrar pago',id?'#detalle/'+id:'#inicio')}<main>
-   ${compartido?`<div class="card" style="flex-direction:row;align-items:center"><span class="ini">${F.archivos&&F.archivos[0]&&/pdf/.test(F.archivos[0].type)?'PDF':'FOTO'}</span><span style="flex:1"><b>${esc(F.archivos&&F.archivos[0]?F.archivos[0].name:'Cargando comprobante…')}</b><br><span class="small" style="color:var(--okt)">✓ Recibido desde otra app, ya adjunto</span></span></div>`:''}
+   ${compartido?`<div class="card" style="flex-direction:row;align-items:center"><span class="ini">${F.archivos&&F.archivos[0]&&/pdf/.test(F.archivos[0].type)?'PDF':'FOTO'}</span><span style="flex:1"><b>${F.archivos&&F.archivos.length?(F.archivos.length===1?esc(F.archivos[0].name||'comprobante'):F.archivos.length+' comprobantes'):'Cargando comprobante…'}</b><br><span class="small" style="color:var(--okt)">✓ Recibido${F.archivos&&F.archivos.length>1?'s':''} desde otra app, ya adjunto${F.archivos&&F.archivos.length>1?'s':''}</span></span></div>`:''}
    <p class="sec">¿Qué cuenta pagaste?</p>
    ${cs.map(k=>{const x=calc(k);return opt(k.id===F.sel,'pSel',`data-id="${k.id}"`,esc(k.nombre),esc(subLinea(k,x)),`<b style="font-size:.85rem">${fmt(k.valor)}</b>`)}).join('')}
    ${personas().length>1&&c&&!esUna(c)&&(c.compartida||SES.local)?`<p class="sec">¿Quién pagó?</p><div class="pills">${personas().map(p=>`<button class="pill ${F.quien===p.id?'on':''}" data-act="pQuien" data-p="${p.id}">${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`).join('')}</div>`:''}
@@ -435,9 +456,9 @@ function vPagar(id,compartido){
    <div><label class="l" for="pVal">Valor que pagaste</label><input class="in" id="pVal" inputmode="numeric" data-f="valor" data-live="pago" data-money value="${esc(fmtIn(F.valorTocado?F.valor:(r?r.sug:'')))}" style="font-size:1.2rem;font-weight:700"></div>
    <div><label class="l" for="pFecha">Fecha del pago <span class="small">(opcional)</span></label><div style="display:flex;gap:8px;align-items:center"><input class="in" id="pFecha" type="date" max="${hoyISO()}" value="${esc(F.fechaPago||'')}" data-f="fechaPago" data-live="pFecha" style="flex:1">${F.fechaPago?'<button class="btn o sm" data-act="pHoy" style="width:auto">Hoy</button>':''}</div>
     <p class="hint" id="pFechaHint">${F.fechaPago&&F.fechaPago!==hoyISO()?'Se guarda como pagado el '+fLarga(F.fechaPago)+'.':'Si lo dejas vacío, queda pagado hoy, en este momento.'}</p></div>
-   ${compartido?'':`<p class="sec">Comprobante de pago</p><div class="row2" style="grid-template-columns:1fr 1fr 1fr"><button class="btn o sm" data-act="pFile" data-k="f">Foto</button><button class="btn o sm" data-act="pFile" data-k="g">Galería</button><button class="btn o sm" data-act="pFile" data-k="p">PDF</button></div>
+   <p class="sec">${compartido?'Comprobantes de este pago':'Comprobante de pago'}</p>${compartido?'<p class="hint" style="margin-top:-4px">Puedes agregar más (por ejemplo, otra foto o el PDF del banco).</p>':''}<div class="row2" style="grid-template-columns:1fr 1fr 1fr"><button class="btn o sm" data-act="pFile" data-k="f">Foto</button><button class="btn o sm" data-act="pFile" data-k="g">Galería</button><button class="btn o sm" data-act="pFile" data-k="p">PDF</button></div>
    ${(F.archivos||[]).map((f,i)=>`<div class="line small"><span>📎 ${esc(f.name||'comprobante')}</span><button class="ib" data-act="pQuitar" data-i="${i}" aria-label="Quitar">✕</button></div>`).join('')}
-   <p class="hint">Tip: también puedes compartir el recibo desde la app donde pagaste.</p>`}
+   ${compartido?'':'<p class="hint">Tip: también puedes compartir uno o varios recibos a la vez desde la app donde pagaste.</p>'}
    <div class="msg" id="pMsg"></div>
    <button class="btn p" data-act="pGuardar">Guardar ${c?esc(c.nombre):''}</button></main>`}
 LIVE.pago=()=>{F.valorTocado=true;pintarMsgPago()};
@@ -455,7 +476,7 @@ POST.pagar=POST.elegir=()=>pintarMsgPago();
 ACT.pSel=a=>{F.sel=a.dataset.id;F.valorTocado=false;const c=porId('cuentas',F.sel);if(c&&!c.compartida)F.quien=c.duenio;render()};
 ACT.pQuien=a=>{F.quien=a.dataset.p;F.valorTocado=false;render()};
 ACT.pModo=a=>{F.modo=a.dataset.m;F.valorTocado=false;render()};
-ACT.pFile=async a=>{const k=a.dataset.k;const f=await pedirArchivo(k==='p'?'application/pdf':'image/*',k==='f');if(f){F.archivos=(F.archivos||[]).concat(f);render()}};
+ACT.pFile=async a=>{const k=a.dataset.k;const fs=await pedirArchivos(k==='p'?'application/pdf':'image/*',k==='f');if(fs.length){F.archivos=(F.archivos||[]).concat(fs);render()}};
 ACT.pQuitar=a=>{F.archivos.splice(+a.dataset.i,1);render()};
 ACT.pGuardar=async a=>{const r=calcPago();if(!r)return;if(!(r.valor>0))return toast('Escribe el valor que pagaste.');
   const fecha=fechaPagoOk();if(!fecha)return toast('La fecha del pago no puede ser después de hoy.');const antes=fecha!==hoyISO();
@@ -576,7 +597,7 @@ VISTAS.avisos=()=>{
   const hoy=hoyISO();const prox=visibles().filter(c=>{if(!c.compartida&&c.duenio!==me)return false;const x=calc(c);return!x.completo&&c.limite&&dias(hoy,c.limite)<=ACERCA_DIAS}).sort((a,b)=>a.limite.localeCompare(b.limite));
   const perm=('Notification' in window)?Notification.permission:'na';
   const hace=t=>{const m=Math.round((Date.now()-t)/6e4);if(m<1)return'ahora';if(m<60)return'hace '+m+' min';const h=Math.round(m/60);if(h<24)return'hace '+h+' h';const d=Math.round(h/24);return d===1?'ayer':'hace '+d+' días'};
-  const tagCls={'Aporte parcial':'k-pendiente','Pago completo a medias':'k-acerca','Pago completo':'k-pagado','Cuenta nueva':'k-pendiente','Cuenta editada':'k-acerca','Devolución':'k-pagado'};
+  const tagCls={'Aporte parcial':'k-pendiente','Pago completo a medias':'k-acerca','Pago completo':'k-pagado','Cuenta nueva':'k-pendiente','Cuenta editada':'k-acerca','Pago anulado':'k-vencida','Devolución':'k-pagado'};
   const grupoDe=t=>{const d=new Date(t),iso=isoOf(d);const n=dias(iso,hoy);return n===0?'Hoy':n===1?'Ayer':d.getDate()+' de '+MESES[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' de '+d.getFullYear():'')};
   let gAnt='';const html=lista.map(a=>{const g=grupoDe(a.fecha);const cab=g!==gAnt?`<p class="sec">${g}</p>`:'';gAnt=g;return cab+`<div class="recw"><button class="recdel" data-act="borrarAviso" data-id="${a.id}" tabindex="-1">Eliminar</button><button class="bill" data-act="verAviso" data-id="${a.id}" data-swipe="${a.id}" data-swdel="borrarAviso" style="align-items:flex-start">${avatar(a.pid)}<span class="mid"><span style="font-weight:${LEIDOS[a.id]||a.pid===me?500:700};white-space:normal">${textoAviso(a.t1)}</span><span class="small" style="white-space:normal">${textoAviso(a.t2,true)}</span><span class="small">${hace(a.fecha)}${a.recibo?' · con recibo':''}</span></span><span class="chip ${tagCls[a.tag]||'k-pagado'}" style="white-space:normal;text-align:center;max-width:96px">${esc(a.tag)}</span></button></div>`}).join('')||'<div class="empty">Aún no hay avisos.</div>';
   return`<div class="bar"><h1 style="padding-left:8px;flex:1">Avisos</h1>${lista.length?'<button class="lnk d" data-act="borrarAvisos" style="margin-right:26px">Borrar todos</button>':''}</div><main>
@@ -747,7 +768,8 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li>🏦 <b>Saldo del crédito</b>: la app calcula cuánto debes como lo hacen los bancos (aproximado), o usa el saldo exacto que anotes de tu banco.</li></ul></details>
+    <li>↩️ <b>Anular un pago</b> hecho por error, desde el Historial de la cuenta (con Deshacer).</li>
+    <li>📎 <b>Varios comprobantes</b> a la vez, desde Compartir o la galería.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
