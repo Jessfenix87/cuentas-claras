@@ -5,6 +5,8 @@ const NATIVO=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNative
 if(NATIVO){(()=>{
 const P=Capacitor.Plugins,SITIO='https://jessfenix87.github.io/cuentas-claras/',VERDE='#17604A',CANAL='cc-avisos';
 document.documentElement.classList.add('nativo');
+/* barra de estado: texto claro sobre la franja verde (si el APK trae el plugin StatusBar; si no, solo queda la franja) */
+try{const SB=P.StatusBar;if(SB){SB.setStyle({style:'DARK'}).catch(()=>{});SB.setBackgroundColor&&SB.setBackgroundColor({color:VERDE}).catch(()=>{})}}catch(e){}
 const conPush=/\bCCPush\b/.test(navigator.userAgent)&&!!P.PushNotifications;
 const b64de=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
 const num=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%2000000000||1};

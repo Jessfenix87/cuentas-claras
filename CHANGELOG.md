@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.4.0 arreglo 2 · 15/12/2026
+- Franja verde arriba, detrás de la barra de estado de Android (hora, batería), del mismo alto que esa barra: en modo claro el texto del celular ya no se mezcla con el fondo de la app. Si el APK trae el plugin StatusBar, además pone el texto de la barra en claro.
+
 ## 2.4.0 arreglo 1 · 15/12/2026
 - Créditos en Resumen: las cuotas pagadas antes de usar la app ahora cuentan. Si la primera cuota que está en la app es la n.º 34, las 33 anteriores se suman como pagadas (33 × valor de la cuota), más lo registrado en la app. Se muestra "N cuotas pagadas · M por pagar".
 
