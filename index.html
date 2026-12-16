@@ -174,6 +174,13 @@ html[data-theme=dark] .menu .mi{color:#7FD1AE}
 .viewer{background:#0B0F0D;border-radius:12px;overflow:auto;height:58dvh;touch-action:pan-x pan-y pinch-zoom;display:flex}
 .viewer img{margin:auto;display:block;max-width:none}
 .viewer iframe{width:100%;height:100%;border:0;background:#fff}
+.viewer.pdf{height:auto;max-height:58dvh;min-height:120px}.viewer.pdf iframe{height:58dvh}
+#pdfFull{position:fixed;inset:0;z-index:200;background:#0B0F0D;display:flex;flex-direction:column}
+#pdfFull .pfBar{display:flex;align-items:center;gap:8px;padding:calc(max(env(safe-area-inset-top,0px),var(--alto-estado,0px)) + 8px) 10px 8px;background:#17604A;color:#fff}
+#pdfFull .pfBar span{flex:1;font-weight:600;font-size:15px}
+#pdfFull .pfBar button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:10px;min-width:44px;height:44px;font-size:20px;font-weight:700}
+#pdfFull .pfArea{flex:1;overflow:auto;touch-action:pan-x pan-y;padding:8px;-webkit-overflow-scrolling:touch}
+#pfHojas{display:flex;flex-direction:column;gap:8px;margin:0 auto}#pfHojas canvas{width:100%;height:auto;display:block;background:#fff;border-radius:4px}
 #vPdf{display:flex;flex-direction:column;gap:8px;margin:0 auto;flex:none}#vPdf canvas{width:100%;height:auto;display:block;background:#fff;border-radius:4px}.pdfmini{width:100%;height:100%;object-fit:cover;object-position:top;display:block;background:#fff}
 .recs{display:flex;flex-direction:column;gap:8px}
 .recw{position:relative;border-radius:12px;overflow:hidden}

@@ -733,7 +733,7 @@ POST.recibo=async id=>{const r=porId('recibos',id);if(!r)return;zoom=1;
   if(!(r.vistoPor||[]).includes(yo().id)){r.vistoPor=(r.vistoPor||[]).concat(yo().id);guardar('recibos',r)}
   try{const b=await archivoDe(r);const vw=$('#vw');if(!vw)return;if(!b){vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc">El archivo aún no está en este celular. Se descargará cuando haya conexión con la nube.</div>';return}
     const u=URL.createObjectURL(b);
-    if(/pdf/.test(r.mime)){vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span> Cargando PDF…</div>';
+    if(/pdf/.test(r.mime)){vw.classList.add('pdf');vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span> Cargando PDF…</div>';
       try{const doc=await abrirPdf(b);const W=vw.clientWidth;const ancho=Math.min(2600,Math.round(W*Math.max(2,devicePixelRatio||1)*1.5));const cont=document.createElement('div');cont.id='vPdf';cont.style.width=W+'px';
         const n=Math.min(doc.numPages,15);for(let i=1;i<=n;i++){const cv=await pintarPagina(doc,i,ancho);cv.setAttribute('aria-label','Página '+i+' de '+doc.numPages);cont.appendChild(cv);if(i===1){vw.innerHTML='';vw.appendChild(cont)}}
         if(doc.numPages>n)cont.insertAdjacentHTML('beforeend',`<p class="small" style="color:#ccc;text-align:center">Se muestran ${n} de ${doc.numPages} páginas. Descárgalo para verlo completo.</p>`);$('#zoomBar').hidden=false}
@@ -756,7 +756,29 @@ function nombreConMarca(r){return r.nombre.replace(/(\.[a-z0-9]{2,4})?$/i,m=>' (
 ACT.zoom=a=>{const img=$('#vImg')||$('#vPdf');if(!img)return;zoom=Math.max(1,Math.min(5,zoom+(+a.dataset.d)*.5));img.style.width=($('#vw').clientWidth*zoom)+'px'};
 ACT.recBajar=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
   if(/^image\//.test(r.mime)&&!a.dataset.orig){descargar(await conMarca(b,r).catch(()=>b),nombreConMarca(r));toast('Comprobante descargado con su marca')}else{descargar(b,r.nombre);toast('Comprobante descargado')}};
-ACT.recAbrir=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(b)window.open(URL.createObjectURL(b),'_blank')};
+/* visor de PDF a pantalla completa dentro de la app (window.open no hace nada en el APK) */
+ACT.recAbrir=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
+  cerrarPdfFull();const ov=document.createElement('div');ov.id='pdfFull';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Comprobante en pantalla completa');
+  ov.innerHTML=`<div class="pfBar"><button class="cerrar" data-act="pdfCerrar" aria-label="Cerrar">✕</button><span id="pfPag">Cargando…</span><button data-act="pdfZoom" data-d="-1" aria-label="Alejar">−</button><button data-act="pdfZoom" data-d="1" aria-label="Acercar">＋</button></div><div class="pfArea" id="pfArea"><div id="pfHojas"><div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span></div></div></div>`;
+  document.body.appendChild(ov);pfZoom=1;
+  try{const doc=await abrirPdf(b);if(!$('#pdfFull'))return doc.destroy();const area=$('#pfArea'),hojas=$('#pfHojas');const W=area.clientWidth-16;const ancho=Math.min(3000,Math.round(W*Math.max(2,devicePixelRatio||1)*2));
+    const n=Math.min(doc.numPages,30);hojas.innerHTML='';hojas.style.width=W+'px';pfBase=W;$('#pfPag').textContent=doc.numPages===1?'1 página':doc.numPages+' páginas';
+    for(let i=1;i<=n;i++){if(!$('#pdfFull'))break;const cv=await pintarPagina(doc,i,ancho);cv.setAttribute('aria-label','Página '+i);hojas.appendChild(cv)}
+    if(doc.numPages>n)hojas.insertAdjacentHTML('beforeend',`<p class="small" style="color:#ccc;text-align:center">Se muestran ${n} de ${doc.numPages} páginas. Descárgalo para verlo completo.</p>`);doc.destroy();pinchPdf(area)}
+  catch(e){const h=$('#pfHojas');if(h)h.innerHTML='<div class="empty" style="margin:auto;color:#ccc">No se pudo abrir el PDF. Usa Descargar o Compartir.</div>'}};
+let pfZoom=1,pfBase=0;
+function cerrarPdfFull(){const o=$('#pdfFull');if(o)o.remove()}
+ACT.pdfCerrar=()=>cerrarPdfFull();
+function pdfEscala(z,cx,cy){const area=$('#pfArea'),h=$('#pfHojas');if(!area||!h)return;z=Math.max(1,Math.min(5,z));const k=z/pfZoom;
+  const px=area.scrollLeft+(cx??area.clientWidth/2),py=area.scrollTop+(cy??area.clientHeight/2);pfZoom=z;h.style.width=(pfBase*z)+'px';
+  area.scrollLeft=px*k-(cx??area.clientWidth/2);area.scrollTop=py*k-(cy??area.clientHeight/2)}
+ACT.pdfZoom=a=>pdfEscala(pfZoom+(+a.dataset.d)*.5);
+function pinchPdf(area){let d0=0,z0=1;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  area.addEventListener('touchstart',e=>{if(e.touches.length===2){d0=dist(e.touches);z0=pfZoom}},{passive:true});
+  area.addEventListener('touchmove',e=>{if(e.touches.length===2&&d0){e.preventDefault();const r=area.getBoundingClientRect();const cx=(e.touches[0].clientX+e.touches[1].clientX)/2-r.left,cy=(e.touches[0].clientY+e.touches[1].clientY)/2-r.top;pdfEscala(z0*dist(e.touches)/d0,cx,cy)}},{passive:false});
+  area.addEventListener('touchend',e=>{if(e.touches.length<2)d0=0},{passive:true});
+  area.addEventListener('dblclick',e=>{const r=area.getBoundingClientRect();pdfEscala(pfZoom>1?1:2.5,e.clientX-r.left,e.clientY-r.top)})}
+addEventListener('hashchange',cerrarPdfFull);
 ACT.recCompartir=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
   const img=/^image\//.test(r.mime);const bb=img?await conMarca(b,r).catch(()=>b):b;const f=new File([bb],img?nombreConMarca(r):r.nombre,{type:bb.type||r.mime});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Comprobante'})}catch(e){}}else{descargar(bb,f.name);toast('Este navegador no permite compartir archivos: se descargó.')}};
 
@@ -780,7 +802,8 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
     <li>↩️ <b>Anular un pago</b> hecho por error, desde el Historial de la cuenta (con Deshacer).</li>
-    <li>📎 <b>Varios comprobantes</b> a la vez, desde Compartir o la galería.</li></ul></details>
+    <li>📎 <b>Varios comprobantes</b> a la vez, desde Compartir o la galería.</li>
+    <li>📄 <b>Comprobantes PDF</b>: se ven en la app y se abren en pantalla completa con zoom.</li></ul></details>
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};

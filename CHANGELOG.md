@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.6.0 arreglo 3 · 16/12/2026
+- "Abrir PDF en pantalla completa" no hacía nada en el APK. Ahora abre un visor propio a pantalla completa dentro de la app: todas las páginas (hasta 30), botones − / ＋, pellizcar o doble toque para zoom, ✕ o el botón Atrás para cerrar.
+- Se quitó la franja negra vacía bajo el PDF: el cuadro ahora mide lo que mide el comprobante.
+
 ## 2.6.0 arreglo 2 · 15/12/2026
 - Comprobantes en PDF: ya no salen en blanco (el visor de Android no muestra PDF dentro de la app). Ahora se dibujan con pdf.js (de Mozilla, licencia Apache 2.0, incluido en la app): miniatura con la primera página y vista en grande con todas las páginas (hasta 15), a buena resolución y con zoom. Descargar y Compartir siguen entregando el PDF original.
 
