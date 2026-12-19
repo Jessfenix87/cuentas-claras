@@ -26,7 +26,10 @@ function Notificacion(titulo,o){o=o||{};enviarAviso(titulo,o.body||'',o.tag,o.da
 Notificacion.permission='default';
 Notificacion.requestPermission=async()=>{try{const r=await P.LocalNotifications.requestPermissions();Notificacion.permission=r.display==='granted'?'granted':r.display==='denied'?'denied':'default'}catch(e){}return Notificacion.permission};
 window.Notification=Notificacion;
-P.LocalNotifications.checkPermissions().then(r=>{Notificacion.permission=r.display==='granted'?'granted':r.display==='denied'?'denied':'default'}).catch(()=>{});
+/* el permiso se conoce un instante después de abrir: apenas se sabe, se programan los recordatorios.
+   Antes la primera revisión llegaba antes del permiso y la siguiente a los 60 s: si cerrabas la app antes, no quedaba nada programado. */
+P.LocalNotifications.checkPermissions().then(r=>{Notificacion.permission=r.display==='granted'?'granted':r.display==='denied'?'denied':'default';
+  if(Notificacion.permission==='granted')setTimeout(()=>{try{revisarRecordatorios()}catch(e){}},300)}).catch(()=>{});
 /* alarmas exactas (Android 12+): si están permitidas, los recordatorios suenan a la hora; si no, se programan
    "aproximadas" en vez de abrir cada vez la pantalla de Ajustes de Android (lo que hacía el plugin) */
 let exacta=null;
@@ -52,13 +55,15 @@ const registrarPush=(forzar)=>{if(!conPush||!enNube()||Notificacion.permission!=
   const otroOn=CFG.notifOtro!==false,edOn=CFG.notifEdit!==false;if(store.get('cc-push-otro')!==otroOn||store.get('cc-push-ed')!==edOn){store.set('cc-push-otro',otroOn);store.set('cc-push-ed',edOn);forzar=true}
   if(!forzar&&Date.now()-(+store.get('cc-push-reg')||0)<12*3600e3)return;P.PushNotifications.register().catch(()=>{})};
 /* estado de los avisos con la app cerrada, para Ajustes › Notificaciones */
-window.estadoAvisosApk=async()=>({apk:true,push:conPush,permiso:Notificacion.permission,exacta:await revisarExacta(),cerebro:store.get('cc-push-on'),registro:+store.get('cc-push-reg')||0,celulares:store.get('cc-push-cel')});
+window.estadoAvisosApk=async()=>({apk:true,push:conPush,permiso:Notificacion.permission,exacta:await revisarExacta(),cerebro:store.get('cc-push-on'),registro:+store.get('cc-push-reg')||0,celulares:store.get('cc-push-cel'),programados:(store.get('cc-rec-ids')||[]).length,prox:store.get('cc-rec-prox')});
 window.permitirAlarmasExactas=async()=>{try{await P.LocalNotifications.changeExactNotificationSetting();await revisarExacta();firmaRec='';revisarRecordatorios()}catch(e){}return exacta};
 window.registrarPushYa=()=>registrarPush(true);
 const pedirPermiso=Notificacion.requestPermission;
 Notificacion.requestPermission=async()=>{const p=await pedirPermiso();if(p==='granted')setTimeout(()=>registrarPush(true),500);return p};
 setTimeout(()=>registrarPush(),4000);setInterval(()=>registrarPush(),60e3);
 oir(P.App,'resume',()=>registrarPush());
+/* al salir de la app se dejan programados los recordatorios con lo último (por si algo cambió mientras la usabas) */
+oir(P.App,'pause',()=>{try{revisarRecordatorios()}catch(e){}});
 
 /* recordatorios de fechas: se dejan programados en Android, así suenan con la app cerrada */
 let firmaRec='';
@@ -80,6 +85,7 @@ window.revisarRecordatorios=async()=>{try{
   const antes=store.get('cc-rec-ids')||[];if(antes.length)await P.LocalNotifications.cancel({notifications:antes.map(id=>({id}))}).catch(()=>{});
   if(lista.length){await canal;await P.LocalNotifications.schedule({notifications:lista.map(n=>conExacta({id:n.id,title:n.titulo,body:n.cuerpo,schedule:{at:new Date(n.at),allowWhileIdle:true},extra:{go:n.go},channelId:CANAL,smallIcon:'ic_stat_cc',iconColor:VERDE},true))})}
   lista.forEach(n=>{env[n.k]=env[n.k]||Date.now()});podarRecEnv(env);store.set('cc-rec-env',env);store.set('cc-rec-ids',lista.map(n=>n.id));
+  const prox=lista.filter(n=>n.at>ahora).sort((a,b)=>a.at-b.at)[0];store.set('cc-rec-prox',prox?{at:prox.at,t:prox.titulo}:null);
 }catch(e){}};
 
 /* ---------- huella del teléfono (en vez de la del navegador) ---------- */
@@ -168,12 +174,14 @@ async function buscarActualizacion(){try{
   const uri=(await P.Filesystem.getUri({path:dir,directory:'DATA'})).uri;
   store.set('cc-upd-p',uri.replace(/^file:\/\//,''));store.set('cc-upd-s',sc);store.set('cc-upd-v',mv[1]+(ma&&+ma[1]?' arreglo '+ma[1]:''));
   /* ya no hay que cerrar y volver a abrir: se instala sola apenas sales de la app (o ya, si la app está en segundo plano) */
-  if(document.hidden)aplicarActualizacion();
+  if(document.hidden||pantallaTranquila()){if(!document.hidden)try{toast('Actualizando a la versión '+store.get('cc-upd-v')+'…',4000)}catch(e){}setTimeout(()=>aplicarActualizacion(document.hidden),document.hidden?0:1500)}
   else try{toast('Versión '+store.get('cc-upd-v')+' lista: se instala sola cuando salgas de la app',9000,{texto:'Actualizar ya',fn:()=>aplicarActualizacion()})}catch(e){aviso('Versión '+store.get('cc-upd-v')+' lista: se instala sola cuando salgas de la app')}
 }catch(e){}}
 /* cambia a la versión descargada: la app se recarga sola. Si pasa en segundo plano, al volver la encuentras actualizada
    (y el PIN o la huella se piden igual que siempre, según cuánto tiempo estuviste afuera). */
 let aplicando=false;
+/* sin formularios a medio llenar, hojas abiertas ni la guía: se puede recargar sin que pierdas nada */
+const pantallaTranquila=()=>!document.querySelector('.sheet,#pdfFull,.guia,#lock:not([hidden]),#splash')&&/^(#(inicio|calendario|resumen|avisos|menu)?)?$/.test(location.hash.split('/')[0]);
 function aplicarActualizacion(fuera){const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');if(aplicando||!(sc>ACTUAL&&p))return;const oculto=fuera||document.hidden;
   if(document.querySelector('.sheet,#pdfFull,.guia')&&!oculto)return; /* no interrumpir algo abierto: espera a que salgas */
   if(/^#(nueva|pagar|elegir|subir|importar)/.test(location.hash))return; /* un formulario a medio llenar no se pierde: espera */
