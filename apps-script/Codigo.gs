@@ -1,6 +1,6 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.7.0 (la IA dice por qué no responde: sin llave, cupo del día o error; prueba de la IA desde la app)
+ * Versión 2.7.1 (prueba de avisos push desde la app; la IA dice por qué no responde y se prueba desde la app)
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
@@ -9,7 +9,7 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.7.0';
+const VERSION = '2.7.1';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
@@ -66,7 +66,7 @@ function fallo(codigo) { const e = new Error(codigo); e.codigo = codigo; return 
 const ACCIONES = {
   estado: () => ({ version: VERSION }),
   registrar, entrar, unirse, recuperar, restablecer,
-  sync, subirRecibo, bajarRecibo, ia, registrarPush
+  sync, subirRecibo, bajarRecibo, ia, registrarPush, pushPrueba
 };
 
 /* ====================== HOJAS ====================== */
@@ -241,7 +241,17 @@ function registrarPush(q) {
   lista = lista.filter(x => x.t !== token);
   lista.unshift({ t: token, on: q.activo !== false, ed: q.ediciones !== false, f: Date.now() });
   r.sh.getRange(r.fila, COL_PUSH).setValue(JSON.stringify(lista.slice(0, 3)));
-  return { push: !!PROP.getProperty('FCM_CUENTA') };
+  return { push: !!PROP.getProperty('FCM_CUENTA'), celulares: Math.min(3, lista.length) };
+}
+/* "Probar aviso con la app cerrada" (Ajustes › Notificaciones): manda un push a TUS celulares registrados.
+ * Dice si falta FCM_CUENTA, si este celular no se ha registrado o qué respondió Firebase. */
+function pushPrueba(q) {
+  const u = autenticar(q); const r = buscarUsuario(u.correo); if (!r) throw fallo('sesion');
+  let lista = []; try { lista = JSON.parse(r.sh.getRange(r.fila, COL_PUSH).getValue() || '[]'); } catch (e) { }
+  if (!PROP.getProperty('FCM_CUENTA')) return { fcm: false, celulares: lista.length };
+  const codigos = []; const quedan = lista.filter(x => { const c = enviarFCM(x.t, 'Cuentas Claras', 'Prueba: así te llegan los avisos con la app cerrada ✓', '#avisos'); codigos.push(c); return c !== 'borrar'; });
+  if (quedan.length !== lista.length) r.sh.getRange(r.fila, COL_PUSH).setValue(JSON.stringify(quedan));
+  return { fcm: true, celulares: lista.length, enviados: codigos.filter(c => c === 200).length, codigos: codigos.map(String) };
 }
 function pushAviso(u, a, h) {
   if (!PROP.getProperty('FCM_CUENTA')) return;

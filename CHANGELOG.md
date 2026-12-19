@@ -6,6 +6,13 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.7.0 arreglo 1 · 19/12/2026
+- **Avisos con la app cerrada**: Ajustes › Notificaciones muestra qué funciona y qué falta (permiso, Firebase en el Cerebro, alarmas exactas) y trae **Probar aviso con la app cerrada**.
+- APK: la app ya no abre cada vez la pantalla "Alarmas y recordatorios" de Android; si no están permitidas, los recordatorios se programan aproximados y hay un botón Permitir.
+- APK: los recordatorios (3 días, 1 día, el día, vencida) se programan apenas abres la app y al salir. Antes la primera revisión llegaba antes del permiso y la siguiente al minuto: si cerrabas la app antes, no quedaba nada programado y no sonaba nada con la app cerrada. Notificaciones muestra cuántos hay programados y el próximo.
+- APK: una versión nueva se instala apenas se descarga si estás en una pantalla tranquila (Inicio, Calendario, Resumen, Avisos o Menú), sin tener que salir ni reabrir; si estás llenando algo, espera a que salgas.
+- Cerebro 2.7.1: acción pushPrueba (manda un push de prueba a tus celulares) y registrarPush dice cuántos celulares tienes.
+
 ## 2.7.0 · 19/12/2026
 - **Privacidad de "Solo mía"**: los pagos de una cuenta "Solo mía" ya no se ven en el perfil de la otra persona (al tocar su foto), ni en sus Avisos, ni al descargar recibos o la copia de seguridad. Tampoco se puede abrir esa cuenta o su comprobante por un enlace.
 - **Sin parpadeo**: la sincronización de cada minuto volvía a dibujar toda la pantalla y repetía las animaciones de entrada. Ahora solo cambia lo que cambió y las fotos no se recargan.
