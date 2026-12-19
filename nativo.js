@@ -56,18 +56,20 @@ window.revisarRecordatorios=async()=>{try{
   if(!DB||Notificacion.permission!=='granted')return;
   const ahora=Date.now(),hoy=hoyISO(),env=store.get('cc-rec-env')||{},lista=[];
   if(CFG.notifRec)vivos('cuentas').forEach(c=>{if(!c.limite)return;if(!c.compartida&&c.duenio!==yo().id)return;const x=calc(c);if(x.completo)return;
-    const r=c.recordar||{},f=x.falta[yo().id],cuerpo=(f?'Te faltan '+fmt(f):'Valor '+fmt(c.valor))+' · pagar hasta '+fDia(c.limite);
+    const r=recordarDe(c),f=x.falta[yo().id],cuerpo=(f?'Te faltan '+fmt(f):'Valor '+fmt(c.valor))+' · pagar hasta '+fDia(c.limite);
     const en=d=>{const t=new Date(c.limite+'T00:00:00');t.setDate(t.getDate()+d);t.setHours(CFG.hora,0,0,0);return t};
     const poner=(d,clave,titulo)=>{const t=en(d),dia=t.toISOString().slice(0,10),k=c.id+':'+clave+(clave==='vence'?':'+dia:'');
       let at=+t;if(at<=ahora){if(dias(hoy,c.limite)!==-d||new Date().getHours()>=21||env[k])return;at=ahora+5000}
       lista.push({id:num(k),k,titulo,cuerpo,at,go:'#detalle/'+c.id})};
-    if(r.d3)poner(-3,'d3','Faltan 3 días para pagar '+c.nombre);
-    if(r.dia)poner(0,'dia','Hoy vence '+c.nombre);
-    if(r.vence)for(let d=1;d<=5;d++)poner(d,'vence',c.nombre+' está vencida')});
+    if(r.d3)poner(-3,'d3',textoRecordatorio(c,'d3'));
+    if(r.d1)poner(-1,'d1',textoRecordatorio(c,'d1'));
+    if(r.dia)poner(0,'dia',textoRecordatorio(c,'dia'));
+    /* vencida: a los 1, 3 y 7 días y luego cada semana, sin llenar el celular de avisos */
+    if(r.vence)VENCIDA_DIAS.forEach(d=>poner(d,'vence',textoRecordatorio(c,'vence',d)))});
   const firma=JSON.stringify(lista.map(n=>[n.id,n.at,n.cuerpo]));if(firma===firmaRec)return;firmaRec=firma;
   const antes=store.get('cc-rec-ids')||[];if(antes.length)await P.LocalNotifications.cancel({notifications:antes.map(id=>({id}))}).catch(()=>{});
   if(lista.length){await canal;await P.LocalNotifications.schedule({notifications:lista.map(n=>({id:n.id,title:n.titulo,body:n.cuerpo,schedule:{at:new Date(n.at),allowWhileIdle:true},extra:{go:n.go},channelId:CANAL,smallIcon:'ic_stat_cc',iconColor:VERDE}))})}
-  lista.forEach(n=>{env[n.k]=1});store.set('cc-rec-env',env);store.set('cc-rec-ids',lista.map(n=>n.id));
+  lista.forEach(n=>{env[n.k]=env[n.k]||Date.now()});podarRecEnv(env);store.set('cc-rec-env',env);store.set('cc-rec-ids',lista.map(n=>n.id));
 }catch(e){}};
 
 /* ---------- huella del teléfono (en vez de la del navegador) ---------- */
@@ -155,8 +157,19 @@ async function buscarActualizacion(){try{
   for(const a of archivos)await P.Filesystem.writeFile(Object.assign({directory:'DATA',recursive:true},a));
   const uri=(await P.Filesystem.getUri({path:dir,directory:'DATA'})).uri;
   store.set('cc-upd-p',uri.replace(/^file:\/\//,''));store.set('cc-upd-s',sc);store.set('cc-upd-v',mv[1]+(ma&&+ma[1]?' arreglo '+ma[1]:''));
-  aviso('Versión '+store.get('cc-upd-v')+' descargada: se aplica al volver a abrir la app');
+  /* ya no hay que cerrar y volver a abrir: se instala sola apenas sales de la app (o ya, si la app está en segundo plano) */
+  if(document.hidden)aplicarActualizacion();
+  else try{toast('Versión '+store.get('cc-upd-v')+' lista: se instala sola cuando salgas de la app',9000,{texto:'Actualizar ya',fn:()=>aplicarActualizacion()})}catch(e){aviso('Versión '+store.get('cc-upd-v')+' lista: se instala sola cuando salgas de la app')}
 }catch(e){}}
+/* cambia a la versión descargada: la app se recarga sola. Si pasa en segundo plano, al volver la encuentras actualizada
+   (y el PIN o la huella se piden igual que siempre, según cuánto tiempo estuviste afuera). */
+let aplicando=false;
+function aplicarActualizacion(fuera){const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');if(aplicando||!(sc>ACTUAL&&p))return;const oculto=fuera||document.hidden;
+  if(document.querySelector('.sheet,#pdfFull,.guia')&&!oculto)return; /* no interrumpir algo abierto: espera a que salgas */
+  if(/^#(nueva|pagar|elegir|subir|importar)/.test(location.hash))return; /* un formulario a medio llenar no se pierde: espera */
+  aplicando=true;if(oculto)try{sessionStorage.setItem('cc-oculto',String(Date.now()))}catch(e){}
+  window.pedirHuella=()=>new Promise(()=>{});
+  P.WebView.setServerBasePath({path:p}).then(()=>P.WebView.persistServerBasePath()).catch(()=>{aplicando=false})}
 /* al abrir: si hay una versión descargada más nueva que esta, se usa (la app se recarga una vez, sin pedir la huella dos veces) */
 {const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');
  if(sc>ACTUAL&&p){window.pedirHuella=()=>new Promise(()=>{});document.documentElement.style.visibility='hidden';
@@ -164,5 +177,8 @@ async function buscarActualizacion(){try{
  else{setTimeout(buscarActualizacion,8000);
    /* borra versiones descargadas que ya no se usan */
    setTimeout(()=>{P.Filesystem.readdir({path:'web',directory:'DATA'}).then(r=>{for(const f of r.files||[]){const n=+(f.name||f);if(n&&n!==ACTUAL&&n!==(+store.get('cc-upd-s')||0))P.Filesystem.rmdir({path:'web/'+n,directory:'DATA',recursive:true}).catch(()=>{})}}).catch(()=>{})},20000);
-   oir(P.App,'resume',()=>{if(Date.now()-(+store.get('cc-upd-visto')||0)>6*3600e3)buscarActualizacion()})}}
+   /* revisa seguido (al volver a la app si pasaron 30 min y cada 2 horas con la app abierta) e instala al salir */
+   oir(P.App,'resume',()=>{if(Date.now()-(+store.get('cc-upd-visto')||0)>30*60e3)buscarActualizacion()});
+   oir(P.App,'pause',()=>{try{sessionStorage.setItem('cc-oculto',String(Date.now()))}catch(e){}aplicarActualizacion(true)});
+   setInterval(()=>{if(Date.now()-(+store.get('cc-upd-visto')||0)>2*3600e3)buscarActualizacion()},10*60e3)}}
 })()}

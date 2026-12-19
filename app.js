@@ -39,7 +39,7 @@ function lateral(v){const n=avisosNuevos();const it=(h,ic,l,k)=>`<a href="${h}" 
   <div class="lado-fondo" data-act="ladoCerrar" ${ladoAbierto?'':'hidden'}></div>
   <nav class="lado ${ladoAbierto?'on':''}" aria-label="Secciones"><b class="lado-t">Ir a</b>
    ${it('#inicio',I.home,'Inicio','inicio')}${it('#calendario',I.cal,'Calendario','calendario')}${it('#resumen',I.res,'Resumen','resumen')}${it('#avisos',I.bell,'Avisos','avisos')}
-   <hr>${it('#pagar','<span class="lado-i">$</span>','Registrar pago','pagar')}${it('#nueva','<span class="lado-i">+</span>','Nueva cuenta','nueva')}${it('#menu',I.gear,'Menú','menu')}</nav>`}
+   <hr>${it('#pagar','<span class="lado-i">$</span>','Registrar pago','pagar')}${it('#subir','<span class="lado-i">📎</span>','Subir comprobante','subir')}${it('#nueva','<span class="lado-i">+</span>','Nueva cuenta','nueva')}${it('#menu',I.gear,'Menú','menu')}</nav>`}
 /* ---------- invitación con QR ---------- */
 function linkInvitacion(){return location.origin+location.pathname+'?invitar='+encodeURIComponent(DB.hogar.codigo)}
 function qrSvg(txt){try{const q=qrcode(0,'M');q.addData(txt);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){return''}}
@@ -61,10 +61,14 @@ const avatar=(pid,cls='')=>`<span class="av ${dotCls(pid)} ${cls}">${avIn(pid)}<
 function descargar(blob,nombre){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 function pedirArchivos(accept,capture){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept=accept;if(capture)i.capture='environment';else i.multiple=true;i.onchange=()=>ok([...(i.files||[])]);i.click()})}
 function pedirArchivo(accept,capture){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept=accept;if(capture)i.capture='environment';i.onchange=()=>ok(i.files&&i.files[0]);i.click()})}
-function visibles(){return vivos('cuentas').filter(c=>c.compartida||c.duenio===yo().id||SES.local)}
+/* privacidad: una cuenta "Solo mía" de la otra persona no se ve aquí (ni ella, ni sus pagos, recibos o avisos) */
+const puedoVer=c=>!!c&&(c.compartida||c.duenio===yo().id||!!SES.local);
+const pagoVisible=p=>{const c=porId('cuentas',p.cuentaId);return!c||puedoVer(c)};
+function visibles(){return vivos('cuentas').filter(puedoVer)}
 /* un aviso se ve si no lo ocultaste y su cuenta no fue eliminada (al Deshacer la cuenta, vuelven) */
 const deCuentaBorrada=a=>{if(!a.cuentaId)return false;const c=porId('cuentas',a.cuentaId);return!!(c&&c.borrado)};
-function avisosVisibles(){const me=yo().id;return vivos('avisos').filter(a=>(!a.privado||a.pid===me)&&!(a.ocultos||[]).includes(me)&&!deCuentaBorrada(a))}
+function avisosVisibles(){const me=yo().id;return vivos('avisos').filter(a=>(!a.privado||a.pid===me)&&!(a.ocultos||[]).includes(me)&&!deCuentaBorrada(a)&&avisoDeCuentaVisible(a))}
+function avisoDeCuentaVisible(a){if(!a.cuentaId)return true;const c=porId('cuentas',a.cuentaId);return!c||puedoVer(c)}
 function avisosNuevos(){if(!DB)return 0;return avisosVisibles().filter(a=>a.pid!==yo().id&&!a.privado&&!LEIDOS[a.id]).length}
 
 /* indicador de sincronización (como la señal del celular): ✓ todo en la nube · ⏳ N por subir · nube tachada sin internet */
@@ -83,7 +87,9 @@ function ir(h){if(location.hash===h)render();else location.hash=h}
 /* cambia de pantalla sin dejar la anterior en el historial (la flecha vuelve a donde venías) */
 function irSin(h){if(location.hash===h)render();else{CAMINO.pop();CAMINO.push(h);caminoSaltar=true;location.replace(location.pathname+location.search+h)}}
 window.addEventListener('hashchange',()=>render());
-function render(){
+/* las animaciones de entrada (#app.anim) se quitan al terminar: si no, cada refresco de la sincronización las repetía y la pantalla parpadeaba */
+let ultimoHtml='',animTimer=0,enRefresco=false;
+function render({suave}={}){
   aplicarTema();
   let {v,arg}=rutaActual();
   const entrada=['bienvenida','entrar','crear','invitado'];
@@ -92,11 +98,25 @@ function render(){
   else if(entrada.includes(v)||!v||!VISTAS[v])v='inicio';
   const clave=v+'/'+arg;let anim='';if(clave!==vistaActual){const TAB=['inicio','calendario','resumen','avisos'];const va=(vistaActual||'').split('/')[0];
     anim=TAB.includes(v)&&TAB.includes(va)?(TAB.indexOf(v)>TAB.indexOf(va)?'izq':'der'):(navAtras?'atras':'adelante');navAtras=false;F={};vistaActual=clave;window.scrollTo(0,0)}
-  const html=VISTAS[v](arg);$('#app').innerHTML=html+(SES&&DB&&CFG.accesoListo&&!entrada.includes(v)&&v!=='acceso'?lateral(v):'');
-  if(anim){const ap=$('#app');ap.dataset.anim=anim;ap.classList.remove('anim');void ap.offsetWidth;ap.classList.add('anim')}
+  const html=VISTAS[v](arg)+(SES&&DB&&CFG.accesoListo&&!entrada.includes(v)&&v!=='acceso'?lateral(v):'');const ap=$('#app');
+  /* refresco suave (sincronización en segundo plano): solo se tocan los pedazos que cambiaron, sin repetir animaciones ni recargar fotos */
+  if(suave&&!anim){if(html===ultimoHtml)return;morph(ap,html);ultimoHtml=html;enRefresco=true;try{const post=POST[v];if(post)post(arg)}finally{enRefresco=false}return}
+  ap.innerHTML=html;ultimoHtml=html;
+  if(anim){ap.dataset.anim=anim;ap.classList.remove('anim');void ap.offsetWidth;ap.classList.add('anim');clearTimeout(animTimer);animTimer=setTimeout(()=>ap.classList.remove('anim'),800)}
   const post=POST[v];if(post)post(arg);
   document.title=(v==='inicio'?'':cap(v)+' · ')+'Cuentas Claras';}
-function refrescar(){if(swipeAbierto)return;const {v}=rutaActual();if(['nueva','pagar','elegir','importar','ajustes','entrar','crear','invitado','acceso'].includes(v))return;const y=window.scrollY;render();window.scrollTo(0,y)}
+function refrescar(){if(swipeAbierto||document.querySelector('.guia'))return;const {v}=rutaActual();if(['nueva','pagar','elegir','subir','importar','ajustes','entrar','crear','invitado','acceso','recibo'].includes(v))return;render({suave:true})}
+/* cambia el DOM actual por el nuevo nodo por nodo: lo que no cambió se queda quieto (sin parpadeo) */
+function morph(el,html){const t=document.createElement(el.tagName);t.innerHTML=html;morphHijos(el,t)}
+function morphHijos(a,b){const ak=[...a.childNodes],bk=[...b.childNodes];
+  for(let i=0;i<Math.max(ak.length,bk.length);i++){const x=ak[i],y=bk[i];if(!x)a.appendChild(y);else if(!y)x.remove();else morphNodo(x,y)}}
+function morphNodo(x,y){if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName){x.replaceWith(y);return}
+  if(x.nodeType!==1){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;return}
+  if(x.__miniatura&&x.getAttribute('data-thumb')===y.getAttribute('data-thumb'))return; /* miniatura ya dibujada */
+  for(const at of [...x.attributes])if(!y.hasAttribute(at.name))x.removeAttribute(at.name);
+  for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);
+  if(x.nodeName==='INPUT'||x.nodeName==='TEXTAREA'||x.nodeName==='SELECT'){if(document.activeElement!==x&&x.value!==y.value&&x.type!=='file')x.value=y.value;return}
+  morphHijos(x,y)}
 function aplicarTema(){const t=CFG.tema==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):CFG.tema==='oscuro'?'dark':'light';document.documentElement.dataset.theme=t;document.documentElement.style.setProperty('--fs',CFG.letra+'px');const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='dark'?'#0F2E24':'#17604A'}
 
 /* ---------- eventos (delegados) ---------- */
@@ -251,14 +271,26 @@ function bloquear(){
     $('#lkD').innerHTML=[0,1,2,3].map(i=>`<i class="${i<pinBuf.length?'f':''}"></i>`).join('');
     if(pinBuf.length===4){const ok=await hashClave(pinBuf,CFG.sal)===CFG.pin;if(ok)desbloquear();else{intentos++;pinBuf='';$('#lkM').textContent=intentos>=5?'Demasiados intentos: entra con tu correo.':'PIN incorrecto';$('#lkD').innerHTML='<i></i>'.repeat(4);if(intentos>=5)entrarConCorreo()}}};
   if(CFG.huella){const ir=()=>{if($('#splash')){setTimeout(ir,250);return}if(!$('#lock').hidden&&document.visibilityState==='visible')pedirHuella().then(desbloquear).catch(()=>{})};setTimeout(ir,300)}}
-function desbloquear(){sessionStorage.setItem('cc-ok','1');intentos=0;$('#lock').hidden=true;$('#lock').innerHTML='';sincronizar()}
+/* desbloquear con transición: el candado se agranda y se desvanece mientras la app aparece (sin corte brusco) */
+function desbloquear(){sessionStorage.setItem('cc-ok','1');intentos=0;const L=$('#lock');if(L.classList.contains('sale'))return;
+  const fin=()=>{L.hidden=true;L.innerHTML='';L.classList.remove('sale');document.getElementById('app').classList.remove('entra')};
+  const ap=document.getElementById('app');ap.classList.remove('entra');void ap.offsetWidth;ap.classList.add('entra');
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)fin();else{L.classList.add('sale');setTimeout(fin,460)}
+  sincronizar()}
 function entrarConCorreo(){const s=hoja(`<h3>Entrar con tu correo</h3><p class="hint">${esc(SES.correo)}</p><label class="l" for="ecPw">Contraseña</label><input class="in" id="ecPw" type="password" autocomplete="current-password"><button class="btn p" id="ecOk">Entrar</button><button class="btn o" data-act="cerrarHoja">Cancelar</button>`);
   s.style.zIndex=70;s.querySelector('#ecOk').onclick=async()=>{const pw=s.querySelector('#ecPw').value;
     try{if(SES.local){const loc=store.get('cc-local-cuenta');if(!loc||await hashClave(pw,loc.sal)!==loc.hash)return toast('La contraseña no coincide.')}
       else{const j=await api('entrar',{correo:SES.correo,clave:pw});SES.token=j.token;store.set('cc-ses',SES)}
       cerrarHoja();desbloquear()}catch(e){toast(errorTexto(e))}}}
-let ocultoDesde=0;
-document.addEventListener('visibilitychange',()=>{if(document.hidden){ocultoDesde=Date.now()}else{if(ocultoDesde&&Date.now()-ocultoDesde>3*60e3){sessionStorage.removeItem('cc-ok');bloquear()}sincronizar();revisarRecordatorios()}});
+/* si la app se recargó en segundo plano (actualización), cuenta desde que saliste: el PIN se pide igual que siempre */
+let ocultoDesde=document.hidden?(+sessionStorage.getItem('cc-oculto')||Date.now()):0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){ocultoDesde=Date.now();try{sessionStorage.setItem('cc-oculto',String(ocultoDesde))}catch(e){}if(webNueva)location.reload()}else{if(ocultoDesde&&Date.now()-ocultoDesde>3*60e3){sessionStorage.removeItem('cc-ok');bloquear()}try{sessionStorage.removeItem('cc-oculto')}catch(e){}sincronizar();revisarRecordatorios();revisarVersionWeb()}});
+/* app web (navegador): si se publicó una versión nueva, se recarga sola la próxima vez que salgas de la app */
+let webNueva=false,webVisto=0;
+async function revisarVersionWeb(){if(typeof NATIVO!=='undefined'&&NATIVO||webNueva||!navigator.onLine||Date.now()-webVisto<30*60e3)return;webVisto=Date.now();
+  try{const t=await(await fetch('core.js?t='+Date.now(),{cache:'no-store'})).text();const mv=t.match(/const VERSION\s*=\s*'([\d.]+)'\s*,\s*ARREGLO\s*=\s*(\d+)/);if(!mv)return;
+    const pt=(v,a)=>{const p=String(v).split('.').map(n=>+n||0);return((p[0]*100+(p[1]||0))*100+(p[2]||0))*100+(+a||0)};
+    if(pt(mv[1],mv[2])>pt(VERSION,ARREGLO)){webNueva=true;toast('Hay una versión nueva: se instala sola cuando salgas de la app',8000,{texto:'Actualizar ya',fn:()=>location.reload()})}}catch(e){}}
 
 /* =================== INICIO =================== */
 VISTAS.inicio=()=>{
@@ -266,7 +298,9 @@ VISTAS.inicio=()=>{
   let cs=visibles().filter(c=>{const m=ym(c.limite||c.corte||hoyISO());if(m===mes)return true;if(mes===hoyM&&m<mes)return!calc(c).completo;return false});
   const xs=new Map(cs.map(c=>[c.id,calc(c)]));
   const n={pend:0,ac:0,pag:0};cs.forEach(c=>{const k=xs.get(c.id).k;if(k==='pagado')n.pag++;else{n.pend++;if(k==='acerca')n.ac++}});
-  let list=cs.filter(c=>tab==='todas'||(tab==='comp'?c.compartida:!c.compartida));
+  /* tocar un cuadro (Pendientes, Se acercan, Pagadas) deja solo esas cuentas; tocarlo otra vez las muestra todas */
+  const est=F.est||'',okEst=k=>!est||(est==='pag'?k==='pagado':est==='ac'?k==='acerca':k!=='pagado');
+  let list=cs.filter(c=>(tab==='todas'||(tab==='comp'?c.compartida:!c.compartida))&&okEst(xs.get(c.id).k));
   const ordK={vencida:0,acerca:1,pendiente:2,pagado:3};
   list.sort((a,b)=>(qui?0:ordK[xs.get(a.id).k]-ordK[xs.get(b.id).k])||String(a.limite).localeCompare(String(b.limite)));
   const qcfg=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};
@@ -275,11 +309,11 @@ VISTAS.inicio=()=>{
   const tarjeta=c=>{const x=xs.get(c.id);return`<div class="recw"><button class="recdel" data-act="borrarCuentaSw" data-id="${c.id}" tabindex="-1">Eliminar</button><button class="bill" data-go="#detalle/${c.id}" data-swipe="${c.id}" data-swdel="borrarCuentaSw" aria-label="${esc(c.nombre)}. Desliza a la izquierda para eliminar"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${esc(subLinea(c,x))}</span></span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button></div>`};
   if(qui){['q1','q2','mes'].forEach(q=>{const g=list.filter(c=>quincenaDe(c)===q);if(!g.length)return;html+=`<div class="ghead"><b>${nombresQ[q]}</b><span class="small">Total ${fmt(g.reduce((t,c)=>t+c.valor,0))}</span></div>`+g.map(tarjeta).join('')})}
   else html=list.map(tarjeta).join('');
-  if(!list.length)html=`<div class="empty">${cs.length?'No hay cuentas en este filtro.':'Aún no hay cuentas en '+ymNombre(mes)+'.<br>Toca <b>+</b> para agregar la primera.'}</div>`;
+  if(!list.length)html=`<div class="empty">${cs.length?(est?'No hay cuentas '+({pend:'pendientes',ac:'que se acerquen',pag:'pagadas'})[est]+' aquí.<br><button class="lnk" data-act="filtroEst" data-k="'+est+'">Ver todas</button>':'No hay cuentas en este filtro.'):'Aún no hay cuentas en '+ymNombre(mes)+'.<br>Toca <b>+</b> para agregar la primera.'}</div>`;
   const ps=personas();
   return`<div class="top"><div class="line"><div><span style="font-size:.82rem;opacity:.85">Hola,</span><h1 style="margin:0;font-size:1.4rem">${esc(yo().nombre)}</h1></div>
    <div style="display:flex;align-items:center;gap:2px">${indSync()}${ps.map((p,i)=>`<a class="ib" href="#persona/${p.id}" aria-label="Ver lo que pagó ${esc(p.nombre)}"><span class="av ${i===0?'avJ':'avB'}">${avIn(p.id)}</span></a>`).join('')}<a class="ib" href="#menu" aria-label="Menú" style="color:#fff">${I.gear}</a></div></div>
-   <div class="stats"><div><span>Pendientes</span><b>${n.pend}</b></div><div><span>Se acercan</span><b>${n.ac}</b></div><div><span>Pagadas</span><b>${n.pag}</b></div></div></div>
+   <div class="stats" role="group" aria-label="Filtrar por estado">${[['pend','Pendientes',n.pend],['ac','Se acercan',n.ac],['pag','Pagadas',n.pag]].map(([k,l,v])=>`<button type="button" class="${est===k?'on':''}" data-act="filtroEst" data-k="${k}" aria-pressed="${est===k}"><span>${l}</span><b>${v}</b>${est===k?'<i aria-hidden="true">✕</i>':''}</button>`).join('')}</div></div>
   <main>${bannerRespaldo()}
    <div class="line" style="margin:-4px 0 -6px"><button class="ib" data-act="mes" data-d="-1" aria-label="Mes anterior">${I.back}</button><b style="font-size:.95rem">${cap(ymNombre(mes))}</b><button class="ib" data-act="mes" data-d="1" aria-label="Mes siguiente" style="transform:scaleX(-1)">${I.back}</button></div>
    <div class="segc"><button class="${qui?'':'on'}" data-act="vistaQ" data-q="0">Mensual</button><button class="${qui?'on':''}" data-act="vistaQ" data-q="1">Por quincena</button></div>
@@ -289,6 +323,7 @@ VISTAS.inicio=()=>{
 ACT.mes=a=>{F.mes=ymAdd(F.mes||ymHoy(),+a.dataset.d);render()};
 ACT.vistaQ=a=>{CFG.vistaQui=a.dataset.q==='1';saveCfg();render()};
 ACT.tab=a=>{F.tab=a.dataset.t;render()};
+ACT.filtroEst=a=>{F.est=F.est===a.dataset.k?'':a.dataset.k;render()};
 function bannerRespaldo(){if(enNube()||!vivos('cuentas').length)return'';const l=store.get('cc-lastbk');const d=l?Math.floor((Date.now()-l)/864e5):null;if(d!==null&&d<CFG.bkfreq)return'';if((store.get('cc-bksnooze')||0)>Date.now())return'';
   return`<div class="bkbar" role="status"><span style="flex:1"><b>${d===null?'Aún no tienes una copia de seguridad':'Tu última copia fue hace '+d+' días'}</b><br>Tus datos están solo en este celular.</span><button class="btn m sm" data-act="respaldo">Descargar</button><button class="ib" data-act="bkLater" aria-label="Después">✕</button></div>`}
 ACT.bkLater=()=>{store.set('cc-bksnooze',Date.now()+864e5);render()};
@@ -304,6 +339,7 @@ const DIV={mitad:'Mitad y mitad',porc:'Porcentaje',una:'La paga una persona',fij
 const esUna=c=>!!(c&&c.compartida&&c.division&&c.division.tipo==='una');
 VISTAS.detalle=id=>{
   const c=porId('cuentas',id);if(!c||c.borrado)return bar('Cuenta')+'<main><div class="empty">Esta cuenta ya no existe.</div></main>';
+  if(!puedoVer(c))return bar('Cuenta')+'<main><div class="empty">Esta cuenta es solo de '+esc(nombreDe(c.duenio))+'.</div></main>';
   const x=calc(c),ps=personas();
   let aportes='';
   if(esUna(c)){const q=c.division.quien,ot=ps.find(p=>p.id!==q);
@@ -335,8 +371,44 @@ VISTAS.detalle=id=>{
   <div class="line"><p class="sec" style="margin:0">Recibos adjuntos</p>${recs.length?`<button class="btn o sm" style="min-height:34px" data-act="bajarRecibos" data-c="${c.id}">⬇ Descargar todos (${recs.length})</button>`:''}</div><div class="recs">${recHtml}</div><p class="hint">Cada comprobante queda pegado a su pago. Para agregar uno, búscalo en el Historial.</p>
   <p class="sec">Historial</p><div class="card hist">${hist}</div>
   <button class="btn d sm" data-act="borrarCuenta" data-id="${c.id}" style="align-self:center;margin-top:8px">Eliminar esta cuenta</button></main>`};
-POST.detalle=()=>{miniaturas();deslizables();const on=document.querySelector('.cuo.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'})};
-POST.inicio=()=>deslizables();
+POST.detalle=()=>{miniaturas();deslizables();if(enRefresco)return;const on=document.querySelector('.cuo.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'})};
+POST.inicio=()=>{deslizables();if(!CFG.guiaVista&&!enRefresco)setTimeout(()=>guia({auto:true}),900)};
+/* =================== GUÍA DE USO (interactiva) ===================
+   Un recorrido con "reflector": oscurece la pantalla, ilumina una parte y explica para qué sirve.
+   Sale sola la primera vez y se repite desde Menú › Guía de uso. */
+const PASOS_GUIA=[
+ [null,'👋 ¡Hola! Te muestro la app','En un minuto ves lo principal. Puedes saltarla cuando quieras.'],
+ ['.stats','Tu mes de un vistazo','Cuántas cuentas están pendientes, cuáles se acercan y cuáles ya pagaste. <b>Toca un cuadro</b> para ver solo esas.'],
+ ['main .segc','Mes o quincena','Mira todo el mes o agrupa las cuentas por quincena.'],
+ ['main .pills','Compartidas o solo tuyas','Filtra la lista. Las cuentas <b>"Solo mía"</b> son privadas: la otra persona no las ve.'],
+ ['main .bill','Cada cuenta','Tócala para ver el detalle, <b>registrar un pago</b> o adjuntar el comprobante. Desliza ← para eliminarla.'],
+ ['.fab','Agregar una cuenta','Con <b>+</b> creas una cuenta nueva. Con la IA puedes llenarla con la foto del recibo.'],
+ ['.top a[href^="#persona"]','Lo que pagó cada uno','Toca un círculo para ver los aportes y el historial de cada persona.'],
+ ['.sync-ind','La nube','✓ es que todo está guardado. Si sale un número, son cambios esperando para subir.'],
+ ['nav.tabs','Las pestañas','Calendario con las fechas, Resumen del mes y Avisos de la otra persona.'],
+ ['.lado-tab','Todo a la mano','Esta pestaña del borde abre todas las secciones: Registrar pago, <b>Subir comprobante</b> y Menú.'],
+ [null,'📎 Comprobantes','Desde la app del banco usa <b>Compartir → Cuentas Claras</b>. Si esa app no tiene Compartir, usa <b>Subir comprobante</b>.<br><br>Esta guía queda en <b>Menú › Guía de uso</b>.']];
+function guia({auto}={}){
+  if(document.querySelector('.guia'))return;
+  if($('#splash')||!$('#lock').hidden||rutaActual().v!=='inicio'&&rutaActual().v!==''){if(auto)setTimeout(()=>{if(rutaActual().v==='inicio'||!location.hash)guia({auto})},1200);return}
+  if(auto&&CFG.guiaVista)return;CFG.guiaVista=1;saveCfg();
+  const pasos=PASOS_GUIA.filter(([sel])=>!sel||document.querySelector(sel));let i=0;
+  const g=document.createElement('div');g.className='guia';g.setAttribute('role','dialog');g.setAttribute('aria-modal','true');g.setAttribute('aria-label','Guía de uso');
+  g.innerHTML='<div class="guia-luz"></div><div class="guia-card" role="document"><span class="small guia-cont"></span><h3></h3><p></p><div class="guia-bt"><button class="lnk cerrar" data-g="fin">Saltar</button><span style="flex:1"></span><button class="btn o sm" data-g="atras">Atrás</button><button class="btn p sm" data-g="sig">Siguiente</button></div></div>';
+  document.body.appendChild(g);const luz=g.querySelector('.guia-luz'),card=g.querySelector('.guia-card');
+  const pinta=()=>{const [sel,t,x]=pasos[i];const el=sel&&document.querySelector(sel);
+    card.querySelector('h3').textContent=t;card.querySelector('p').innerHTML=x;card.querySelector('.guia-cont').textContent=(i+1)+' de '+pasos.length;
+    g.querySelector('[data-g=atras]').hidden=i===0;g.querySelector('[data-g=sig]').textContent=i===pasos.length-1?'¡Listo!':'Siguiente';
+    if(!el){luz.style.cssText='left:50%;top:40%;width:0;height:0';card.style.cssText='top:50%;transform:translateY(-50%)';card.classList.remove('arriba');return}
+    el.scrollIntoView({block:'center',behavior:'instant'});const r=el.getBoundingClientRect(),m=6;
+    luz.style.cssText=`left:${r.left-m}px;top:${r.top-m}px;width:${r.width+m*2}px;height:${r.height+m*2}px`;
+    const abajo=r.bottom+m+12,alto=card.offsetHeight||180;
+    if(abajo+alto<innerHeight-10)card.style.cssText=`top:${abajo}px`;else card.style.cssText=`top:${Math.max(10,r.top-m-12-alto)}px`};
+  const cerrar=()=>{g.classList.add('sale');setTimeout(()=>g.remove(),200);removeEventListener('resize',pinta);document.removeEventListener('keydown',tecla)};
+  const tecla=e=>{if(e.key==='Escape')cerrar();if(e.key==='ArrowRight')g.querySelector('[data-g=sig]').click();if(e.key==='ArrowLeft'&&i)g.querySelector('[data-g=atras]').click()};
+  g.onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;const k=b.dataset.g;if(k==='fin')return cerrar();if(k==='atras'){i=Math.max(0,i-1);pinta();return}if(i>=pasos.length-1)return cerrar();i++;pinta()};
+  addEventListener('resize',pinta);document.addEventListener('keydown',tecla);pinta();requestAnimationFrame(pinta);g.querySelector('[data-g=sig]').focus()}
+ACT.guiaVer=()=>{if(rutaActual().v==='inicio')guia();else{ir('#inicio');setTimeout(()=>guia(),500)}};
 /* cuentas que se repiten: aviso de la siguiente cuota y botón Terminar */
 /* todas las cuotas de la misma cuenta, para ir y volver (‹ ›) */
 function tiraCuotas(c){if(!c.serie)return'';const cs=vivos('cuentas').filter(o=>o.serie===c.serie).sort((a,b)=>a.limite.localeCompare(b.limite));if(cs.length<2)return'';
@@ -361,7 +433,7 @@ ACT.terminarSerie=async a=>{const c=porId('cuentas',a.dataset.id);if(!c)return;
   toast('Listo: '+c.nombre+' ya no se repite',6000,{texto:'Deshacer',fn:()=>{serie.forEach(o=>{o.fin=false;if(quitadas.includes(o))o.borrado=false;guardar('cuentas',o,{silencio:true})});programarSync();render();toast('Se repite otra vez')}})};
 let swipeHecho=false,swipeAbierto=false;
 /* deslizar ← : pasado el 40 % del ancho (o un deslizón rápido) se elimina solo, sin tocar botón; el Deshacer queda como red */
-function deslizables(){document.querySelectorAll('[data-swipe]').forEach(el=>{let x0=null,dx=0,t0=0;
+function deslizables(){document.querySelectorAll('[data-swipe]').forEach(el=>{if(el.__desliza)return;el.__desliza=true;let x0=null,dx=0,t0=0;
   const fondo=()=>el.closest('.recw').querySelector('.recdel');
   el.addEventListener('pointerdown',e=>{x0=e.clientX;dx=0;t0=e.timeStamp;el.style.transition='none';try{el.setPointerCapture(e.pointerId)}catch(_){}});
   el.addEventListener('pointermove',e=>{if(x0===null)return;dx=Math.min(0,e.clientX-x0);if(Math.abs(e.clientX-x0)>8){swipeHecho=true;swipeAbierto=true}
@@ -380,8 +452,8 @@ let pdfjsLib=null;async function pdfjs(){if(!pdfjsLib){const m=await import('./l
 async function abrirPdf(blob){const L=await pdfjs();return L.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise}
 async function pintarPagina(doc,n,ancho){const pg=await doc.getPage(n);const v1=pg.getViewport({scale:1});const esc=ancho/v1.width;const vp=pg.getViewport({scale:esc});
   const cv=document.createElement('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:x,viewport:vp}).promise;return cv}
-async function miniaturas(){for(const el of document.querySelectorAll('[data-thumb]')){const r=porId('recibos',el.dataset.thumb);if(!r)continue;
-  if(/pdf/.test(r.mime)){try{const b=await idb.get(r.id).catch(()=>null);if(!b)continue;const doc=await abrirPdf(b);const cv=await pintarPagina(doc,1,Math.max(120,el.clientWidth*2||120));cv.className='pdfmini';el.innerHTML='';el.appendChild(cv);doc.destroy()}catch(e){}continue}const b=await idb.get(r.id).catch(()=>null);if(b){const u=URL.createObjectURL(b);el.innerHTML=`<img src="${u}" alt="">`}}}
+async function miniaturas(){for(const el of document.querySelectorAll('[data-thumb]')){if(el.__miniatura===el.dataset.thumb)continue;const r=porId('recibos',el.dataset.thumb);if(!r)continue;
+  if(/pdf/.test(r.mime)){try{const b=await idb.get(r.id).catch(()=>null);if(!b)continue;const doc=await abrirPdf(b);const cv=await pintarPagina(doc,1,Math.max(120,el.clientWidth*2||120));cv.className='pdfmini';el.innerHTML='';el.appendChild(cv);el.__miniatura=r.id;doc.destroy()}catch(e){}continue}const b=await idb.get(r.id).catch(()=>null);if(b){const u=URL.createObjectURL(b);el.innerHTML=`<img src="${u}" alt="">`;el.__miniatura=r.id}}}
 ACT.irPagar=a=>{const u=a.dataset.u;const url=/^https?:\/\//i.test(u)?u:'https://'+u;window.open(url,'_blank','noopener')};
 ACT.devolver=async a=>{const c=porId('cuentas',a.dataset.id),de=a.dataset.de,para=a.dataset.para,v=+a.dataset.v;
   if(!(await confirmar('¿Registrar devolución?',`${esc(nombreDe(de))} le devolvió a ${esc(nombreDe(para))} ${fmt(v)}, su parte de ${esc(c.nombre)}.`,'Sí, registrar')))return;
@@ -391,18 +463,20 @@ ACT.devolver=async a=>{const c=porId('cuentas',a.dataset.id),de=a.dataset.de,par
 /* eliminar una cuenta: si se repite, se van también sus otras cuotas sin pagar completas; las pagadas quedan en el historial y la serie se detiene */
 function planBorrado(c){const serie=c.serie?vivos('cuentas').filter(o=>o.serie===c.serie):[c];
   const quitar=serie.filter(o=>o.id===c.id||!calc(o).completo),quedan=serie.filter(o=>!quitar.includes(o));return{quitar,quedan}}
-function borrarCuentaYa(c){const {quitar,quedan}=planBorrado(c);const antes=[];const guarda=(col,r)=>{antes.push([col,r,r.borrado,r.fin])};
-  quitar.forEach(o=>{guarda('cuentas',o);o.borrado=true;o.fin=true;guardar('cuentas',o,{silencio:true});
-    vivos('pagos').filter(p=>p.cuentaId===o.id).forEach(p=>{guarda('pagos',p);p.borrado=true;guardar('pagos',p,{silencio:true})});
-    vivos('recibos').filter(r=>r.cuentaId===o.id).forEach(r=>{guarda('recibos',r);r.borrado=true;guardar('recibos',r,{silencio:true})})});
+/* Archivo: si está activo, una cuenta eliminada que tenía pagos se guarda (con sus pagos y comprobantes) en Menú › Archivo */
+const archivoOn=()=>CFG.archivo!==false;
+function borrarCuentaYa(c){const {quitar,quedan}=planBorrado(c);const antes=[];const guarda=(col,r)=>{antes.push([col,r,r.borrado,r.fin,r.archivada])};const ar=Date.now();
+  quitar.forEach(o=>{guarda('cuentas',o);const conPagos=archivoOn()&&vivos('pagos').some(p=>p.cuentaId===o.id);o.borrado=true;o.fin=true;if(conPagos)o.archivada=ar;guardar('cuentas',o,{silencio:true});
+    vivos('pagos').filter(p=>p.cuentaId===o.id).forEach(p=>{guarda('pagos',p);p.borrado=true;if(conPagos)p.archivada=ar;guardar('pagos',p,{silencio:true})});
+    vivos('recibos').filter(r=>r.cuentaId===o.id).forEach(r=>{guarda('recibos',r);r.borrado=true;if(conPagos)r.archivada=ar;guardar('recibos',r,{silencio:true})})});
   quedan.forEach(o=>{guarda('cuentas',o);o.fin=true;guardar('cuentas',o,{silencio:true})});programarSync();
-  return()=>{antes.forEach(([col,r,bo,fi])=>{r.borrado=bo;if(fi===undefined)delete r.fin;else r.fin=fi;guardar(col,r,{silencio:true})});programarSync()}}
-ACT.borrarCuenta=async a=>{const c=porId('cuentas',a.dataset.id);const {quitar,quedan}=planBorrado(c);
+  return()=>{antes.forEach(([col,r,bo,fi,arc])=>{r.borrado=bo;if(fi===undefined)delete r.fin;else r.fin=fi;if(arc===undefined)delete r.archivada;else r.archivada=arc;guardar(col,r,{silencio:true})});programarSync()}}
+ACT.borrarCuenta=async a=>{const c=porId('cuentas',a.dataset.id);const {quitar,quedan}=planBorrado(c);const arch=archivoOn()&&quitar.some(o=>vivos('pagos').some(p=>p.cuentaId===o.id));
   const extra=quitar.length===2?' También se quita la otra cuota sin pagar de esta cuenta.':quitar.length>2?' También se quitan las otras '+(quitar.length-1)+' cuotas sin pagar de esta cuenta.':'';
-  if(!(await confirmar('¿Eliminar '+c.nombre+'?','Se quita de la lista con sus pagos y recibos.'+extra+(repiteDe(c)!=='no'?' No se crearán más.':'')+(quedan.length?' Las cuotas pagadas completas quedan en el historial.':''),'Eliminar',{peligro:true})))return;
+  if(!(await confirmar('¿Eliminar '+c.nombre+'?','Se quita de la lista con sus pagos y recibos.'+extra+(repiteDe(c)!=='no'?' No se crearán más.':'')+(quedan.length?' Las cuotas pagadas completas quedan en el historial.':'')+(arch?'<br><br>🗄️ Sus pagos y comprobantes quedan guardados en <b>Menú › Archivo</b> por si hay un reclamo.':''),'Eliminar',{peligro:true})))return;
   const deshacer=borrarCuentaYa(c);ir('#inicio');toast('Cuenta eliminada',6000,{texto:'Deshacer',fn:()=>{deshacer();render();toast(c.nombre+' recuperada')}})};
 ACT.borrarCuentaSw=a=>{swipeAbierto=false;const c=porId('cuentas',a.dataset.id);if(!c)return;const deshacer=borrarCuentaYa(c);render();
-  toast(c.nombre+' eliminada',6000,{texto:'Deshacer',fn:()=>{deshacer();render();toast(c.nombre+' recuperada')}})};
+  toast(c.nombre+(c.archivada?' eliminada · queda en el Archivo':' eliminada'),6000,{texto:'Deshacer',fn:()=>{deshacer();render();toast(c.nombre+' recuperada')}})};
 /* anular un pago hecho por error: la cuota vuelve a pendiente; si al pagarla se creó la siguiente y esa no tiene pagos, se quita.
    El comprobante se puede pasar a otro pago de la misma cuenta o quitar con el pago. Todo con Deshacer. */
 ACT.anularPago=async a=>{const p=porId('pagos',a.dataset.p);if(!p||p.borrado)return;const c=porId('cuentas',p.cuentaId);if(!c)return;
@@ -445,28 +519,37 @@ function calcPago(){
   else if(tipo==='medias'){const d=Math.max(0,Math.min(F._otRem,v-F._myRem));deuda=d>0?{de:o.id,para:q,valor:d}:null;t1=`${T(q)} pagó completo el recibo de ${nom} por ${fmt(v)}`;t2=d>0?`Era a medias: ${T(o.id)} le debe a ${T(q)} su parte, ${fmt(d)}.`:`${T(o.id)} ya había puesto su parte: nadie debe nada.`;tag='Pago completo a medias'}
   else{t1=`${T(q)} pagó completo el recibo de ${nom} por ${fmt(v)}`;t2=`${T(q)} lo asumió todo: nadie debe nada.`;tag='Pago completo'}
   return{c,x,tipo,valor:v,sug,deuda,t1,t2,tag,q,o}}
-function vPagar(id,compartido){
+/* Registrar pago, "Guardar recibo" (llega desde Compartir de otra app) y "Subir comprobante" (desde la app,
+   para cuando la otra app no tiene Compartir). Pasos numerados: 1 comprobante · 2 cuenta · 3 valor y fecha. */
+const urlDe=f=>f.__url||(f.__url=URL.createObjectURL(f));
+function tirasComprobantes(conRecibo){const fs=F.archivos||[];
+  return`<div class="comps">${fs.map((f,i)=>`<div class="comp">${/pdf/.test(f.type)||/\.pdf$/i.test(f.name||'')?'<span class="comp-pdf">PDF</span>':`<img src="${urlDe(f)}" alt="">`}<span class="comp-n">${esc(f.name||'comprobante')}</span><button type="button" class="comp-x" data-act="pQuitar" data-i="${i}" aria-label="Quitar ${esc(f.name||'comprobante')}">✕</button></div>`).join('')}
+   <button type="button" class="comp comp-mas" data-act="pAgregar"><b>＋</b><span>${fs.length?'Agregar otro':conRecibo?'Elegir comprobante':'Adjuntar (opcional)'}</span></button></div>`}
+function vPagar(id,modo){const compartido=modo===true,subir=modo==='subir',conRecibo=compartido||subir;
   if(F.sel===undefined){F.sel=id||(pendientesPara()[0]||{}).id;F.quien=yo().id;F.modo='aporte';F.archivos=F.archivos||[]}
   if(compartido&&!F.cargado){F.cargado=true;cargarCompartidos().then(fs=>{if(fs.length){F.archivos=fs;render()}})}
+  const titulo=compartido?'Guardar recibo':subir?'Subir comprobante':'Registrar pago';
   const cs=pendientesPara(F.sel);
-  if(!cs.length)return`${bar(compartido?'Guardar recibo':'Registrar pago')}<main><div class="empty">No hay cuentas pendientes.<br><a href="#nueva" style="color:var(--brand);font-weight:600">Crear una cuenta</a></div></main>`;
-  const r=calcPago();const c=r&&r.c;
+  if(!cs.length)return`${bar(titulo)}<main><div class="empty">No hay cuentas pendientes.<br><a href="#nueva" style="color:var(--brand);font-weight:600">Crear una cuenta</a></div></main>`;
+  const r=calcPago();const c=r&&r.c;const nA=(F.archivos||[]).length;
   const opt=(on,act,data,tit,sub,der='')=>`<button type="button" class="opt ${on?'on':''}" data-act="${act}" ${data} aria-pressed="${on}"><span class="radio"></span><span style="flex:1;min-width:0"><b>${tit}</b><br><span class="small">${sub}</span></span>${der}</button>`;
-  return`${bar(compartido?'Guardar recibo':'Registrar pago',id?'#detalle/'+id:'#inicio')}<main>
-   ${compartido?`<div class="card" style="flex-direction:row;align-items:center"><span class="ini">${F.archivos&&F.archivos[0]&&/pdf/.test(F.archivos[0].type)?'PDF':'FOTO'}</span><span style="flex:1"><b>${F.archivos&&F.archivos.length?(F.archivos.length===1?esc(F.archivos[0].name||'comprobante'):F.archivos.length+' comprobantes'):'Cargando comprobante…'}</b><br><span class="small" style="color:var(--okt)">✓ Recibido${F.archivos&&F.archivos.length>1?'s':''} desde otra app, ya adjunto${F.archivos&&F.archivos.length>1?'s':''}</span></span></div>`:''}
-   <p class="sec">¿Qué cuenta pagaste?</p>
-   ${cs.map(k=>{const x=calc(k);return opt(k.id===F.sel,'pSel',`data-id="${k.id}"`,esc(k.nombre),esc(subLinea(k,x)),`<b style="font-size:.85rem">${fmt(k.valor)}</b>`)}).join('')}
-   ${personas().length>1&&c&&!esUna(c)&&(c.compartida||SES.local)?`<p class="sec">¿Quién pagó?</p><div class="pills">${personas().map(p=>`<button class="pill ${F.quien===p.id?'on':''}" data-act="pQuien" data-p="${p.id}">${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`).join('')}</div>`:''}
+  const paso=(n,t,sub='')=>`<div class="paso"><span class="paso-n">${n}</span><span><b>${t}</b>${sub?`<br><span class="small">${sub}</span>`:''}</span></div>`;
+  const bloqueRec=`<div class="card">${paso(conRecibo?1:3,conRecibo?'El comprobante':'Comprobante del pago',compartido?(nA?'✓ '+(nA===1?'Llegó':'Llegaron '+nA)+' desde otra app. Puedes agregar más.':'Cargando lo que compartiste…'):subir?'La foto o el PDF que te dio el banco o la app donde pagaste.':'Opcional: la foto o el PDF del pago.')}${tirasComprobantes(conRecibo)}</div>`;
+  return`${bar(titulo,id?'#detalle/'+id:'#inicio')}<main class="pagar">
+   ${conRecibo?bloqueRec:''}
+   <div class="card">${paso(conRecibo?2:1,'¿Qué cuenta pagaste?')}
+   ${cs.map(k=>{const x=calc(k);return opt(k.id===F.sel,'pSel',`data-id="${k.id}"`,esc(k.nombre),esc(subLinea(k,x)),`<b style="font-size:.85rem">${fmt(k.valor)}</b>`)}).join('')}</div>
+   <div class="card">${paso(conRecibo?3:2,'¿Cuánto y cuándo?')}
+   ${personas().length>1&&c&&!esUna(c)&&(c.compartida||SES.local)?`<span class="l" style="margin:0">¿Quién pagó?</span><div class="pills">${personas().map(p=>`<button class="pill ${F.quien===p.id?'on':''}" data-act="pQuien" data-p="${p.id}">${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`).join('')}</div>`:''}
    ${c&&esUna(c)?`<p class="hint">La paga solo ${esc(nombreDe(c.division.quien))}${c.division.quien===yo().id?' (tú)':''}: no hay partes que dividir.</p>`:''}
-   ${c&&c.compartida&&!esUna(c)?`<p class="sec">¿Cómo pagaste?</p>${[['aporte','Aporte parcial','Puse solo mi parte'],['medias','Pago completo a medias','Pagué todo, la otra persona me debe su parte'],['completo','Pago completo','Pagué todo, nadie debe nada']].map(([k,t,s])=>opt(F.modo===k,'pModo',`data-m="${k}"`,t,s)).join('')}`:''}
+   ${c&&c.compartida&&!esUna(c)?`<span class="l" style="margin:0">¿Cómo pagaste?</span>${[['aporte','Aporte parcial','Puse solo mi parte'],['medias','Pago completo a medias','Pagué todo, la otra persona me debe su parte'],['completo','Pago completo','Pagué todo, nadie debe nada']].map(([k,t,s])=>opt(F.modo===k,'pModo',`data-m="${k}"`,t,s)).join('')}`:''}
    <div><label class="l" for="pVal">Valor que pagaste</label><input class="in" id="pVal" inputmode="numeric" data-f="valor" data-live="pago" data-money value="${esc(fmtIn(F.valorTocado?F.valor:(r?r.sug:'')))}" style="font-size:1.2rem;font-weight:700"></div>
    <div><label class="l" for="pFecha">Fecha del pago <span class="small">(opcional)</span></label><div style="display:flex;gap:8px;align-items:center"><input class="in" id="pFecha" type="date" max="${hoyISO()}" value="${esc(F.fechaPago||'')}" data-f="fechaPago" data-live="pFecha" style="flex:1">${F.fechaPago?'<button class="btn o sm" data-act="pHoy" style="width:auto">Hoy</button>':''}</div>
-    <p class="hint" id="pFechaHint">${F.fechaPago&&F.fechaPago!==hoyISO()?'Se guarda como pagado el '+fLarga(F.fechaPago)+'.':'Si lo dejas vacío, queda pagado hoy, en este momento.'}</p></div>
-   <p class="sec">${compartido?'Comprobantes de este pago':'Comprobante de pago'}</p>${compartido?'<p class="hint" style="margin-top:-4px">Puedes agregar más (por ejemplo, otra foto o el PDF del banco).</p>':''}<div class="row2" style="grid-template-columns:1fr 1fr 1fr"><button class="btn o sm" data-act="pFile" data-k="f">Foto</button><button class="btn o sm" data-act="pFile" data-k="g">Galería</button><button class="btn o sm" data-act="pFile" data-k="p">PDF</button></div>
-   ${(F.archivos||[]).map((f,i)=>`<div class="line small"><span>📎 ${esc(f.name||'comprobante')}</span><button class="ib" data-act="pQuitar" data-i="${i}" aria-label="Quitar">✕</button></div>`).join('')}
-   ${compartido?'':'<p class="hint">Tip: también puedes compartir uno o varios recibos a la vez desde la app donde pagaste.</p>'}
+    <p class="hint" id="pFechaHint">${F.fechaPago&&F.fechaPago!==hoyISO()?'Se guarda como pagado el '+fLarga(F.fechaPago)+'.':'Si lo dejas vacío, queda pagado hoy, en este momento.'}</p></div></div>
+   ${conRecibo?'':bloqueRec}
+   ${conRecibo?'':'<p class="hint">Tip: si pagaste en otra app, compártele el comprobante a Cuentas Claras, o usa <a href="#subir" style="color:var(--brand);font-weight:600">Subir comprobante</a>.</p>'}
    <div class="msg" id="pMsg"></div>
-   <button class="btn p" data-act="pGuardar">Guardar ${c?esc(c.nombre):''}</button></main>`}
+   <button class="btn p" data-act="pGuardar">${conRecibo?'Guardar pago y comprobante'+(nA>1?'s':''):'Guardar pago de '+(c?esc(c.nombre):'')}</button></main>`}
 LIVE.pago=()=>{F.valorTocado=true;pintarMsgPago()};
 const fLarga=iso=>{const d=pISO(iso);return d.getDate()+' de '+MESES[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' de '+d.getFullYear():'')};
 /* fecha del pago: vacía = hoy (ahora). No se aceptan fechas futuras. */
@@ -477,14 +560,18 @@ const conFecha=(t,f)=>(t?t.replace(/[\s.]*$/,'')+'. ':'')+'Pagado el '+fLarga(f)
 ACT.pHoy=()=>{F.fechaPago='';render()};
 function pintarMsgPago(){const r=calcPago();const el=$('#pMsg');if(!r||!el)return;const priv=!r.c.compartida;const fp=fechaPagoOk();if(fp&&fp!==hoyISO())r.t2=conFecha(r.t2,fp);
   el.innerHTML=`<span class="small" style="color:inherit;opacity:.8">${priv?'Se guarda así'+(r.q===yo().id?' (no se avisa a '+esc(otro().nombre)+')':'')+':':'A '+esc(nombreDe(r.o.id))+' le llegará:'}</span><b>${textoAviso(r.t1)}</b><span>${textoAviso(r.t2)}</span>`}
-VISTAS.pagar=id=>vPagar(id,false);VISTAS.elegir=()=>vPagar(null,true);
-POST.pagar=POST.elegir=()=>pintarMsgPago();
+VISTAS.pagar=id=>vPagar(id,false);VISTAS.elegir=()=>vPagar(null,true);VISTAS.subir=()=>vPagar(null,'subir');
+POST.pagar=POST.elegir=POST.subir=()=>pintarMsgPago();
 ACT.pSel=a=>{F.sel=a.dataset.id;F.valorTocado=false;const c=porId('cuentas',F.sel);if(c&&!c.compartida)F.quien=c.duenio;render()};
 ACT.pQuien=a=>{F.quien=a.dataset.p;F.valorTocado=false;render()};
 ACT.pModo=a=>{F.modo=a.dataset.m;F.valorTocado=false;render()};
 ACT.pFile=async a=>{const k=a.dataset.k;const fs=await pedirArchivos(k==='p'?'application/pdf':'image/*',k==='f');if(fs.length){F.archivos=(F.archivos||[]).concat(fs);render()}};
-ACT.pQuitar=a=>{F.archivos.splice(+a.dataset.i,1);render()};
+ACT.pQuitar=a=>{const f=F.archivos.splice(+a.dataset.i,1)[0];if(f&&f.__url)URL.revokeObjectURL(f.__url);render()};
+ACT.pAgregar=async()=>{const f=await new Promise(ok=>{const s=hoja(`<h3>Agregar comprobante</h3><button class="btn p" data-k="f">📷 Tomar foto</button><button class="btn o" data-k="g">🖼️ Elegir de la galería</button><button class="btn o" data-k="p">📄 Elegir PDF</button><button class="btn o" data-k="x">Cancelar</button>`);
+  s.onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;cerrarHoja();if(k==='x')return ok([]);ok(await pedirArchivos(k==='p'?'application/pdf':'image/*',k==='f'))}});
+  if(f.length){F.archivos=(F.archivos||[]).concat(f);render()}};
 ACT.pGuardar=async a=>{const r=calcPago();if(!r)return;if(!(r.valor>0))return toast('Escribe el valor que pagaste.');
+  if(rutaActual().v==='subir'&&!(F.archivos||[]).length)return toast('Agrega la foto o el PDF del comprobante.');
   const fecha=fechaPagoOk();if(!fecha)return toast('La fecha del pago no puede ser después de hoy.');const antes=fecha!==hoyISO();
   if(antes)r.t2=conFecha(r.t2,fecha);
   a.disabled=true;
@@ -502,8 +589,8 @@ async function limpiarCompartidos(){try{await caches.delete('cc-compartido')}cat
 /* =================== NUEVA / EDITAR CUENTA =================== */
 VISTAS.nueva=id=>{
   const ed=id?porId('cuentas',id):null;
-  if(!F.init){F.init=1;if(ed)Object.assign(F,{nombre:ed.nombre,categoria:ed.categoria||'Otros',valor:String(ed.valor),corte:ed.corte||'',limite:ed.limite||'',periodo:ed.periodo||'mensual',quincena:ed.quincena||1,compartida:!!ed.compartida,div:(ed.division||{}).tipo||'mitad',a:String((ed.division||{}).a??''),quienPaga:(ed.division||{}).quien||yo().id,repite:repiteDe(ed),cuotas:ed.cuotas?String(ed.cuotas):'',cuota:String(ed.cuota||1),credito:ed.credito?String(ed.credito):'',saldo:'',seguro:ed.seguro?String(ed.seguro):'',tasa:ed.tasa?String(ed.tasa).replace('.',','):'',tasaU:ed.tasaU||'EM',link:ed.link||'',recordar:Object.assign({d3:true,dia:true,vence:true},ed.recordar),nota:ed.nota||'',icono:ed.icono||''});
-    else Object.assign(F,{nombre:'',categoria:'Servicios',valor:'',corte:'',limite:'',periodo:'mensual',quincena:1,compartida:true,div:'mitad',a:'',quienPaga:yo().id,repite:'mes',cuotas:'',cuota:'1',link:'',recordar:{d3:true,dia:true,vence:true},nota:'',icono:''})}
+  if(!F.init){F.init=1;if(ed)Object.assign(F,{nombre:ed.nombre,categoria:ed.categoria||'Otros',valor:String(ed.valor),corte:ed.corte||'',limite:ed.limite||'',periodo:ed.periodo||'mensual',quincena:ed.quincena||1,compartida:!!ed.compartida,div:(ed.division||{}).tipo||'mitad',a:String((ed.division||{}).a??''),quienPaga:(ed.division||{}).quien||yo().id,repite:repiteDe(ed),cuotas:ed.cuotas?String(ed.cuotas):'',cuota:String(ed.cuota||1),credito:ed.credito?String(ed.credito):'',saldo:'',seguro:ed.seguro?String(ed.seguro):'',tasa:ed.tasa?String(ed.tasa).replace('.',','):'',tasaU:ed.tasaU||'EM',link:ed.link||'',recordar:recordarDe(ed),nota:ed.nota||'',icono:ed.icono||''});
+    else Object.assign(F,{nombre:'',categoria:'Servicios',valor:'',corte:'',limite:'',periodo:'mensual',quincena:1,compartida:true,div:'mitad',a:'',quienPaga:yo().id,repite:'mes',cuotas:'',cuota:'1',link:'',recordar:{d3:true,d1:true,dia:true,vence:true},nota:'',icono:''})}
   const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};
   const seg=(on,act,d,l)=>`<button type="button" class="${on?'on':''}" data-act="${act}" data-v="${d}">${l}</button>`;
   const iaOk=CFG.ia;
@@ -536,7 +623,7 @@ VISTAS.nueva=id=>{
      <p class="hint" style="margin-top:4px">Si no pones la tasa, la app la calcula con el valor del crédito, la cuota y el número de cuotas.</p></details></div>
    <p class="hint">Ej.: un crédito de 24 cuotas. Al pagar la última, se termina sola. Déjalo vacío si no tiene fin (luz, internet).</p>`}</div>
   <div><label class="l" for="nLink">Página para pagar (opcional)</label><input class="in" id="nLink" type="url" inputmode="url" data-f="link" value="${esc(F.link)}" placeholder="https://"><p class="hint" style="margin-top:6px">Con esto aparece el botón "Ir a pagar" en la cuenta.</p></div>
-  <div><span class="l">Recordarme</span><div class="pills">${[['d3','3 días antes'],['dia','El día'],['vence','Si se vence']].map(([k,l])=>`<button type="button" class="pill ${F.recordar[k]?'on':''}" data-act="nRec" data-v="${k}" aria-pressed="${!!F.recordar[k]}">${F.recordar[k]?'✓ ':''}${l}</button>`).join('')}</div></div>
+  <div><span class="l">Recordarme</span><div class="pills">${[['d3','3 días antes'],['d1','1 día antes'],['dia','El día'],['vence','Si se vence']].map(([k,l])=>`<button type="button" class="pill ${F.recordar[k]?'on':''}" data-act="nRec" data-v="${k}" aria-pressed="${!!F.recordar[k]}">${F.recordar[k]?'✓ ':''}${l}</button>`).join('')}</div>${F.recordar.vence?'<p class="hint" style="margin-top:6px">Si se vence, te avisa al día siguiente, a los 3 y a los 7 días, y luego una vez por semana hasta que la pagues.</p>':''}</div>
   <div><label class="l" for="nNota">Nota (opcional)</label><textarea class="in" id="nNota" data-f="nota" rows="2">${esc(F.nota)}</textarea></div>
   <button class="btn p" data-act="nGuardar">${ed?'Guardar cambios':'Guardar cuenta'}</button></main>`};
 POST.nueva=()=>LIVE.parts();
@@ -590,12 +677,29 @@ ACT.iaRecibo=async()=>{
   if(!enNube())return toast('La IA necesita que la app esté conectada a la nube.');
   const f=await elegirComprobante();if(!f)return;if(f.size>15e6)return toast('El archivo es muy grande (máx. 15 MB).');
   const b=$('#iaBtn');if(b){b.disabled=true;b.innerHTML='<span class="spin"></span> Leyendo el recibo…'}
-  try{const j=await api('ia',{tarea:'recibo',mime:f.type,b64:await blobToB64(f)},{timeout:90000});const d=j.datos||{};
+  try{const pf=await paraIA(f);const j=await api('ia',{tarea:'recibo',mime:pf.type,b64:await blobToB64(pf)},{timeout:90000});const d=j.datos||{};
     if(d.nombre)F.nombre=String(d.nombre).slice(0,60);if(d.valor)F.valor=String(money(d.valor));
     const fc=fechaDe(d.fechaCorte),fl=fechaDe(d.pagarHasta);if(fc)F.corte=fc;if(fl)F.limite=fl;
     if(d.categoria&&CATS.includes(d.categoria))F.categoria=d.categoria;if(d.paginaPago&&/^https?:\/\//.test(d.paginaPago))F.link=d.paginaPago;
     F.reciboIA=f;render();toast('Listo: revisa los datos antes de guardar.')}
-  catch(e){toast(e.message==='ia-agotada'?'La IA no está disponible en este momento. Llena la cuenta a mano.':errorTexto(e));render()}};
+  catch(e){toast(iaError(e),7000);render()}};
+/* por qué no respondió la IA, en palabras claras (antes todo era "no está disponible") */
+function iaError(e){const m=e&&e.message;
+  if(m==='ia-sin-llave')return'La IA aún no tiene llave en el Cerebro. Llena la cuenta a mano; en Menú › Inteligencia artificial › Probar la IA ves qué falta.';
+  if(m==='ia-cupo')return'Ya se usaron los 60 pedidos de IA de hoy. Mañana vuelve; por ahora llénala a mano.';
+  if(m==='ia-pdf')return'Para leer un PDF la IA necesita la llave de Gemini. Prueba con una foto del recibo.';
+  if(m==='ia-falla')return'La IA no respondió'+(e.detalle?' ('+e.detalle+')':'')+'. Intenta en un minuto o llénala a mano.';
+  if(m==='ia-agotada'||m==='tarea'||m==='accion')return'La IA no respondió. Puede que el Cerebro esté desactualizado o sin llave: revisa Menú › Inteligencia artificial › Probar la IA.';
+  return errorTexto(e)}
+/* la foto va más liviana a la IA (máx. 2000 px): sube más rápido y no se pasa del límite. Los PDF van tal cual. */
+async function paraIA(f){if(!/^image\//.test(f.type||'')||(f.size<1.5e6))return f;
+  try{const bmp=await createImageBitmap(f);const k=Math.min(1,2000/Math.max(bmp.width,bmp.height));const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);
+    cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.85));return b&&b.size<f.size?b:f}catch(e){return f}}
+ACT.probarIA=async a=>{if(!enNube())return toast('La IA necesita que la app esté conectada a la nube.');a.disabled=true;a.innerHTML='<span class="spin"></span> Probando…';
+  try{const j=await api('ia',{tarea:'prueba'},{timeout:90000});const ls=j.prueba||[];const ok=ls.some(l=>/✓/.test(l));
+    hoja(`<h3>${ok?'La IA responde ✓':'La IA no responde'}</h3>${ls.map(l=>`<div class="line"><span>${esc(l.split(':')[0])}</span><b>${esc(l.split(':').slice(1).join(':').trim())}</b></div>`).join('')}<p class="hint">${ok?'Con una que responda basta: la app prueba en orden Gemini, Mistral y Groq.':'Ninguna respondió. Revisa las llaves en el Cerebro (Propiedades del script).'}</p><button class="btn p" data-act="cerrarHoja">Entendido</button>`)}
+  catch(e){hoja(`<h3>La IA no está lista</h3><p class="hint" style="font-size:.9rem">${esc(iaError(e))}</p>${e.message==='tarea'||e.message==='accion'?'<p class="hint">Tu Cerebro es de una versión anterior a la 2.7.0: hay que pegar el código nuevo y publicar una versión nueva.</p>':''}<button class="btn p" data-act="cerrarHoja">Entendido</button>`)}
+  finally{if(document.body.contains(a)){a.disabled=false;a.textContent='Probar la IA'}}};
 
 /* =================== AVISOS =================== */
 VISTAS.avisos=()=>{
@@ -698,7 +802,7 @@ VISTAS.persona=pid=>{
   const ps=personas();const p=ps.find(x=>x.id===pid)||ps[0];const mes=ymHoy();const d=datosMes(mes);const sumAp=Object.values(d.ap).reduce((a,b)=>a+b,0);
   const faltas=d.cs.filter(c=>c.compartida).map(c=>({c,f:calc(c).falta[p.id]||0})).filter(o=>o.f>0);
   const debe=visibles().flatMap(c=>calc(c).deudas.filter(x=>x.de===p.id&&x.pendiente>0).map(x=>({c,x})));
-  const esYo=p.id===yo().id,pf=perfilDe(p.id);const pagos=vivos('pagos').filter(x=>x.pid===p.id&&(x.creada||x.mod||0)>pf.hist).sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).slice(0,60);
+  const esYo=p.id===yo().id,pf=perfilDe(p.id);const pagos=vivos('pagos').filter(x=>x.pid===p.id&&(x.creada||x.mod||0)>pf.hist&&pagoVisible(x)).sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).slice(0,60);
   const tipoTxt=(x,c)=>({aporte:x.valor>=parte(c,x.pid)?'Aporte (su parte completa)':'Aporte parcial',medias:'Pago completo a medias',completo:'Pago completo',individual:'Pago · solo '+(x.pid===yo().id?'tuya':'suya'),devolucion:'Devolución a '+nombreDe(x.para)})[x.tipo];
   return`${bar('Lo que pagó cada uno')}<main><div class="segc">${ps.map(q=>`<button class="${q.id===p.id?'on':''}" data-go="#persona/${q.id}">${esc(q.nombre)}</button>`).join('')}</div>
   ${esYo?`<div class="card perfil"><button class="avbtn" data-act="fotoPerfil" aria-label="Cambiar mi foto">${avatar(p.id,'grande')}<span class="cam">${I.cam}</span></button><span style="flex:1"><b>${esc(p.nombre)} (tú)</b><br><span class="small">Toca tu círculo para ${pf.foto?'cambiar tu foto':'poner tu foto'}</span>${pf.foto?'<br><button class="lnk" data-act="quitarFoto">Quitar foto</button>':''}</span></div>`:''}
@@ -714,12 +818,12 @@ async function fotoCuadrada(file,lado=192){const bmp=await createImageBitmap(fil
 ACT.fotoPerfil=async()=>{const f=await pedirArchivo('image/*');if(!f)return;if(!/^image\//.test(f.type))return toast('Elige una foto.');
   try{const foto=await fotoCuadrada(f);const ant=guardarPerfil({foto});render();toast('Foto lista: la otra persona la verá al sincronizar',6000,{texto:'Deshacer',fn:()=>{guardarPerfil({foto:ant.foto});render()}})}catch(e){toast('No se pudo leer esa foto.')}};
 ACT.quitarFoto=()=>{const ant=guardarPerfil({foto:''});render();toast('Foto quitada: vuelve tu inicial',6000,{texto:'Deshacer',fn:()=>{guardarPerfil({foto:ant.foto});render()}})};
-ACT.borrarHist=async()=>{const n=vivos('pagos').filter(x=>x.pid===yo().id&&(x.creada||x.mod||0)>perfilDe(yo().id).hist).length;
+ACT.borrarHist=async()=>{const n=vivos('pagos').filter(x=>x.pid===yo().id&&(x.creada||x.mod||0)>perfilDe(yo().id).hist&&pagoVisible(x)).length;
   if(!(await confirmar('¿Borrar tu historial?',`Se limpia la lista de tus ${n} pago(s) en esta pantalla, en los dos celulares.<br><br><b>Las cuentas y los totales no cambian:</b> lo que pagaste sigue contando en cada cuenta y en el Resumen, y los comprobantes se quedan en su cuenta.`,'Borrar historial',{peligro:true})))return;
   const ant=guardarPerfil({hist:Date.now()});render();toast('Historial borrado',8000,{texto:'Deshacer',fn:()=>{guardarPerfil({hist:ant.hist});render();toast('Historial recuperado')}})};
 
 /* =================== VER COMPROBANTE =================== */
-VISTAS.recibo=id=>{const r=porId('recibos',id);if(!r)return bar('Comprobante')+'<main><div class="empty">No se encontró el comprobante.</div></main>';
+VISTAS.recibo=id=>{const r=porId('recibos',id);if(!r||!pagoVisible(r))return bar('Comprobante')+'<main><div class="empty">No se encontró el comprobante.</div></main>';
   const c=porId('cuentas',r.cuentaId)||{nombre:''};const p=r.pagoId&&porId('pagos',r.pagoId);
   return`${bar('Comprobante de '+nombreDe(r.pid),'#detalle/'+r.cuentaId)}<main>
    <span class="small">${esc(c.nombre)} · ${fDia(r.fecha)}${p?' · '+(p.tipo==='aporte'?'aporte':'pago')+' '+fmt(p.valor):''}</span>
@@ -782,6 +886,33 @@ addEventListener('hashchange',cerrarPdfFull);
 ACT.recCompartir=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
   const img=/^image\//.test(r.mime);const bb=img?await conMarca(b,r).catch(()=>b):b;const f=new File([bb],img?nombreConMarca(r):r.nombre,{type:bb.type||r.mime});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Comprobante'})}catch(e){}}else{descargar(bb,f.name);toast('Este navegador no permite compartir archivos: se descargó.')}};
 
+/* =================== ARCHIVO DE CUENTAS PAGADAS =================== */
+function archivadas(){return(DB.cuentas||[]).filter(c=>c.borrado&&c.archivada&&puedoVer(c)).sort((a,b)=>String(b.limite).localeCompare(String(a.limite)))}
+const pagosArch=c=>(DB.pagos||[]).filter(p=>p.cuentaId===c.id&&(!p.borrado||p.archivada)&&p.tipo!=='devolucion');
+const recibosArch=c=>(DB.recibos||[]).filter(r=>r.cuentaId===c.id&&(!r.borrado||r.archivada));
+VISTAS.archivo=()=>{const on=archivoOn();const ls=on?archivadas():[];let g='';
+  const html=ls.map(c=>{const ps=pagosArch(c),rs=recibosArch(c);const m=ym(c.limite||isoOf(new Date(c.archivada)));const cab=m!==g?`<p class="sec">${cap(ymNombre(m))}</p>`:'';g=m;
+    return cab+`<button class="bill" data-go="#archivada/${c.id}"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">Pagado ${fmt(ps.reduce((t,p)=>t+p.valor,0))} de ${fmt(c.valor)} · ${rs.length} comprobante${rs.length===1?'':'s'}</span><span class="small">Eliminada el ${fDiaA(isoOf(new Date(c.archivada)))}</span></span>›</button>`}).join('');
+  return`${bar('Archivo','#menu')}<main><div class="card"><div class="line"><span><b>Guardar lo que elimine</b><br><span class="small">Las cuentas con pagos que elimines quedan aquí, con sus pagos y comprobantes, por si hay un reclamo.</span></span>${sw(on,'archivoTog','Guardar en el archivo')}</div>${on?'':'<p class="hint">Apagado: las cuentas que elimines no se guardan. Lo que ya estaba archivado sigue guardado y vuelve a verse si lo activas.</p>'}</div>
+  ${on?(html||'<div class="empty">Aún no hay cuentas archivadas.<br>Cuando elimines una cuenta que tenía pagos, quedará aquí.</div>'):''}</main>`};
+VISTAS.archivada=id=>{const c=porId('cuentas',id);if(!c||!c.archivada||!puedoVer(c))return bar('Archivo','#archivo')+'<main><div class="empty">No está en el archivo.</div></main>';
+  const ps=pagosArch(c).sort((a,b)=>b.fecha.localeCompare(a.fecha)),rs=recibosArch(c).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  return`${bar(c.nombre,'#archivo')}<main><div class="msg"><b>🗄️ Cuenta archivada</b><span>La eliminaste el ${fDiaA(isoOf(new Date(c.archivada)))}. Ya no cuenta en Inicio ni en el Resumen; aquí queda como respaldo.</span></div>
+   <div class="card"><span class="small">${esc(c.categoria||'')} · ${c.compartida?'Compartida':'Solo mía'}${c.cuotas?' · '+cuotaTexto(c):''}</span><h2 style="margin:0;font-size:1.3rem">${iconoDe(c)} ${esc(c.nombre)}</h2><span class="small">${c.corte?'Corte: '+fDiaA(c.corte)+' · ':''}Pagar hasta: ${fDiaA(c.limite)}</span><b style="font-size:1.3rem">${fmt(c.valor)}</b>${c.nota?`<p class="hint">${esc(c.nota)}</p>`:''}</div>
+   <p class="sec">Pagos</p><div class="card hist">${ps.map(p=>`<div><span class="small" style="flex:none;width:72px">${fDiaA(p.fecha)}</span><span style="flex:1">${descPago(p,c)}</span></div>`).join('')||'<p class="hint">Sin pagos.</p>'}</div>
+   <div class="line"><p class="sec" style="margin:0">Comprobantes</p>${rs.length?`<button class="btn o sm" style="min-height:34px" data-act="bajarArch" data-id="${c.id}">⬇ Descargar (${rs.length})</button>`:''}</div>
+   <div class="recs">${rs.map(r=>`<button class="rec" data-go="#recibo/${r.id}"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1"><b>Comprobante de ${esc(nombreDe(r.pid))}</b><br><span class="small">${fDiaA(r.fecha)}</span></span></button>`).join('')||'<p class="hint">Sin comprobantes.</p>'}</div>
+   <button class="btn o" data-act="restaurarArch" data-id="${c.id}">Restaurar la cuenta</button><p class="hint">Vuelve a Inicio con sus pagos y comprobantes.</p>
+   <button class="btn d sm" data-act="quitarArch" data-id="${c.id}" style="align-self:center">Quitar del archivo</button></main>`};
+POST.archivada=()=>miniaturas();
+ACT.archivoTog=()=>{CFG.archivo=!archivoOn();saveCfg();render();toast(archivoOn()?'Archivo activado':'Archivo apagado: lo que elimines ya no se guarda')};
+ACT.restaurarArch=async a=>{const c=porId('cuentas',a.dataset.id);if(!c)return;if(!(await confirmar('¿Restaurar '+c.nombre+'?','Vuelve a Inicio con sus pagos y comprobantes.','Restaurar')))return;
+  [['cuentas',[c]],['pagos',(DB.pagos||[]).filter(p=>p.cuentaId===c.id&&p.archivada===c.archivada)],['recibos',(DB.recibos||[]).filter(r=>r.cuentaId===c.id&&r.archivada===c.archivada)]].forEach(([col,rs])=>rs.forEach(r=>{r.borrado=false;delete r.archivada;guardar(col,r,{silencio:true})}));
+  programarSync();toast(c.nombre+' restaurada');irSin('#detalle/'+c.id)};
+ACT.quitarArch=async a=>{const c=porId('cuentas',a.dataset.id);if(!c)return;if(!(await confirmar('¿Quitar del archivo?','<b>'+esc(c.nombre)+'</b> deja de verse aquí. Los comprobantes siguen en la carpeta de Drive del Cerebro.','Quitar',{peligro:true})))return;
+  const t=c.archivada;c.archivada=0;guardar('cuentas',c);irSin('#archivo');toast('Quitada del archivo',6000,{texto:'Deshacer',fn:()=>{c.archivada=t;guardar('cuentas',c);render()}})};
+ACT.bajarArch=a=>ACT.bajarRecibos({dataset:{c:a.dataset.id,arch:'1'}});
+
 /* =================== MENÚ Y ACERCA DE =================== */
 VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</span><span style="flex:1"><b>${t}</b><br><span class="small">${s}</span></span><span style="color:var(--sub)">›</span></a>`;
   return`${bar('Menú')}<main><div class="card" style="flex-direction:row;align-items:center">${avatar(yo().id)}<span><b>${esc(yo().nombre)}</b><br><span class="small">${personas().length>1?'Comparte con '+esc(otro().nombre):'Aún sin invitar'}</span></span></div>
@@ -794,19 +925,32 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    ${it('#ajustes/excel',I.xls,'Excel','Importar y exportar cuentas')}
    ${it('#ajustes/respaldo',I.save,'Respaldo','Copia de seguridad y recibos')}
    ${it('#ajustes/quincenas',I.cal,'Quincenas','Días de la 1.ª y la 2.ª quincena')}
+   ${it('#archivo','<span style="font-size:1.1rem">🗄️</span>','Archivo','Cuentas pagadas que eliminaste, por si hay un reclamo')}
+   <a href="#" data-act="guiaVer"><span class="mi">🧭</span><span style="flex:1"><b>Guía de uso</b><br><span class="small">Un recorrido rápido por la app</span></span><span style="color:var(--sub)">›</span></a>
   </div>
   <div class="card"><div class="line"><span style="display:flex;gap:10px;align-items:center"><span class="mi" style="width:38px;height:38px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--brand)">${I.ia}</span><b>Inteligencia artificial</b></span>${sw(CFG.ia,'iaTog','Inteligencia artificial')}</div>
-   <p class="hint">Lee la foto del recibo y archivos de Excel para llenar las cuentas por ti. Siempre revisas antes de guardar.</p><p class="hint">Si en algún momento no está disponible, la app te avisa y llenas la cuenta a mano.</p></div>
+   <p class="hint">Lee la foto del recibo y archivos de Excel para llenar las cuentas por ti. Siempre revisas antes de guardar.</p><p class="hint">Si en algún momento no está disponible, la app te dice por qué y llenas la cuenta a mano.</p>${CFG.ia?'<button class="btn o sm" data-act="probarIA">Probar la IA</button>':''}</div>
   <div class="card"><div style="display:flex;gap:10px;align-items:center"><span class="mi" style="width:38px;height:38px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--brand)">${I.info}</span><b>Acerca de</b></div>
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
-   <details class="feat"><summary>Lo que trae la versión ${VERSION}</summary><ul>
-    <li>↩️ <b>Anular un pago</b> hecho por error, desde el Historial de la cuenta (con Deshacer).</li>
-    <li>📎 <b>Varios comprobantes</b> a la vez, desde Compartir o la galería.</li>
-    <li>📄 <b>Comprobantes PDF</b>: se ven en la app y se abren en pantalla completa con zoom.</li></ul></details>
+   ${NOVEDADES.slice(0,2).map(([v,ls],i)=>`<details class="feat" ${i?'':'open'}><summary>Lo que trae la versión ${v}${i?' (anterior)':''}</summary><ul>${ls.map(l=>`<li>${l}</li>`).join('')}</ul></details>`).join('')}
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
+/* "Acerca de" muestra las novedades de las 2 últimas versiones (la más nueva primero) */
+const NOVEDADES=[
+ ['2.7.0',['🔒 Las cuentas <b>"Solo mía"</b> y sus pagos ya no se ven en el perfil, los avisos ni los recibos de la otra persona.',
+  '✨ <b>Sin parpadeo</b>: la sincronización solo cambia lo que cambió.',
+  '🔔 Recordatorio <b>1 día antes</b>. Si se vence: al día siguiente, a los 3 y 7 días y luego una vez por semana.',
+  '🔄 Las <b>actualizaciones</b> se instalan solas cuando sales de la app: al volver ya está la versión nueva.',
+  '📎 <b>Guardar recibo</b> más claro, y <b>Subir comprobante</b> desde la app para cuando otra app no tenga "Compartir".',
+  '👆 Los cuadros <b>Pendientes, Se acercan y Pagadas</b> filtran la lista al tocarlos.',
+  '🗄️ <b>Archivo de cuentas pagadas</b>: lo que borres queda guardado por si hay un reclamo (se puede apagar).',
+  '🧭 <b>Guía de uso</b> paso a paso, en Menú.','🔓 Desbloqueo con transición suave.',
+  '🤖 La IA dice <b>por qué</b> no responde y se puede probar desde el Menú.','🧹 Los avisos viejos se limpian solos.']],
+ ['2.6.0',['↩️ <b>Anular un pago</b> hecho por error, desde el Historial de la cuenta (con Deshacer).',
+  '📎 <b>Varios comprobantes</b> a la vez, desde Compartir o la galería.',
+  '📄 <b>Comprobantes PDF</b>: se ven en la app y se abren en pantalla completa con zoom.']]];
 
 /* =================== AJUSTES =================== */
 /* cada opción del menú abre solo su sección, en el orden del menú; #ajustes sin sección las muestra todas */
@@ -842,6 +986,7 @@ function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16
    <div class="line"><span>Cuando ${esc(otro().nombre)} edita una cuenta<br><span class="small">Te dice qué cambió: valor, fechas, frecuencia…</span></span>${sw(CFG.notifEdit!==false,'nEdit','Avisos de cuentas editadas')}</div>
    <div class="line"><span>Recordatorios de fechas límite<br><span class="small">Te recuerda las cuentas que están por vencer.</span></span>${sw(CFG.notifRec,'nRecs','Recordatorios')}</div>
    <div class="line"><label for="hora">Hora de los recordatorios</label><select class="in" id="hora" style="width:auto">${[6,7,8,9,10,12,14,18,20].map(h=>`<option value="${h}" ${CFG.hora===h?'selected':''}>${h>12?h-12:h}:00 ${h<12?'a. m.':'p. m.'}</option>`).join('')}</select></div>
+   <div class="line"><span>Limpiar avisos viejos<br><span class="small">Los avisos más antiguos se quitan solos de tu lista.</span></span><select class="in" id="avDias" style="width:auto">${[[30,'a los 30 días'],[60,'a los 60 días'],[90,'a los 90 días'],[0,'nunca']].map(([k,l])=>`<option value="${k}" ${(CFG.avisosDias===undefined?60:+CFG.avisosDias)===k?'selected':''}>${l}</option>`).join('')}</select></div>
    <button class="btn o sm" data-act="probarNotif">Probar notificación</button><p class="hint expl">Manda un aviso de prueba para ver cómo te llegan.</p>
    <p class="hint">Con la app web, los recordatorios salen al abrirla (desde la hora elegida). En la app de Android llegarán aunque esté cerrada.</p></div>
   <p class="sec" id="s-nube">Nube y sin conexión</p><div class="card">
@@ -864,6 +1009,7 @@ function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16
 POST.ajustes=async()=>{
   const h=$('#hfTxt');if(h)h.textContent=(await huellaPosible())?'Usa la huella o el rostro de tu celular':'Este celular o navegador no lo permite';
   const hs=$('#hora');if(hs)hs.onchange=()=>{CFG.hora=+hs.value;saveCfg();toast('Hora guardada')};
+  const ad=$('#avDias');if(ad)ad.onchange=()=>{CFG.avisosDias=+ad.value;saveCfg();const n=depurarAvisos({forzar:true});toast(+ad.value?(n?n+' aviso(s) viejo(s) quitados':'Listo: los avisos viejos se quitarán solos'):'Los avisos ya no se quitan solos')};
   const bk=$('#bkf');if(bk)bk.onchange=()=>{CFG.bkfreq=+bk.value;saveCfg();store.del('cc-bksnooze');toast('Listo')}};
 ACT.renombrar=a=>{const p=personas().find(x=>x.id===a.dataset.p);const s=hoja(`<h3>Nombre</h3><input class="in" id="rnN" value="${esc(p.nombre)}" maxlength="30"><button class="btn p" id="rnOk">Guardar</button><button class="btn o" data-act="cerrarHoja">Cancelar</button>`);
   s.querySelector('#rnOk').onclick=()=>{const n=s.querySelector('#rnN').value.trim();if(!n)return;p.nombre=n;if(p.id===yo().id){SES.nombre=n;store.set('cc-ses',SES)}guardar('hogar',DB.hogar);cerrarHoja();render()}};
@@ -946,18 +1092,20 @@ ACT.subirXls=async()=>{const f=await pedirArchivo('.xlsx,.csv,application/vnd.op
   if(faltan.length&&CFG.ia&&enNube()){F.iaTrab=true;render();
     try{const j=await api('ia',{tarea:'columnas',encabezados:F.enc,muestra:F.filas.slice(0,5).map(r=>r.map(c=>String(c).slice(0,60)))},{timeout:60000});
       const mm=j.datos||{};for(const k of Object.keys(CAMPOS)){const v=mm[k];if(typeof v==='number'&&v>=0&&v<F.enc.length)F.map[k]=v}toast('La IA acomodó las columnas: revísalas.')}
-    catch(e){toast('La IA no está disponible: elige las columnas a mano.');F.mapAbierto=true}
+    catch(e){toast(iaError(e).replace(/llénala a mano|Llena la cuenta a mano/,'elige las columnas a mano'),7000);F.mapAbierto=true}
     F.iaTrab=false;F.sel=null;render()}
   else if(faltan.length){F.mapAbierto=true;render();toast('Elige qué columna es '+faltan.map(k=>CAMPOS[k]).join(', ')+'.')}};
 ACT.importarOk=()=>{let n=0;F.filas.forEach((r,i)=>{if(!F.sel[i])return;const f=filaACuenta(r,F.map);if(f.errores.length)return;delete f.errores;
-  const serie=uid();guardar('cuentas',Object.assign({id:serie+'-'+(f.repite==='quincena'?f.limite:ym(f.limite)),serie,creadoPor:yo().id,creada:Date.now(),duenio:f.compartida?null:yo().id,recordar:{d3:true,dia:true,vence:true}},f),{silencio:true});n++});
+  const serie=uid();guardar('cuentas',Object.assign({id:serie+'-'+(f.repite==='quincena'?f.limite:ym(f.limite)),serie,creadoPor:yo().id,creada:Date.now(),duenio:f.compartida?null:yo().id,recordar:{d3:true,d1:true,dia:true,vence:true}},f),{silencio:true});n++});
   if(n&&enNube())guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:'',t1:`${T(yo().id)} importó ${n} cuenta${n===1?'':'s'} desde Excel`,t2:'Revísalas en Inicio.',tag:'Cuenta nueva',fecha:Date.now()});
   programarSync();asegurarRecurrentes();toast(n+' cuenta'+(n===1?'':'s')+' agregada'+(n===1?'':'s'));ir('#inicio')};
 
 /* =================== RESPALDO =================== */
 ACT.respaldo=async()=>{const conRec=await confirmar('Copia de seguridad','¿Incluir también los archivos de los recibos? (el archivo queda más pesado)','Sí, con recibos');
-  toast('Preparando la copia…');const data={app:'cuentas-claras',version:VERSION,fecha:new Date().toISOString(),hogar:DB.hogar,cuentas:DB.cuentas,pagos:DB.pagos,recibos:DB.recibos,avisos:DB.avisos,archivos:{}};
-  if(conRec)for(const r of vivos('recibos')){const b=await idb.get(r.id).catch(()=>null);if(b)data.archivos[r.id]=await blobToB64(b)}
+  toast('Preparando la copia…');/* la copia lleva solo lo que tú ves: nada de las cuentas "Solo mía" de la otra persona */
+  const fil=col=>(DB[col]||[]).filter(r=>col==='cuentas'?puedoVer(r):col==='avisos'?avisoDeCuentaVisible(r):pagoVisible(r));
+  const data={app:'cuentas-claras',version:VERSION,fecha:new Date().toISOString(),hogar:DB.hogar,cuentas:fil('cuentas'),pagos:fil('pagos'),recibos:fil('recibos'),avisos:fil('avisos'),archivos:{}};
+  if(conRec)for(const r of vivos('recibos').filter(pagoVisible)){const b=await idb.get(r.id).catch(()=>null);if(b)data.archivos[r.id]=await blobToB64(b)}
   descargar(new Blob([JSON.stringify(data)],{type:'application/json'}),`Copia Cuentas Claras ${hoyISO()}.json`);store.set('cc-lastbk',Date.now());store.del('cc-bksnooze');toast('Copia descargada');refrescar()};
 ACT.restaurar=async()=>{const f=await pedirArchivo('.json,application/json');if(!f)return;let d;try{d=JSON.parse(await f.text())}catch(e){return toast('El archivo no es una copia válida.')}
   if(!d||d.app!=='cuentas-claras')return toast('El archivo no es una copia de Cuentas Claras.');
@@ -967,7 +1115,7 @@ ACT.restaurar=async()=>{const f=await pedirArchivo('.json,application/json');if(
   let n=0;for(const col of COLS){for(const r of d[col]||[]){const o=fix(r);const cur=porId(col,o.id);if(!cur||o.mod>cur.mod){guardar(col,o,{silencio:true});const m=porId(col,o.id);m.mod=o.mod;n++}}}
   saveDB();for(const [id,b64] of Object.entries(d.archivos||{})){const r=porId('recibos',id);if(r)await idb.set(id,b64ToBlob(b64,r.mime))}
   programarSync();toast('Copia restaurada ('+n+' registros)');ir('#inicio')};
-ACT.bajarRecibos=async a=>{const cc=a&&a.dataset&&a.dataset.c?porId('cuentas',a.dataset.c):null;const rs=vivos('recibos').filter(r=>!cc||r.cuentaId===cc.id);if(!rs.length)return toast('Aún no hay recibos.');toast('Preparando los recibos…',6000);const files=[];const usados={};
+ACT.bajarRecibos=async a=>{const cc=a&&a.dataset&&a.dataset.c?porId('cuentas',a.dataset.c):null;const rs=(a&&a.dataset&&a.dataset.arch&&cc?recibosArch(cc):vivos('recibos')).filter(r=>(!cc||r.cuentaId===cc.id)&&pagoVisible(r));if(!rs.length)return toast('Aún no hay recibos.');toast('Preparando los recibos…',6000);const files=[];const usados={};
   for(const r of rs){const b=await archivoDe(r).catch(()=>null);if(!b)continue;const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};let n=`${r.fecha} ${c.nombre} - ${nombreDe(r.pid)}`.replace(/[\\/:*?"<>|]/g,'-');const ext=(r.nombre.match(/\.[a-z0-9]{2,4}$/i)||[''])[0]||(/pdf/.test(r.mime)?'.pdf':'.jpg');let k=n,i=2;while(usados[k+ext])k=n+' ('+(i++)+')';usados[k+ext]=1;files.push({name:k+ext,data:new Uint8Array(await b.arrayBuffer())})}
   if(!files.length)return toast('Los recibos aún no están en este celular.');
   if(window.guardarVarios){if(!(await guardarVarios(files)))toast('No se pudieron guardar los recibos.');return} /* APK: cada comprobante suelto, sin zip */
@@ -989,8 +1137,11 @@ async function iniciar(){
   if(q.get('compartido')&&SES&&DB){history.replaceState(null,'',location.pathname+'#elegir')}
   if(q.get('go')){history.replaceState(null,'',location.pathname+q.get('go'))}
   if(q.get('invitar')){const cod=codigoDeQR(location.href);history.replaceState(null,'',location.pathname+(SES?'#inicio':'#invitado'));if(!SES){codigoPendiente=cod}else toast('Ya tienes la sesión iniciada.')}
-  if(DB)asegurarRecurrentes();
+  if(DB){asegurarRecurrentes();depurarAvisos()}
+  /* si la app se recargó mientras estabas afuera (p. ej. al instalarse una actualización), el PIN se pide igual que siempre */
+  {const oc=+sessionStorage.getItem('cc-oculto')||0;if(oc&&Date.now()-oc>3*60e3)sessionStorage.removeItem('cc-ok');if(!document.hidden)sessionStorage.removeItem('cc-oculto')}
   render();bloquear();
   if(SES&&DB){sincronizar();revisarRecordatorios();setInterval(()=>{sincronizar();revisarRecordatorios()},60e3)}
+  setTimeout(revisarVersionWeb,15000);setInterval(revisarVersionWeb,30*60e3);
   addEventListener('online',()=>{pintarSync();sincronizar()});addEventListener('offline',pintarSync);setInterval(pintarSync,2000);}
 iniciar();
