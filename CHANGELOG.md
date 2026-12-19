@@ -6,6 +6,20 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.7.0 · 19/12/2026
+- **Privacidad de "Solo mía"**: los pagos de una cuenta "Solo mía" ya no se ven en el perfil de la otra persona (al tocar su foto), ni en sus Avisos, ni al descargar recibos o la copia de seguridad. Tampoco se puede abrir esa cuenta o su comprobante por un enlace.
+- **Sin parpadeo**: la sincronización de cada minuto volvía a dibujar toda la pantalla y repetía las animaciones de entrada. Ahora solo cambia lo que cambió y las fotos no se recargan.
+- **Desbloqueo con transición**: el candado se desvanece y la app aparece suave.
+- **Recordatorios**: nuevo "1 día antes" (3 días, 1 día, el día y si se vence). Si se vence: al día siguiente, a los 3 y 7 días y luego una vez por semana hasta 2 meses (antes, 5 días seguidos).
+- **Avisos viejos** se quitan solos de tu lista (a los 30, 60 o 90 días, o nunca; Ajustes › Notificaciones). Cuando los dos los quitaron, se borran de la nube.
+- **Actualizaciones sin reabrir**: el APK busca versión nueva al volver a la app (cada 30 min) y cada 2 horas, y la instala sola cuando sales de la app; botón "Actualizar ya". En el navegador, igual.
+- **IA**: dice por qué no responde (sin llave en el Cerebro, cupo del día, PDF sin Gemini o error) y Menú › Inteligencia artificial › **Probar la IA**. Las fotos van más livianas (máx. 2000 px). Cerebro 2.7.0.
+- **Acerca de** muestra las novedades de las 2 últimas versiones.
+- **Guardar recibo** rediseñado en 3 pasos (comprobante con miniaturas, cuenta, valor y fecha). Nuevo **Subir comprobante** (barra lateral) para cuando la otra app no tiene "Compartir".
+- **Cuadros de Inicio** (Pendientes, Se acercan, Pagadas): al tocarlos filtran la lista; otro toque la muestra completa.
+- **Guía de uso** interactiva: sale la primera vez y queda en Menú › Guía de uso.
+- **Archivo** (Menú › Archivo): una cuenta con pagos que elimines queda guardada con sus pagos y comprobantes, por si hay un reclamo. Se puede restaurar, descargar sus comprobantes o quitar. Se apaga y se prende ahí mismo.
+
 ## 2.6.0 arreglo 3 · 16/12/2026
 - "Abrir PDF en pantalla completa" no hacía nada en el APK. Ahora abre un visor propio a pantalla completa dentro de la app: todas las páginas (hasta 30), botones − / ＋, pellizcar o doble toque para zoom, ✕ o el botón Atrás para cerrar.
 - Se quitó la franja negra vacía bajo el PDF: el cuadro ahora mide lo que mide el comprobante.

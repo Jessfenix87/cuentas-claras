@@ -1,6 +1,6 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.3.0 (aviso push cuando la otra persona edita una cuenta; foto de perfil; push con Firebase)
+ * Versión 2.7.0 (la IA dice por qué no responde: sin llave, cupo del día o error; prueba de la IA desde la app)
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
@@ -9,7 +9,7 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.3.0';
+const VERSION = '2.7.0';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
@@ -57,7 +57,7 @@ function doPost(e) {
     if (!fn) throw fallo('accion');
     return salida(Object.assign({ ok: true }, fn(q) || {}));
   } catch (err) {
-    return salida({ ok: false, error: err.codigo || 'error', detalle: err.codigo ? undefined : String(err.message || err), codigo: err.codigo === 'sesion' ? 'sesion' : undefined });
+    return salida({ ok: false, error: err.codigo || 'error', detalle: err.codigo ? err.detalle : String(err.message || err), codigo: err.codigo === 'sesion' ? 'sesion' : undefined });
   }
 }
 function salida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -342,43 +342,60 @@ const PROMPTS = {
   }
 };
 
+const LLAVES_IA = ['GEMINI_LLAVE', 'MISTRAL_LLAVE', 'GROQ_LLAVE'];
 function ia(q) {
   const u = autenticar(q);
+  /* sin ninguna llave la IA no puede funcionar: se dice claro (antes salía "no disponible" sin más) */
+  if (!LLAVES_IA.some(k => PROP.getProperty(k))) throw fallo('ia-sin-llave');
+  if (q.tarea === 'prueba') return { prueba: diagnosticoIA() };
   const hoyK = 'ia:' + u.hogar + ':' + Utilities.formatDate(new Date(), 'America/Bogota', 'yyyyMMdd');
-  const usados = +(PROP.getProperty(hoyK) || 0); if (usados >= IA_POR_DIA) throw fallo('ia-agotada');
+  const usados = +(PROP.getProperty(hoyK) || 0); if (usados >= IA_POR_DIA) throw fallo('ia-cupo');
   PROP.setProperty(hoyK, String(usados + 1));
   const prompt = q.tarea === 'recibo' ? PROMPTS.recibo : q.tarea === 'columnas' ? PROMPTS.columnas(q) : null;
   if (!prompt) throw fallo('tarea');
   const archivo = q.tarea === 'recibo' ? { mime: String(q.mime || 'image/jpeg'), b64: q.b64 } : null;
   if (archivo && !archivo.b64) throw fallo('archivo');
-  const datos = rotarIA(prompt, archivo);
-  if (!datos) throw fallo('ia-agotada');
-  return { datos };
+  if (archivo && !esImagen(archivo) && !PROP.getProperty('GEMINI_LLAVE')) throw fallo('ia-pdf'); // solo Gemini lee PDF
+  const r = rotarIA(prompt, archivo);
+  if (!r.datos) { const e = fallo('ia-falla'); e.detalle = r.motivos.join(' · ').slice(0, 200); throw e; }
+  return { datos: r.datos };
 }
 
 function rotarIA(prompt, archivo) {
   const cache = CacheService.getScriptCache();
   const orden = [
-    ['gemini', llamarGemini],
-    ['mistral', llamarMistral],
-    ['groq', llamarGroq]
+    ['Gemini', llamarGemini],
+    ['Mistral', llamarMistral],
+    ['Groq', llamarGroq]
   ];
+  const motivos = [];
   for (let i = 0; i < orden.length; i++) {
     const nombre = orden[i][0], fn = orden[i][1];
-    if (cache.get('ia-pausa:' + nombre)) continue;
+    if (cache.get('ia-pausa:' + nombre)) { motivos.push(nombre + ': en pausa por un error reciente'); continue; }
     try {
       const txt = fn(prompt, archivo);
       if (txt === null) continue; // sin llave, apagado o no admite este archivo
       const j = extraerJSON(txt);
-      if (j) return j;
+      if (j) return { datos: j, motivos };
+      motivos.push(nombre + ': respuesta sin datos');
     } catch (e) {
       const s = String(e.message || e);
-      const pausa = /429|quota|rate|exhaust|limit/i.test(s) ? 600 : 120; // cupo agotado: 10 min; otro error: 2 min
-      cache.put('ia-pausa:' + nombre, '1', pausa);
+      const cupo = /429|quota|rate|exhaust|limit/i.test(s);
+      cache.put('ia-pausa:' + nombre, '1', cupo ? 600 : 60); // cupo agotado: 10 min; otro error: 1 min
+      motivos.push(nombre + ': ' + (cupo ? 'cupo agotado' : /^40[13]/.test(s) ? 'llave no válida' : 'error ' + s.slice(0, 3)));
       console.warn('IA ' + nombre + ': ' + s.slice(0, 300));
     }
   }
-  return null;
+  return { datos: null, motivos };
+}
+/* qué IA responde, para el botón "Probar la IA" de la app (no gasta el cupo del día) */
+function diagnosticoIA() {
+  const prueba = 'Responde solo este JSON: {"ok": true}';
+  return [['Gemini', llamarGemini, 'GEMINI_LLAVE'], ['Mistral', llamarMistral, 'MISTRAL_LLAVE'], ['Groq', llamarGroq, 'GROQ_LLAVE']].map(p => {
+    if (!PROP.getProperty(p[2])) return p[0] + ': sin llave';
+    try { const t = p[1](prueba, null); return p[0] + ': ' + (extraerJSON(t) ? 'responde ✓' : 'responde, pero raro'); }
+    catch (e) { const s = String(e.message || e); return p[0] + ': ' + (/429|quota|rate|exhaust/i.test(s) ? 'cupo agotado' : /^40[13]/.test(s) ? 'llave no válida' : 'error ' + s.slice(0, 3)); }
+  });
 }
 function extraerJSON(t) {
   t = String(t || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```json|```/g, '');

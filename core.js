@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.6.0',ARREGLO=3,FECHA_VERSION='16/12/2026';
+const VERSION='2.7.0',ARREGLO=0,FECHA_VERSION='19/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -193,7 +193,7 @@ async function api(accion,datos={},{timeout=45000}={}){
   const url=nubeUrl();if(!url)throw new Error('sin-nube');
   const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),timeout);
   try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({accion,token:SES&&SES.token,version:VERSION},datos)),signal:ctl.signal});
-    const j=await r.json();if(!j.ok){const e=new Error(j.error||'error');e.code=j.codigo;throw e}return j}
+    const j=await r.json();if(!j.ok){const e=new Error(j.error||'error');e.code=j.codigo;e.detalle=j.detalle;throw e}return j}
   finally{clearTimeout(t)}}
 let syncTimer=null,syncando=false;
 function programarSync(){if(!enNube())return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>sincronizar(),1500)}
@@ -210,11 +210,12 @@ async function sincronizar({forzar}={}){
       for(const rec of res.cambios[col]){
         if(col==='hogar'){if(!COLA['hogar:h']||rec.mod>=DB.hogar.mod)DB.hogar=rec;continue}
         if(!DB[col])continue;const a=DB[col];const i=a.findIndex(r=>r.id===rec.id);
-        if(i<0){a.push(rec);if(col==='avisos'&&rec.pid!==SES.pid&&!rec.privado)nuevosAvisos.push(rec)}
+        if(i<0){a.push(rec);if(col==='avisos'&&rec.pid!==SES.pid&&!rec.privado&&!rec.borrado&&Date.now()-(+rec.fecha||0)<2*864e5)nuevosAvisos.push(rec)}
         else if(!COLA[col+':'+rec.id]||rec.mod>=a[i].mod)a[i]=rec}}
     CFG.ultimoSync=res.ahora;saveCfg();store.set('cc-cola',COLA);saveDB();
-    if(nuevosAvisos.length&&CFG.ultimoSyncPrevio)nuevosAvisos.filter(a=>a.tipo==='edicion'?CFG.notifEdit!==false:CFG.notifOtro).slice(-3).forEach(a=>notificar(textoPlano(a.t1),textoPlano(a.t2),{go:a.tipo==='edicion'&&a.cuentaId?'#detalle/'+a.cuentaId:'#avisos/'+a.id,aviso:a.id}));
+    if(nuevosAvisos.length&&CFG.ultimoSyncPrevio)nuevosAvisos.filter(a=>(typeof avisoDeCuentaVisible!=='function'||avisoDeCuentaVisible(a))&&(a.tipo==='edicion'?CFG.notifEdit!==false:CFG.notifOtro)).slice(-3).forEach(a=>notificar(textoPlano(a.t1),textoPlano(a.t2),{go:a.tipo==='edicion'&&a.cuentaId?'#detalle/'+a.cuentaId:'#avisos/'+a.id,aviso:a.id}));
     CFG.ultimoSyncPrevio=1;saveCfg();
+    depurarAvisos();
     await subirRecibosPendientes();
     asegurarRecurrentes();
     if(typeof refrescar==='function')refrescar();
@@ -247,14 +248,38 @@ async function notificar(titulo,cuerpo,data={}){
   if(!('Notification' in window)||Notification.permission!=='granted')return;
   try{const r=await navigator.serviceWorker.ready;await r.showNotification(titulo,{body:cuerpo,icon:'icon-192.png',badge:'badge-96.png',tag:data.tag||undefined,data})}
   catch(e){try{new Notification(titulo,{body:cuerpo,icon:'icon-192.png'})}catch(_){}}}
+/* recordatorios: 3 días antes, 1 día antes, el día y, si se vence, sin llenar de avisos:
+   a los 1, 3 y 7 días de vencida y después una vez por semana, hasta 2 meses */
+const VENCIDA_DIAS=[1,3,7,14,21,28,35,42,49,56];
+const recordarDe=c=>Object.assign({d3:true,d1:true,dia:true,vence:true},c.recordar||{});
+function textoRecordatorio(c,clave,d){
+  if(clave==='d3')return'Faltan 3 días para pagar '+c.nombre;
+  if(clave==='d1')return'Mañana vence '+c.nombre;
+  if(clave==='dia')return'Hoy vence '+c.nombre;
+  return c.nombre+(d===1?' venció ayer':' sigue sin pagarse · venció hace '+d+' días')}
 function revisarRecordatorios(){
   if(!DB||!CFG.notifRec)return;const ahora=new Date();if(ahora.getHours()<CFG.hora||ahora.getHours()>=21)return;
   const hoy=hoyISO();const env=store.get('cc-rec-env')||{};let cambio=false;
   vivos('cuentas').forEach(c=>{if(!c.limite)return;if(!c.compartida&&c.duenio!==yo().id)return;const x=calc(c);if(x.completo)return;
-    const r=c.recordar||{};const d=dias(hoy,c.limite);let key=null,t=null;
-    if(r.d3&&d===3){key='d3';t='Faltan 3 días para pagar '+c.nombre}
-    else if(r.dia&&d===0){key='dia';t='Hoy vence '+c.nombre}
-    else if(r.vence&&d<0){key='vence';t=c.nombre+' está vencida'}
+    const r=recordarDe(c);const d=dias(hoy,c.limite);let key=null;
+    if(r.d3&&d===3)key='d3';else if(r.d1&&d===1)key='d1';else if(r.dia&&d===0)key='dia';
+    else if(r.vence&&d<0&&VENCIDA_DIAS.includes(-d))key='vence';
     if(!key)return;const k=c.id+':'+key+(key==='vence'?':'+hoy:'');if(env[k])return;
-    env[k]=1;cambio=true;const f=x.falta[yo().id];notificar(t,(f?'Te faltan '+fmt(f):'Valor '+fmt(c.valor))+' · pagar hasta '+fDia(c.limite),{go:'#detalle/'+c.id,tag:c.id})});
-  if(cambio)store.set('cc-rec-env',env)}
+    env[k]=Date.now();cambio=true;const f=x.falta[yo().id];notificar(textoRecordatorio(c,key,-d),(f?'Te faltan '+fmt(f):'Valor '+fmt(c.valor))+' · pagar hasta '+fDia(c.limite),{go:'#detalle/'+c.id,tag:c.id})});
+  if(podarRecEnv(env)||cambio)store.set('cc-rec-env',env)}
+/* la lista de recordatorios ya enviados no crece sin fin: se quitan los de más de 70 días */
+function podarRecEnv(env){let n=0;const lim=Date.now()-70*864e5;for(const k of Object.keys(env)){const v=env[k];const f=/:(\d{4}-\d{2}-\d{2})$/.exec(k);
+  const c=DB&&porId('cuentas',k.split(':')[0]);if(!c||c.borrado||(typeof v==='number'&&v>1&&v<lim)||(f&&pISO(f[1])<lim)){delete env[k];n++}}return n}
+
+/* ---------- limpieza de avisos viejos ----------
+   Cada persona deja de ver los avisos de más de N días (Ajustes › Notificaciones, por defecto 60).
+   Cuando los dos ya los ocultaron, quedan como borrados en la nube. Una vez al día. */
+function depurarAvisos({forzar}={}){
+  if(!DB||!SES)return 0;const dd=CFG.avisosDias===undefined?60:+CFG.avisosDias;if(!dd)return 0;
+  if(!forzar&&Date.now()-(+store.get('cc-dep')||0)<12*3600e3)return 0;store.set('cc-dep',Date.now());
+  const me=yo().id,lim=Date.now()-dd*864e5,ps=personas().map(p=>p.id);let n=0;
+  vivos('avisos').forEach(a=>{if(!(+a.fecha<lim))return;const oc=a.ocultos||[];if(oc.includes(me)&&!ps.every(p=>oc.includes(p)))return;
+    if(!oc.includes(me))a.ocultos=oc.concat(me);if(ps.every(p=>a.ocultos.includes(p))||a.privado)a.borrado=true;guardar('avisos',a,{silencio:true});n++});
+  /* leídos: solo los que aún existen */
+  const vivosId=new Set(vivos('avisos').map(a=>a.id));let m=0;for(const k of Object.keys(LEIDOS))if(!vivosId.has(k)){delete LEIDOS[k];m++}if(m)store.set('cc-leidos',LEIDOS);
+  if(n)programarSync();return n}
