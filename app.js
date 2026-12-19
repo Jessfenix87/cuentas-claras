@@ -988,7 +988,8 @@ function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16
    <div class="line"><label for="hora">Hora de los recordatorios</label><select class="in" id="hora" style="width:auto">${[6,7,8,9,10,12,14,18,20].map(h=>`<option value="${h}" ${CFG.hora===h?'selected':''}>${h>12?h-12:h}:00 ${h<12?'a. m.':'p. m.'}</option>`).join('')}</select></div>
    <div class="line"><span>Limpiar avisos viejos<br><span class="small">Los avisos más antiguos se quitan solos de tu lista.</span></span><select class="in" id="avDias" style="width:auto">${[[30,'a los 30 días'],[60,'a los 60 días'],[90,'a los 90 días'],[0,'nunca']].map(([k,l])=>`<option value="${k}" ${(CFG.avisosDias===undefined?60:+CFG.avisosDias)===k?'selected':''}>${l}</option>`).join('')}</select></div>
    <button class="btn o sm" data-act="probarNotif">Probar notificación</button><p class="hint expl">Manda un aviso de prueba para ver cómo te llegan.</p>
-   <p class="hint">Con la app web, los recordatorios salen al abrirla (desde la hora elegida). En la app de Android llegarán aunque esté cerrada.</p></div>
+   ${window.estadoAvisosApk?`<div class="card" style="box-shadow:none;border:1px solid var(--line)" id="cerrada"><b>Con la app cerrada</b><div id="cerradaEst"><span class="spin"></span></div>
+    <button class="btn o sm" data-act="pushPrueba">Probar aviso con la app cerrada</button><p class="hint expl">Te manda un aviso de prueba por internet. Toca y sal de la app: debe llegar en unos segundos.</p></div>`:'<p class="hint">Con la app web, los recordatorios salen al abrirla (desde la hora elegida). En la app de Android llegan aunque esté cerrada.</p>'}</div>
   <p class="sec" id="s-nube">Nube y sin conexión</p><div class="card">
    ${enNube()?`<b>${cola?'⏳ '+cola+' cambio(s) por subir':'✓ Todo guardado en la nube'}</b><span class="small">Última sincronización: ${CFG.ultimoSync?new Date(CFG.ultimoSync).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'aún no'}</span>
    <p class="hint">Sin internet puedes seguir usando la app: los cambios se guardan en el celular y se suben solos cuando vuelve la conexión.</p><button class="btn o sm" data-act="syncYa">Sincronizar ahora</button><p class="hint expl">Sube tus cambios y trae los de la otra persona ya, sin esperar.</p>`
@@ -1009,8 +1010,25 @@ function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16
 POST.ajustes=async()=>{
   const h=$('#hfTxt');if(h)h.textContent=(await huellaPosible())?'Usa la huella o el rostro de tu celular':'Este celular o navegador no lo permite';
   const hs=$('#hora');if(hs)hs.onchange=()=>{CFG.hora=+hs.value;saveCfg();toast('Hora guardada')};
+  pintarCerrada();
   const ad=$('#avDias');if(ad)ad.onchange=()=>{CFG.avisosDias=+ad.value;saveCfg();const n=depurarAvisos({forzar:true});toast(+ad.value?(n?n+' aviso(s) viejo(s) quitados':'Listo: los avisos viejos se quitarán solos'):'Los avisos ya no se quitan solos')};
   const bk=$('#bkf');if(bk)bk.onchange=()=>{CFG.bkfreq=+bk.value;saveCfg();store.del('cc-bksnooze');toast('Listo')}};
+/* diagnóstico de "avisos con la app cerrada" (solo APK): qué funciona y qué falta, en palabras claras */
+async function pintarCerrada(){const el=$('#cerradaEst');if(!el||!window.estadoAvisosApk)return;const e=await window.estadoAvisosApk();
+  const fila=(ok,t,s,boton='')=>`<div class="line" style="align-items:flex-start;padding:6px 0"><span style="flex:1"><b>${ok?'✓':'✗'} ${t}</b><br><span class="small">${s}</span></span>${boton}</div>`;
+  const reg=e.registro?new Date(e.registro).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
+  el.innerHTML=fila(e.permiso==='granted','Permiso de notificaciones',e.permiso==='granted'?'Android deja mostrar avisos de Cuentas Claras.':'Sin permiso no llega nada.',e.permiso==='granted'?'':'<button class="btn p sm" data-act="permiso" style="width:auto">Activar</button>')
+   +fila(e.push&&e.cerebro===true,'Avisos de '+esc(otro().nombre),!e.push?'Este APK se compiló sin Firebase: hace falta un APK nuevo.':e.cerebro===true?'Llegan aunque la app esté cerrada'+(reg?' · registrado el '+reg:'')+'.':e.cerebro===false?'Falta conectar Firebase en el Cerebro (la llave FCM_CUENTA). Sin eso, llegan solo al abrir la app.':'Este celular aún no se registra en el Cerebro.',e.push&&e.cerebro!==true?'<button class="btn o sm" data-act="pushRegistrar" style="width:auto">Revisar</button>':'')
+   +fila(e.exacta!==false,'Recordatorios a la hora',e.exacta===false?'Android los puede retrasar. Toca Permitir y activa "Alarmas y recordatorios".':'Suenan a la hora elegida, con la app cerrada.',e.exacta===false?'<button class="btn o sm" data-act="alarmasExactas" style="width:auto">Permitir</button>':'')}
+ACT.pushRegistrar=async a=>{a.disabled=true;a.innerHTML='<span class="spin"></span>';if(window.registrarPushYa)window.registrarPushYa();setTimeout(pintarCerrada,5000)};
+ACT.alarmasExactas=async()=>{if(window.permitirAlarmasExactas)await window.permitirAlarmasExactas();pintarCerrada()};
+ACT.pushPrueba=async a=>{if(!enNube())return toast('Necesita la nube.');a.disabled=true;a.innerHTML='<span class="spin"></span> Enviando…';
+  try{const j=await api('pushPrueba',{},{timeout:60000});
+    if(!j.fcm)hoja(`<h3>Falta conectar Firebase</h3><p class="hint" style="font-size:.9rem">El Cerebro no tiene la llave <b>FCM_CUENTA</b>, así que no puede mandar avisos con la app cerrada. Los avisos llegan al abrir la app.</p><button class="btn p" data-act="cerrarHoja">Entendido</button>`);
+    else if(!j.celulares)hoja(`<h3>Este celular no está registrado</h3><p class="hint" style="font-size:.9rem">Firebase está listo, pero el Cerebro no tiene este celular. Activa las notificaciones, cierra y abre la app, y prueba otra vez.</p><button class="btn p" data-act="cerrarHoja">Entendido</button>`);
+    else toast(j.enviados?'Aviso enviado: sal de la app, debe llegar en segundos':'Firebase no aceptó el aviso (código '+(j.codigos||[]).join(', ')+')',8000)}
+  catch(e){toast(e.message==='accion'?'El Cerebro es de una versión anterior: pega el código 2.7.1 y publica una versión nueva.':errorTexto(e),8000)}
+  finally{if(document.body.contains(a)){a.disabled=false;a.textContent='Probar aviso con la app cerrada'}}};
 ACT.renombrar=a=>{const p=personas().find(x=>x.id===a.dataset.p);const s=hoja(`<h3>Nombre</h3><input class="in" id="rnN" value="${esc(p.nombre)}" maxlength="30"><button class="btn p" id="rnOk">Guardar</button><button class="btn o" data-act="cerrarHoja">Cancelar</button>`);
   s.querySelector('#rnOk').onclick=()=>{const n=s.querySelector('#rnN').value.trim();if(!n)return;p.nombre=n;if(p.id===yo().id){SES.nombre=n;store.set('cc-ses',SES)}guardar('hogar',DB.hogar);cerrarHoja();render()}};
 ACT.compartirCodigo=async()=>{const t=`Únete a Cuentas Claras para llevar las cuentas de la casa conmigo. Abre este enlace: ${linkInvitacion()} (o en la app toca "Me invitaron: tengo un código" y escribe: ${DB.hogar.codigo})`;
