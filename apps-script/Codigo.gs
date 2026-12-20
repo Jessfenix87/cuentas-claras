@@ -1,6 +1,6 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.7.1 (prueba de avisos push desde la app; la IA dice por qué no responde y se prueba desde la app)
+ * Versión 2.7.2 (IA solo con Gemini y modelos vigentes por defecto; prueba de avisos push desde la app)
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
@@ -9,7 +9,7 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.7.1';
+const VERSION = '2.7.2';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
@@ -330,9 +330,10 @@ function respaldoNocturno() {
   todos.sort((a, b) => b.getDateCreated() - a.getDateCreated()).slice(30).forEach(f => f.setTrashed(true)); // guarda los últimos 30
 }
 
-/* ====================== INTELIGENCIA ARTIFICIAL (rotación interna) ======================
- * Orden: 1 Gemini → 2 Mistral → 3 Groq (todas con plan gratis).
- * Si uno no tiene llave, se agotó el cupo o falla, pasa al siguiente.
+/* ====================== INTELIGENCIA ARTIFICIAL (solo Gemini) ======================
+ * Usa la llave GEMINI_LLAVE. Prueba en orden los modelos de la propiedad GEMINI_MODELOS
+ * (si no existe: gemini-3.5-flash-lite y luego gemini-3.6-flash); si uno ya no existe, pasa al siguiente.
+ * Para sumar otra IA más adelante: una función llamarX como llamarGemini y un paso más en rotarIA.
  * La app nunca muestra qué proveedor respondió.
  */
 const PROMPTS = {
@@ -352,7 +353,7 @@ const PROMPTS = {
   }
 };
 
-const LLAVES_IA = ['GEMINI_LLAVE', 'MISTRAL_LLAVE', 'GROQ_LLAVE'];
+const LLAVES_IA = ['GEMINI_LLAVE'];
 function ia(q) {
   const u = autenticar(q);
   /* sin ninguna llave la IA no puede funcionar: se dice claro (antes salía "no disponible" sin más) */
@@ -365,7 +366,6 @@ function ia(q) {
   if (!prompt) throw fallo('tarea');
   const archivo = q.tarea === 'recibo' ? { mime: String(q.mime || 'image/jpeg'), b64: q.b64 } : null;
   if (archivo && !archivo.b64) throw fallo('archivo');
-  if (archivo && !esImagen(archivo) && !PROP.getProperty('GEMINI_LLAVE')) throw fallo('ia-pdf'); // solo Gemini lee PDF
   const r = rotarIA(prompt, archivo);
   if (!r.datos) { const e = fallo('ia-falla'); e.detalle = r.motivos.join(' · ').slice(0, 200); throw e; }
   return { datos: r.datos };
@@ -373,39 +373,26 @@ function ia(q) {
 
 function rotarIA(prompt, archivo) {
   const cache = CacheService.getScriptCache();
-  const orden = [
-    ['Gemini', llamarGemini],
-    ['Mistral', llamarMistral],
-    ['Groq', llamarGroq]
-  ];
-  const motivos = [];
-  for (let i = 0; i < orden.length; i++) {
-    const nombre = orden[i][0], fn = orden[i][1];
-    if (cache.get('ia-pausa:' + nombre)) { motivos.push(nombre + ': en pausa por un error reciente'); continue; }
-    try {
-      const txt = fn(prompt, archivo);
-      if (txt === null) continue; // sin llave, apagado o no admite este archivo
-      const j = extraerJSON(txt);
-      if (j) return { datos: j, motivos };
-      motivos.push(nombre + ': respuesta sin datos');
-    } catch (e) {
-      const s = String(e.message || e);
-      const cupo = /429|quota|rate|exhaust|limit/i.test(s);
-      cache.put('ia-pausa:' + nombre, '1', cupo ? 600 : 60); // cupo agotado: 10 min; otro error: 1 min
-      motivos.push(nombre + ': ' + (cupo ? 'cupo agotado' : /^40[13]/.test(s) ? 'llave no válida' : 'error ' + s.slice(0, 3)));
-      console.warn('IA ' + nombre + ': ' + s.slice(0, 300));
-    }
+  if (cache.get('ia-pausa:Gemini')) return { datos: null, motivos: ['Gemini: en pausa por un error reciente'] };
+  try {
+    const j = extraerJSON(llamarGemini(prompt, archivo));
+    return j ? { datos: j, motivos: [] } : { datos: null, motivos: ['Gemini: respuesta sin datos'] };
+  } catch (e) {
+    const s = String(e.message || e);
+    const cupo = /429|quota|rate|exhaust|limit/i.test(s);
+    cache.put('ia-pausa:Gemini', '1', cupo ? 600 : 60); // cupo agotado: 10 min; otro error: 1 min
+    console.warn('IA Gemini: ' + s.slice(0, 300));
+    return { datos: null, motivos: ['Gemini: ' + motivoIA(s)] };
   }
-  return { datos: null, motivos };
 }
-/* qué IA responde, para el botón "Probar la IA" de la app (no gasta el cupo del día) */
+const motivoIA = s => /429|quota|rate|exhaust|limit/i.test(s) ? 'cupo agotado' : /^40[13]/.test(s) ? 'llave no válida' : /^404/.test(s) ? 'ningún modelo de GEMINI_MODELOS existe' : 'error ' + s.slice(0, 3);
+/* qué responde, para el botón "Probar la IA" de la app (no gasta el cupo del día): dice el modelo y cuánto tardó */
 function diagnosticoIA() {
-  const prueba = 'Responde solo este JSON: {"ok": true}';
-  return [['Gemini', llamarGemini, 'GEMINI_LLAVE'], ['Mistral', llamarMistral, 'MISTRAL_LLAVE'], ['Groq', llamarGroq, 'GROQ_LLAVE']].map(p => {
-    if (!PROP.getProperty(p[2])) return p[0] + ': sin llave';
-    try { const t = p[1](prueba, null); return p[0] + ': ' + (extraerJSON(t) ? 'responde ✓' : 'responde, pero raro'); }
-    catch (e) { const s = String(e.message || e); return p[0] + ': ' + (/429|quota|rate|exhaust/i.test(s) ? 'cupo agotado' : /^40[13]/.test(s) ? 'llave no válida' : 'error ' + s.slice(0, 3)); }
-  });
+  if (!PROP.getProperty('GEMINI_LLAVE')) return ['Gemini: sin llave'];
+  const t0 = Date.now();
+  try { const t = llamarGemini('Responde solo este JSON: {"ok": true}', null); const seg = Math.round((Date.now() - t0) / 1000);
+    return ['Gemini: ' + (extraerJSON(t) ? 'responde ✓' : 'responde, pero raro') + ' (' + MODELO_USADO + ', ' + seg + ' s)']; }
+  catch (e) { return ['Gemini: ' + motivoIA(String(e.message || e))]; }
 }
 function extraerJSON(t) {
   t = String(t || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```json|```/g, '');
@@ -418,44 +405,24 @@ function pedir(url, headers, cuerpo) {
   if (code >= 300) throw new Error(code + ' ' + txt.slice(0, 300));
   return JSON.parse(txt);
 }
-function mensajesOpenAI(prompt, archivo, comoObjeto) {
-  const content = [{ type: 'text', text: prompt }];
-  if (archivo) { const url = 'data:' + archivo.mime + ';base64,' + archivo.b64; content.push({ type: 'image_url', image_url: comoObjeto ? { url } : url }); }
-  return [{ role: 'user', content }];
-}
-const esImagen = a => !a || /^image\//.test(a.mime);
 
+let MODELO_USADO = '';
 function llamarGemini(prompt, archivo) {
   const key = PROP.getProperty('GEMINI_LLAVE'); if (!key) return null;
-  const modelos = (PROP.getProperty('GEMINI_MODELOS') || 'gemini-2.5-flash,gemini-3.5-flash,gemini-3.1-flash-lite').split(',');
+  const modelos = (PROP.getProperty('GEMINI_MODELOS') || 'gemini-3.5-flash-lite,gemini-3.6-flash').split(',');
   const parts = [{ text: prompt }]; if (archivo) parts.unshift({ inline_data: { mime_type: archivo.mime, data: archivo.b64 } });
   let ultimo;
   for (let i = 0; i < modelos.length; i++) {
     try {
       const j = pedir('https://generativelanguage.googleapis.com/v1beta/models/' + modelos[i].trim() + ':generateContent', { 'x-goog-api-key': key },
         { contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } });
+      MODELO_USADO = modelos[i].trim();
       return ((j.candidates || [])[0] || {}).content.parts.map(p => p.text || '').join('');
     } catch (e) { ultimo = e; if (!/^404|^400/.test(String(e.message))) throw e; } // modelo no disponible: prueba el siguiente
   }
   throw ultimo;
 }
-function llamarMistral(prompt, archivo) {
-  const key = PROP.getProperty('MISTRAL_LLAVE'); if (!key || !esImagen(archivo)) return null;
-  const j = pedir('https://api.mistral.ai/v1/chat/completions', { Authorization: 'Bearer ' + key },
-    { model: PROP.getProperty('MISTRAL_MODELO') || 'mistral-small-2506', messages: mensajesOpenAI(prompt, archivo, false), response_format: { type: 'json_object' }, temperature: 0 });
-  return j.choices[0].message.content;
-}
-function llamarGroq(prompt, archivo) {
-  const key = PROP.getProperty('GROQ_LLAVE'); if (!key || !esImagen(archivo)) return null;
-  const j = pedir('https://api.groq.com/openai/v1/chat/completions', { Authorization: 'Bearer ' + key },
-    { model: PROP.getProperty('GROQ_MODELO') || 'qwen/qwen3.8-27b', messages: mensajesOpenAI(prompt, archivo, true), temperature: 0 });
-  return j.choices[0].message.content;
-}
 /* Prueba rápida desde el editor: dice qué IA responde (sin gastar el cupo diario de la app) */
 function probarIA() {
-  const prueba = 'Responde solo este JSON: {"ok": true}';
-  [['Gemini', llamarGemini], ['Mistral', llamarMistral], ['Groq', llamarGroq]].forEach(p => {
-    try { const t = p[1](prueba, null); Logger.log(p[0] + ': ' + (t === null ? 'sin llave o apagado' : 'responde ✓ ' + String(t).slice(0, 60))); }
-    catch (e) { Logger.log(p[0] + ': ERROR ' + String(e.message).slice(0, 200)); }
-  });
+  diagnosticoIA().forEach(l => Logger.log(l));
 }

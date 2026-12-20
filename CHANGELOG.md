@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.7.0 arreglo 4 · 20/12/2026
+- **IA solo con Gemini**: se quitaron Mistral y Groq del Cerebro y de la app (nunca tuvieron llave). Si más adelante se quiere otra IA, se agrega.
+- **IA más rápida**: el Cerebro probaba primero modelos de Gemini ya retirados y tardaba unos 3 minutos; ahora usa por defecto gemini-3.5-flash-lite y, si falla, gemini-3.6-flash (se cambian con la propiedad GEMINI_MODELOS). "Probar la IA" dice qué modelo respondió y cuánto tardó.
+- Cerebro 2.7.2.
+
 ## 2.7.0 arreglo 3 · 20/12/2026
 - **Probar aviso con la app cerrada**: si Firebase falla, ya no dice solo "error". Muestra qué pasó (llave incompleta, llave rechazada por Google, private_key dañada o falta de permiso del Cerebro) y el texto exacto que dio el Cerebro.
 
