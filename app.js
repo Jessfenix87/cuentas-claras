@@ -389,7 +389,7 @@ POST.inicio=()=>{deslizables();if(!CFG.guiaVista&&!enRefresco)setTimeout(()=>gui
    Un recorrido con "reflector": oscurece la pantalla, ilumina una parte y explica para qué sirve.
    Sale sola la primera vez y se repite desde Menú › Guía de uso. */
 /* cada paso: [qué iluminar (o null), título, texto corto, "Ver más" opcional]. Lo corto se lee de un vistazo;
-   el detalle queda plegado para quien lo quiera. El $ camina de paso en paso y salta al llegar. */
+   el detalle queda plegado para quien lo quiera. El signo $ camina de paso en paso y salta al llegar. */
 const PASOS_GUIA=[
  [null,'👋 ¡Hola! Te muestro la app','En un par de minutos ves lo principal. Puedes saltarla cuando quieras.','Usa <b>Siguiente</b> y <b>Atrás</b>, o las flechas del teclado. Esta guía queda siempre en <b>Menú › Guía de uso</b>.'],
  ['.stats','Tu mes de un vistazo','Cuántas cuentas están pendientes, cuáles se acercan y cuáles ya pagaste. <b>Toca un cuadro</b> para ver solo esas.','"Se acerca" es cuando faltan 5 días o menos para la fecha límite. Toca otra vez el cuadro para quitar el filtro.'],
@@ -993,7 +993,7 @@ const NOVEDADES=[
  ['2.9.0',['📲 <b>Invitación</b> con enlace que se puede tocar y la imagen del QR adjunta.',
   '🚪 <b>Cerrar sesión</b>, <b>Salir de este hogar</b> y <b>Eliminar mi cuenta</b> en Menú › Personas, debajo de tu nombre.',
   '⬆️ Al <b>cerrar sesión</b>, la app primero sube lo que tengas pendiente; si no puede, te avisa antes de perderlo.',
-  '🧭 <b>Guía de uso</b> nueva, con más detalle plegado en "Ver más" y un $ que te acompaña paso a paso.',
+  '🧭 <b>Guía de uso</b> nueva, con más detalle plegado en "Ver más" y el signo $ que camina y salta paso a paso.',
   '👋 <b>Salir de este hogar</b>: te vas con tus cuentas "Solo mía" a un hogar nuevo; los demás conservan las compartidas con su historial.',
   '🗑️ <b>Eliminar mi cuenta</b>, con tu contraseña. Si se van a borrar cuentas de tu Archivo, antes te avisa cuántas son y te deja descargarlas.',
   '🔑 Si ya tienes cuenta y estás sola o solo, puedes <b>unirte a otro hogar</b> con su código.',
