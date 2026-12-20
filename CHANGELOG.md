@@ -6,6 +6,13 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.9.0 arreglo 7 · 20/12/2026
+- **Archivo: quién la eliminó**. En cada cuenta archivada dice "La eliminaste el…" solo a quien la eliminó; a los demás les dice "Jei la eliminó el…" (con el nombre de esa persona). Las que se archivaron antes de este arreglo dicen "Se eliminó el…", porque no se guardaba quién fue.
+- **Quitar de mi Archivo** (antes "Quitar del archivo") ya no la borra del Archivo de todos: la quita solo del tuyo. Los demás la siguen viendo, con la nota "Vanessa la quitó de su Archivo el…". Así nadie pierde la prueba de un reclamo porque otro limpió su Archivo. Tiene Deshacer.
+- **Restaurar la cuenta** sigue siendo para todos: vuelve a Inicio con sus pagos y comprobantes.
+- El Excel que se descarga del Archivo trae la columna **Eliminada por**.
+- Solo cambia la app; el Cerebro sigue en 2.9.0 y no hay que pegar nada.
+
 ## Cerebro 2.9.0 (se actualiza solo) · 20/12/2026
 - **El Cerebro se actualiza solo**: una vez al día (4 a. m.) mira el Codigo.gs de GitHub; si hay una versión más nueva, guarda una copia suya en Drive › Respaldos, se reemplaza, crea una versión y la pone en la implementación que ya existe (misma dirección). Usa la API de Google Apps Script con tu propia cuenta: no guarda contraseñas ni llaves.
 - Se activa una sola vez: API de Google Apps Script encendida en script.google.com › Configuración, el appsscript.json de GitHub (trae los permisos nuevos) y ejecutar **activarAutoActualizacion**.

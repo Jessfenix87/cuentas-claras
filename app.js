@@ -395,7 +395,7 @@ const PASOS_GUIA=[
  ['.stats','Tu mes de un vistazo','Cuántas cuentas están pendientes, cuáles se acercan y cuáles ya pagaste. <b>Toca un cuadro</b> para ver solo esas.','"Se acerca" es cuando faltan 5 días o menos para la fecha límite. Toca otra vez el cuadro para quitar el filtro.'],
  ['main .segc','Mes o quincena','Mira todo el mes o agrupa las cuentas por quincena.','Los días de cada quincena se cambian en <b>Menú › Quincenas</b>.'],
  ['main .pills','Compartidas o solo tuyas','Filtra la lista. Las cuentas <b>"Solo mía"</b> son privadas: los demás no las ven.'],
- ['main .bill','Cada cuenta','Tócala para ver el detalle, <b>registrar un pago</b> o adjuntar el comprobante. Desliza ← para eliminarla.','Si eliminas una cuenta que ya tenía pagos, queda guardada en <b>Menú › Archivo</b> con sus comprobantes, por si hay un reclamo.'],
+ ['main .bill','Cada cuenta','Tócala para ver el detalle, <b>registrar un pago</b> o adjuntar el comprobante. Desliza ← para eliminarla.','Si eliminas una cuenta que ya tenía pagos, queda guardada en <b>Menú › Archivo</b> con sus comprobantes, por si hay un reclamo. Si es compartida, los demás ven en su Archivo quién la eliminó.'],
  ['.fab','Agregar una cuenta','Con <b>+</b> creas una cuenta nueva. Con la IA puedes llenarla con la foto del recibo.','Al crearla eliges <b>Compartida</b> o <b>Solo mía</b>, si es mensual o quincenal y si se repite. Siempre revisas lo que llenó la IA antes de guardar.'],
  [null,'🤝 Con quién se comparte','Una cuenta compartida se reparte entre las personas que marques.','<ul><li>Si en el hogar hay 3 o más, al crearla marcas <b>con quién</b>: solo ellos la ven y reciben sus avisos.</li><li><b>Partes iguales</b>, <b>Porcentaje</b> (el % de cada uno) o <b>La paga una persona</b>.</li><li>Si alguien paga todo "a medias", los demás quedan debiéndole su parte y registran la devolución cuando paguen.</li></ul>'],
  ['.top a[href^="#persona"]','Lo que pagó cada uno','Toca un círculo para ver los aportes y el historial de cada persona.'],
@@ -491,12 +491,13 @@ function planBorrado(c){const serie=c.serie?vivos('cuentas').filter(o=>o.serie==
   const quitar=serie.filter(o=>o.id===c.id||!calc(o).completo),quedan=serie.filter(o=>!quitar.includes(o));return{quitar,quedan}}
 /* Archivo: si está activo, una cuenta eliminada que tenía pagos se guarda (con sus pagos y comprobantes) en Menú › Archivo */
 const archivoOn=()=>CFG.archivo!==false;
-function borrarCuentaYa(c){const {quitar,quedan}=planBorrado(c);const antes=[];const guarda=(col,r)=>{antes.push([col,r,r.borrado,r.fin,r.archivada])};const ar=Date.now();
-  quitar.forEach(o=>{guarda('cuentas',o);const conPagos=archivoOn()&&vivos('pagos').some(p=>p.cuentaId===o.id);o.borrado=true;o.fin=true;if(conPagos)o.archivada=ar;guardar('cuentas',o,{silencio:true});
+function borrarCuentaYa(c){const {quitar,quedan}=planBorrado(c);const antes=[];const guarda=(col,r)=>{antes.push([col,r,r.borrado,r.fin,r.archivada,r.archPor,r.archQuitada])};const ar=Date.now();
+  quitar.forEach(o=>{guarda('cuentas',o);const conPagos=archivoOn()&&vivos('pagos').some(p=>p.cuentaId===o.id);o.borrado=true;o.fin=true;if(conPagos){o.archivada=ar;o.archPor=yo().id;delete o.archQuitada}guardar('cuentas',o,{silencio:true});
     vivos('pagos').filter(p=>p.cuentaId===o.id).forEach(p=>{guarda('pagos',p);p.borrado=true;if(conPagos)p.archivada=ar;guardar('pagos',p,{silencio:true})});
     vivos('recibos').filter(r=>r.cuentaId===o.id).forEach(r=>{guarda('recibos',r);r.borrado=true;if(conPagos)r.archivada=ar;guardar('recibos',r,{silencio:true})})});
   quedan.forEach(o=>{guarda('cuentas',o);o.fin=true;guardar('cuentas',o,{silencio:true})});programarSync();
-  return()=>{antes.forEach(([col,r,bo,fi,arc])=>{r.borrado=bo;if(fi===undefined)delete r.fin;else r.fin=fi;if(arc===undefined)delete r.archivada;else r.archivada=arc;guardar(col,r,{silencio:true})});programarSync()}}
+  const pon=(r,k,v)=>{if(v===undefined)delete r[k];else r[k]=v};
+  return()=>{antes.forEach(([col,r,bo,fi,arc,apor,aq])=>{r.borrado=bo;pon(r,'fin',fi);pon(r,'archivada',arc);pon(r,'archPor',apor);pon(r,'archQuitada',aq);guardar(col,r,{silencio:true})});programarSync()}}
 ACT.borrarCuenta=async a=>{const c=porId('cuentas',a.dataset.id);const {quitar,quedan}=planBorrado(c);const arch=archivoOn()&&quitar.some(o=>vivos('pagos').some(p=>p.cuentaId===o.id));
   const extra=quitar.length===2?' También se quita la otra cuota sin pagar de esta cuenta.':quitar.length>2?' También se quitan las otras '+(quitar.length-1)+' cuotas sin pagar de esta cuenta.':'';
   if(!(await confirmar('¿Eliminar '+c.nombre+'?','Se quita de la lista con sus pagos y recibos.'+extra+(repiteDe(c)!=='no'?' No se crearán más.':'')+(quedan.length?' Las cuotas pagadas completas quedan en el historial.':'')+(arch?'<br><br>🗄️ Sus pagos y comprobantes quedan guardados en <b>Menú › Archivo</b> por si hay un reclamo.':''),'Eliminar',{peligro:true})))return;
@@ -938,30 +939,40 @@ ACT.recCompartir=async a=>{const r=porId('recibos',a.dataset.id);const b=await a
   const img=/^image\//.test(r.mime);const bb=img?await conMarca(b,r).catch(()=>b):b;const f=new File([bb],img?nombreConMarca(r):r.nombre,{type:bb.type||r.mime});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Comprobante'})}catch(e){}}else{descargar(bb,f.name);toast('Este navegador no permite compartir archivos: se descargó.')}};
 
 /* =================== ARCHIVO DE CUENTAS PAGADAS =================== */
-function archivadas(){return(DB.cuentas||[]).filter(c=>c.borrado&&c.archivada&&puedoVer(c)).sort((a,b)=>String(b.limite).localeCompare(String(a.limite)))}
+/* desde 2.9.0 arreglo 7: c.archPor = quién la eliminó; c.archQuitada = {persona: fecha} de quienes la quitaron de SU Archivo.
+   Quitar del Archivo es de cada persona: los demás la siguen viendo, con una nota de quién la quitó. */
+const quitadaPorMi=c=>!!(c.archQuitada&&c.archQuitada[yo().id]);
+const quitadaPorOtros=c=>Object.keys(c.archQuitada||{}).filter(id=>id!==yo().id);
+const fArch=t=>fDiaA(isoOf(new Date(t)));
+const archQuien=c=>!c.archPor?'Se eliminó el '+fArch(c.archivada):c.archPor===yo().id?'La eliminaste el '+fArch(c.archivada):esc(nombreDe(c.archPor))+' la eliminó el '+fArch(c.archivada);
+const archQuitaron=c=>quitadaPorOtros(c).map(id=>esc(nombreDe(id))+' la quitó de su Archivo el '+fArch(c.archQuitada[id]));
+function archivadas(){return(DB.cuentas||[]).filter(c=>c.borrado&&c.archivada&&puedoVer(c)&&!quitadaPorMi(c)).sort((a,b)=>String(b.limite).localeCompare(String(a.limite)))}
 const pagosArch=c=>(DB.pagos||[]).filter(p=>p.cuentaId===c.id&&(!p.borrado||p.archivada)&&p.tipo!=='devolucion');
 const recibosArch=c=>(DB.recibos||[]).filter(r=>r.cuentaId===c.id&&(!r.borrado||r.archivada));
 VISTAS.archivo=()=>{const on=archivoOn();const ls=on?archivadas():[];let g='';
   const html=ls.map(c=>{const ps=pagosArch(c),rs=recibosArch(c);const m=ym(c.limite||isoOf(new Date(c.archivada)));const cab=m!==g?`<p class="sec">${cap(ymNombre(m))}</p>`:'';g=m;
-    return cab+`<button class="bill" data-go="#archivada/${c.id}"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">Pagado ${fmt(ps.reduce((t,p)=>t+p.valor,0))} de ${fmt(c.valor)} · ${rs.length} comprobante${rs.length===1?'':'s'}</span><span class="small">Eliminada el ${fDiaA(isoOf(new Date(c.archivada)))}</span></span>›</button>`}).join('');
+    return cab+`<button class="bill" data-go="#archivada/${c.id}"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">Pagado ${fmt(ps.reduce((t,p)=>t+p.valor,0))} de ${fmt(c.valor)} · ${rs.length} comprobante${rs.length===1?'':'s'}</span><span class="small">${archQuien(c)}</span>${archQuitaron(c).map(t=>`<span class="small">${t}</span>`).join('')}</span>›</button>`}).join('');
   return`${bar('Archivo','#menu')}<main><div class="card"><div class="line"><span><b>Guardar lo que elimine</b><br><span class="small">Las cuentas con pagos que elimines quedan aquí, con sus pagos y comprobantes, por si hay un reclamo.</span></span>${sw(on,'archivoTog','Guardar en el archivo')}</div>${on?'':'<p class="hint">Apagado: las cuentas que elimines no se guardan. Lo que ya estaba archivado sigue guardado y vuelve a verse si lo activas.</p>'}</div>
   ${on?(html||'<div class="empty">Aún no hay cuentas archivadas.<br>Cuando elimines una cuenta que tenía pagos, quedará aquí.</div>'):''}</main>`};
-VISTAS.archivada=id=>{const c=porId('cuentas',id);if(!c||!c.archivada||!puedoVer(c))return bar('Archivo','#archivo')+'<main><div class="empty">No está en el archivo.</div></main>';
+VISTAS.archivada=id=>{const c=porId('cuentas',id);if(!c||!c.archivada||!puedoVer(c)||quitadaPorMi(c))return bar('Archivo','#archivo')+'<main><div class="empty">No está en el archivo.</div></main>';
   const ps=pagosArch(c).sort((a,b)=>b.fecha.localeCompare(a.fecha)),rs=recibosArch(c).sort((a,b)=>b.fecha.localeCompare(a.fecha));
-  return`${bar(c.nombre,'#archivo')}<main><div class="msg"><b>🗄️ Cuenta archivada</b><span>La eliminaste el ${fDiaA(isoOf(new Date(c.archivada)))}. Ya no cuenta en Inicio ni en el Resumen; aquí queda como respaldo.</span></div>
+  return`${bar(c.nombre,'#archivo')}<main><div class="msg"><b>🗄️ Cuenta archivada</b><span>${archQuien(c)}. Ya no cuenta en Inicio ni en el Resumen; aquí queda como respaldo.${archQuitaron(c).map(t=>'<br>'+t+'; para ti sigue aquí.').join('')}</span></div>
    <div class="card"><span class="small">${esc(c.categoria||'')} · ${c.compartida?'Compartida':'Solo mía'}${c.cuotas?' · '+cuotaTexto(c):''}</span><h2 style="margin:0;font-size:1.3rem">${iconoDe(c)} ${esc(c.nombre)}</h2><span class="small">${c.corte?'Corte: '+fDiaA(c.corte)+' · ':''}Pagar hasta: ${fDiaA(c.limite)}</span><b style="font-size:1.3rem">${fmt(c.valor)}</b>${c.nota?`<p class="hint">${esc(c.nota)}</p>`:''}</div>
    <p class="sec">Pagos</p><div class="card hist">${ps.map(p=>`<div><span class="small" style="flex:none;width:72px">${fDiaA(p.fecha)}</span><span style="flex:1">${descPago(p,c)}</span></div>`).join('')||'<p class="hint">Sin pagos.</p>'}</div>
    <div class="line"><p class="sec" style="margin:0">Comprobantes</p>${rs.length?`<button class="btn o sm" style="min-height:34px" data-act="bajarArch" data-id="${c.id}">⬇ Descargar (${rs.length})</button>`:''}</div>
    <div class="recs">${rs.map(r=>`<button class="rec" data-go="#recibo/${r.id}"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1"><b>Comprobante de ${esc(nombreDe(r.pid))}</b><br><span class="small">${fDiaA(r.fecha)}</span></span></button>`).join('')||'<p class="hint">Sin comprobantes.</p>'}</div>
    <button class="btn o" data-act="restaurarArch" data-id="${c.id}">Restaurar la cuenta</button><p class="hint">Vuelve a Inicio con sus pagos y comprobantes.</p>
-   <button class="btn d sm" data-act="quitarArch" data-id="${c.id}" style="align-self:center">Quitar del archivo</button></main>`};
+   <button class="btn d sm" data-act="quitarArch" data-id="${c.id}" style="align-self:center">Quitar de mi Archivo</button></main>`};
 POST.archivada=()=>miniaturas();
 ACT.archivoTog=()=>{CFG.archivo=!archivoOn();saveCfg();render();toast(archivoOn()?'Archivo activado':'Archivo apagado: lo que elimines ya no se guarda')};
 ACT.restaurarArch=async a=>{const c=porId('cuentas',a.dataset.id);if(!c)return;if(!(await confirmar('¿Restaurar '+c.nombre+'?','Vuelve a Inicio con sus pagos y comprobantes.','Restaurar')))return;
-  [['cuentas',[c]],['pagos',(DB.pagos||[]).filter(p=>p.cuentaId===c.id&&p.archivada===c.archivada)],['recibos',(DB.recibos||[]).filter(r=>r.cuentaId===c.id&&r.archivada===c.archivada)]].forEach(([col,rs])=>rs.forEach(r=>{r.borrado=false;delete r.archivada;guardar(col,r,{silencio:true})}));
+  [['cuentas',[c]],['pagos',(DB.pagos||[]).filter(p=>p.cuentaId===c.id&&p.archivada===c.archivada)],['recibos',(DB.recibos||[]).filter(r=>r.cuentaId===c.id&&r.archivada===c.archivada)]].forEach(([col,rs])=>rs.forEach(r=>{r.borrado=false;delete r.archivada;delete r.archPor;delete r.archQuitada;guardar(col,r,{silencio:true})}));
   programarSync();toast(c.nombre+' restaurada');irSin('#detalle/'+c.id)};
-ACT.quitarArch=async a=>{const c=porId('cuentas',a.dataset.id);if(!c)return;if(!(await confirmar('¿Quitar del archivo?','<b>'+esc(c.nombre)+'</b> deja de verse aquí. Los comprobantes siguen en la carpeta de Drive del Cerebro.','Quitar',{peligro:true})))return;
-  const t=c.archivada;c.archivada=0;guardar('cuentas',c);irSin('#archivo');toast('Quitada del archivo',6000,{texto:'Deshacer',fn:()=>{c.archivada=t;guardar('cuentas',c);render()}})};
+ACT.quitarArch=async a=>{const c=porId('cuentas',a.dataset.id);if(!c)return;const me=yo().id;
+  const siguen=c.compartida?entreDe(c).filter(id=>id!==me&&!(c.archQuitada||{})[id]):[];
+  if(!(await confirmar('¿Quitar de tu Archivo?','<b>'+esc(c.nombre)+'</b> deja de verse en tu Archivo.'+(siguen.length?' '+esc(listaNombres(siguen.map(nombreDe)))+(siguen.length===1?' la sigue':' la siguen')+' viendo en el suyo, con una nota de que la quitaste.':'')+' Los comprobantes siguen en la carpeta de Drive del Cerebro.','Quitar',{peligro:true})))return;
+  c.archQuitada=Object.assign({},c.archQuitada,{[me]:Date.now()});guardar('cuentas',c);irSin('#archivo');
+  toast('Quitada de tu Archivo',6000,{texto:'Deshacer',fn:()=>{const q=Object.assign({},c.archQuitada);delete q[me];if(Object.keys(q).length)c.archQuitada=q;else delete c.archQuitada;guardar('cuentas',c);render()}})};
 ACT.bajarArch=a=>ACT.bajarRecibos({dataset:{c:a.dataset.id,arch:'1'}});
 
 /* =================== MENÚ Y ACERCA DE =================== */
@@ -990,7 +1001,8 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
 /* "Acerca de" muestra las novedades de las 2 últimas versiones (la más nueva primero) */
 const NOVEDADES=[
- ['2.9.0',['👆 En <b>Personas</b> las opciones de cada uno se abren al <b>tocar su nombre</b>, y la invitación con el QR también va plegada.',
+ ['2.9.0',['🗄️ <b>Archivo</b>: en las cuentas compartidas dice <b>quién la eliminó</b>. <b>Quitar de mi Archivo</b> la quita solo del tuyo; los demás la siguen viendo, con una nota de quién la quitó.',
+  '👆 En <b>Personas</b> las opciones de cada uno se abren al <b>tocar su nombre</b>, y la invitación con el QR también va plegada.',
   '📲 <b>Invitación</b> con enlace que se puede tocar y la imagen del QR adjunta.',
   '🚪 <b>Cerrar sesión</b>, <b>Salir de este hogar</b> y <b>Eliminar mi cuenta</b> en Menú › Personas, al tocar tu nombre.',
   '⬆️ Al <b>cerrar sesión</b>, la app primero sube lo que tengas pendiente; si no puede, te avisa antes de perderlo.',
@@ -1202,10 +1214,10 @@ function archivoQueSePierde(){const me=yo().id,solo=personas().length<2;
   return archivadas().filter(c=>solo||(!c.compartida?c.duenio===me:entreDe(c).every(id=>id===me)))}
 /* descarga esas cuentas en un Excel (cuentas y pagos) y sus comprobantes, como en Archivo › Descargar */
 async function descargarArchivo(cs){const TIPO={aporte:'Aporte parcial',medias:'Pago completo a medias',completo:'Pago completo',individual:'Pago (solo de una persona)',devolucion:'Devolución'};
-  const hojaC=[COLS_XLS.concat(['Archivada el'])].concat(cs.map(c=>filaCuenta(c).concat([{date:isoOf(new Date(c.archivada))}])));
+  const hojaC=[COLS_XLS.concat(['Archivada el','Eliminada por'])].concat(cs.map(c=>filaCuenta(c).concat([{date:isoOf(new Date(c.archivada))},c.archPor?nombreDe(c.archPor):''])));
   const pagos=cs.flatMap(c=>(DB.pagos||[]).filter(p=>p.cuentaId===c.id&&(!p.borrado||p.archivada)).map(p=>[p,c])).sort((a,b)=>String(a[0].fecha).localeCompare(b[0].fecha));
   const hojaP=[['Fecha de pago','Cuenta','Quién pagó','Tipo','Valor','Pagar hasta','Comprobantes']].concat(pagos.map(([p,c])=>[{date:p.fecha},c.nombre,nombreDe(p.pid),TIPO[p.tipo]||p.tipo,{money:true,v:p.valor},c.limite?{date:c.limite}:'',recibosArch(c).filter(r=>r.pagoId===p.id).length]));
-  descargar(Excel.writeXlsx([{name:'Archivo',rows:hojaC,widths:[22,12,14,14,14,10,12,30,12,10,10,24,14]},{name:'Pagos',rows:hojaP,widths:[14,22,14,24,14,14,12]}]),`Archivo Cuentas Claras ${hoyISO()}.xlsx`);
+  descargar(Excel.writeXlsx([{name:'Archivo',rows:hojaC,widths:[22,12,14,14,14,10,12,30,12,10,10,24,14,16]},{name:'Pagos',rows:hojaP,widths:[14,22,14,24,14,14,12]}]),`Archivo Cuentas Claras ${hoyISO()}.xlsx`);
   const rs=cs.flatMap(c=>recibosArch(c));if(!rs.length)return{n:0,de:0};const files=[];const usados={};
   for(const r of rs){const b=await archivoDe(r).catch(()=>null);if(!b)continue;const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};let n=`${r.fecha} ${c.nombre} - ${nombreDe(r.pid)}`.replace(/[\\/:*?"<>|]/g,'-');const ext=(String(r.nombre).match(/\.[a-z0-9]{2,4}$/i)||[''])[0]||(/pdf/.test(r.mime)?'.pdf':'.jpg');let k=n,i=2;while(usados[k+ext])k=n+' ('+(i++)+')';usados[k+ext]=1;files.push({name:k+ext,data:new Uint8Array(await b.arrayBuffer())})}
   if(files.length){if(window.guardarVarios)await guardarVarios(files);else descargar(Excel.zip(files),`Comprobantes del Archivo ${hoyISO()}.zip`)}
@@ -1313,7 +1325,7 @@ ACT.restaurar=async()=>{const f=await pedirArchivo('.json,application/json');if(
   if(!d||d.app!=='cuentas-claras')return toast('El archivo no es una copia de Cuentas Claras.');
   if(!(await confirmar('¿Restaurar la copia?',`Copia del ${new Date(d.fecha).toLocaleDateString('es-CO')} con ${d.cuentas.filter(c=>!c.borrado).length} cuentas. Se juntan con las de ahora (si una cuenta está en las dos, queda la más reciente).`,'Restaurar')))return;
   const mapP={};(d.hogar.personas||[]).forEach((p,i)=>{const q=personas()[i];if(q)mapP[p.id]=q.id});const mp=id=>mapP[id]||id;
-  const fix=r=>{const o=JSON.parse(JSON.stringify(r));['pid','creadoPor','duenio','para'].forEach(k=>{if(o[k])o[k]=mp(o[k])});if(o.deuda){o.deuda.de=mp(o.deuda.de);o.deuda.para=mp(o.deuda.para)}(o.deudas||[]).forEach(d=>{d.de=mp(d.de);d.para=mp(d.para)});['vistoPor','entre','para','ocultos'].forEach(k=>{if(Array.isArray(o[k]))o[k]=o[k].map(mp)});
+  const fix=r=>{const o=JSON.parse(JSON.stringify(r));['pid','creadoPor','duenio','para','archPor'].forEach(k=>{if(o[k])o[k]=mp(o[k])});if(o.archQuitada){const n={};Object.keys(o.archQuitada).forEach(k=>n[mp(k)]=o.archQuitada[k]);o.archQuitada=n}if(o.deuda){o.deuda.de=mp(o.deuda.de);o.deuda.para=mp(o.deuda.para)}(o.deudas||[]).forEach(d=>{d.de=mp(d.de);d.para=mp(d.para)});['vistoPor','entre','para','ocultos'].forEach(k=>{if(Array.isArray(o[k]))o[k]=o[k].map(mp)});
     if(o.division){if(o.division.quien)o.division.quien=mp(o.division.quien);if(o.division.por){const n={};Object.keys(o.division.por).forEach(k=>n[mp(k)]=o.division.por[k]);o.division.por=n}}return o};
   let n=0;for(const col of COLS){for(const r of d[col]||[]){const o=fix(r);const cur=porId(col,o.id);if(!cur||o.mod>cur.mod){guardar(col,o,{silencio:true});const m=porId(col,o.id);m.mod=o.mod;n++}}}
   saveDB();for(const [id,b64] of Object.entries(d.archivos||{})){const r=porId('recibos',id);if(r)await idb.set(id,b64ToBlob(b64,r.mime))}
