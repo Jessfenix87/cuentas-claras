@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.7.0 arreglo 3 · 20/12/2026
+- **Probar aviso con la app cerrada**: si Firebase falla, ya no dice solo "error". Muestra qué pasó (llave incompleta, llave rechazada por Google, private_key dañada o falta de permiso del Cerebro) y el texto exacto que dio el Cerebro.
+
 ## 2.7.0 arreglo 2 · 20/12/2026
 - **Sin nombres fijos**: Notificaciones, Avisos, Menú y los mensajes de pago ya no dicen el nombre de la otra persona como si siempre fueran dos. Dicen "alguien más" o "los demás", y donde se nombra a la gente salen todos ("Ana y Luis").
 - **Avisos con la app cerrada**: al abrir Notificaciones, si algo sale ✗, la app le pregunta al Cerebro en ese momento (antes mostraba lo de la última revisión, de hasta 12 horas atrás). Ahora dice si el Cerebro tiene una versión vieja o si le falta la llave FCM_CUENTA.

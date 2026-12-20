@@ -1037,8 +1037,17 @@ ACT.pushPrueba=async a=>{if(!enNube())return toast('Necesita la nube.');a.disabl
     if(!j.fcm)hoja(`<h3>Falta conectar Firebase</h3><p class="hint" style="font-size:.9rem">El Cerebro no tiene la llave <b>FCM_CUENTA</b>, así que no puede mandar avisos con la app cerrada. Los avisos llegan al abrir la app.</p><button class="btn p" data-act="cerrarHoja">Entendido</button>`);
     else if(!j.celulares)hoja(`<h3>Este celular no está registrado</h3><p class="hint" style="font-size:.9rem">Firebase está listo, pero el Cerebro no tiene este celular. Activa las notificaciones, cierra y abre la app, y prueba otra vez.</p><button class="btn p" data-act="cerrarHoja">Entendido</button>`);
     else toast(j.enviados?'Aviso enviado: sal de la app, debe llegar en segundos':'Firebase no aceptó el aviso (código '+(j.codigos||[]).join(', ')+')',8000)}
-  catch(e){toast(e.message==='accion'?'El Cerebro es de una versión anterior: pega el código 2.7.1 y publica una versión nueva.':errorTexto(e),8000)}
+  catch(e){if(e.message==='accion')return toast('El Cerebro es de una versión anterior: pega el código 2.7.1 y publica una versión nueva.',8000);
+    const d=String(e.detalle||'');if(!d)return toast(errorTexto(e),8000);const m=motivoFCM(d);
+    hoja(`<h3>Firebase no respondió bien</h3><p class="hint" style="font-size:.9rem">${m}</p><p class="small" style="word-break:break-word;opacity:.75">Lo que dijo el Cerebro: ${esc(d.slice(0,300))}</p><button class="btn p" data-act="cerrarHoja">Entendido</button>`)}
   finally{if(document.body.contains(a)){a.disabled=false;a.textContent='Probar aviso con la app cerrada'}}};
+/* traduce el error del Cerebro al probar Firebase a qué revisar */
+function motivoFCM(d){
+  if(/JSON|Unexpected|SyntaxError|is not valid|position \d/i.test(d))return 'La llave <b>FCM_CUENTA</b> no quedó completa. En el Cerebro, el valor debe ser todo el archivo .json: empieza con <b>{</b> y termina con <b>}</b>. Pégalo otra vez, toca Guardar propiedades del script y publica Nueva versión.';
+  if(/invalid_grant|Invalid JWT|account not found|disabled|deleted/i.test(d))return 'Google rechazó la llave de Firebase (puede ser vieja o borrada). Genera una clave privada nueva en Firebase › Configuración del proyecto › Cuentas de servicio, pégala en <b>FCM_CUENTA</b> y publica Nueva versión.';
+  if(/private|key|RSA|computeRsa|Invalid argument/i.test(d))return 'La parte "private_key" de la llave está dañada. Pega otra vez el archivo .json completo, sin cambiarle nada, en <b>FCM_CUENTA</b> y publica Nueva versión.';
+  if(/permis|authoriz|autoriz|external_request|UrlFetch/i.test(d))return 'El Cerebro aún no tiene permiso para conectarse a internet. En el editor del Cerebro elige la función <b>probarPush</b>, toca Ejecutar y acepta los permisos; luego publica Nueva versión.';
+  return 'Firebase dio un error que no reconozco. Mándame una captura de esta pantalla.'}
 ACT.renombrar=a=>{const p=personas().find(x=>x.id===a.dataset.p);const s=hoja(`<h3>Nombre</h3><input class="in" id="rnN" value="${esc(p.nombre)}" maxlength="30"><button class="btn p" id="rnOk">Guardar</button><button class="btn o" data-act="cerrarHoja">Cancelar</button>`);
   s.querySelector('#rnOk').onclick=()=>{const n=s.querySelector('#rnN').value.trim();if(!n)return;p.nombre=n;if(p.id===yo().id){SES.nombre=n;store.set('cc-ses',SES)}guardar('hogar',DB.hogar);cerrarHoja();render()}};
 ACT.compartirCodigo=async()=>{const t=`Únete a Cuentas Claras para llevar las cuentas de la casa conmigo. Abre este enlace: ${linkInvitacion()} (o en la app toca "Me invitaron: tengo un código" y escribe: ${DB.hogar.codigo})`;
