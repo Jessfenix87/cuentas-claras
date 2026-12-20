@@ -1,18 +1,56 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.8.0 (hogares sin límite de personas; los avisos push solo llegan a quienes comparten la cuenta)
+ * Versión 2.8.1 (todo en Mi unidad › Apps › Cuentas Claras – App; arreglarCarpetas junta lo que quedó en otra carpeta)
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
  *
  * Primera vez: ejecuta la función `configurar` una sola vez desde el editor.
+ * Si aparece otra carpeta "Cuentas Claras – App": ejecuta `arreglarCarpetas` (la primera de la lista).
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.8.0';
+const VERSION = '2.8.1';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
+
+/* ====================== CARPETA EN DRIVE ======================
+ * Todo vive en Mi unidad › Apps › Cuentas Claras – App, con Recibos y Respaldos adentro.
+ * arreglarCarpetas (va primero para que sea la que el editor tiene elegida): vuelve a apuntar el Cerebro
+ * a esa carpeta, pasa ahí lo que haya quedado en otra carpeta "Cuentas Claras – App" y devuelve la hoja.
+ * No borra nada: la carpeta sobrante queda vacía para que la mandes a la papelera tú. */
+const NOMBRE_CARPETA = 'Cuentas Claras – App';
+function arreglarCarpetas() {
+  const raiz = carpetaApp();
+  const sub = n => { const it = raiz.getFoldersByName(n); return it.hasNext() ? it.next() : raiz.createFolder(n); };
+  const destinos = { RECIBOS_ID: sub('Recibos'), RESPALDOS_ID: sub('Respaldos') };
+  Object.keys(destinos).forEach(k => {
+    const id = PROP.getProperty(k), d = destinos[k];
+    if (id && id !== d.getId()) { try { juntar(DriveApp.getFolderById(id), d); } catch (e) { Logger.log(k + ': ' + e); } }
+    PROP.setProperty(k, d.getId());
+  });
+  PROP.setProperty('CARPETA_ID', raiz.getId());
+  if (PROP.getProperty('HOJA_ID')) {
+    const hoja = DriveApp.getFileById(PROP.getProperty('HOJA_ID'));
+    if (!estaEn(hoja, raiz)) hoja.moveTo(raiz);
+  }
+  Logger.log('Listo: el Cerebro usa Mi unidad › Apps › ' + NOMBRE_CARPETA + ' (' + raiz.getUrl() + '). Si había otra carpeta con ese nombre, quedó vacía: ya la puedes mandar a la papelera.');
+}
+/* la carpeta Mi unidad › Apps › Cuentas Claras – App (la crea solo si no existe) */
+function carpetaApp() {
+  const raizDrive = DriveApp.getRootFolder(); const apps = raizDrive.getFoldersByName('Apps'); let primera = null;
+  while (apps.hasNext()) { const a = apps.next(); primera = primera || a; const it = a.getFoldersByName(NOMBRE_CARPETA); if (it.hasNext()) return it.next(); }
+  return (primera || raizDrive.createFolder('Apps')).createFolder(NOMBRE_CARPETA);
+}
+/* pasa lo de una carpeta a otra; si ya hay algo con el mismo nombre, no lo toca (lo dice en el registro) */
+function juntar(origen, destino) {
+  const fs = origen.getFiles();
+  while (fs.hasNext()) { const f = fs.next(); if (destino.getFilesByName(f.getName()).hasNext()) Logger.log('Ya estaba, no se movió: ' + f.getName()); else f.moveTo(destino); }
+  const ds = origen.getFolders();
+  while (ds.hasNext()) { const d = ds.next(); const it = destino.getFoldersByName(d.getName()); if (it.hasNext()) juntar(d, it.next()); else d.moveTo(destino); }
+}
+function estaEn(archivo, carpeta) { const ps = archivo.getParents(); while (ps.hasNext()) if (ps.next().getId() === carpeta.getId()) return true; return false; }
 
 /* ====================== CONFIGURACIÓN INICIAL ====================== */
 function configurar() {
@@ -25,13 +63,9 @@ function configurar() {
     ssId = ss.getId();
     PROP.setProperty('HOJA_ID', ssId);
   }
-  if (!PROP.getProperty('CARPETA_ID')) {
-    const raiz = DriveApp.createFolder('Cuentas Claras – App');
-    PROP.setProperty('CARPETA_ID', raiz.getId());
-    PROP.setProperty('RECIBOS_ID', raiz.createFolder('Recibos').getId());
-    PROP.setProperty('RESPALDOS_ID', raiz.createFolder('Respaldos').getId());
-    DriveApp.getFileById(ssId).moveTo(raiz);
-  }
+  /* carpeta: siempre Mi unidad › Apps › Cuentas Claras – App. Antes, si faltaba la propiedad CARPETA_ID,
+     creaba otra carpeta en la raíz y movía la hoja allá (así apareció la carpeta repetida el 20 dic 2026). */
+  if (!PROP.getProperty('CARPETA_ID') || !PROP.getProperty('RECIBOS_ID') || !PROP.getProperty('RESPALDOS_ID')) arreglarCarpetas();
   limpiarAzure();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'respaldoNocturno').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('respaldoNocturno').timeBased().everyDays(1).atHour(3).inTimezone('America/Bogota').create();

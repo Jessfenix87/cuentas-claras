@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.8.0 · Cerebro 2.8.1 · 20/12/2026
+- **Carpeta de Drive**: el Cerebro ya no crea otra carpeta "Cuentas Claras – App" en la raíz de Drive si le falta la propiedad CARPETA_ID. Siempre usa Mi unidad › Apps › Cuentas Claras – App.
+- Función nueva **arreglarCarpetas** (se ejecuta una vez desde el editor): vuelve a apuntar el Cerebro a esa carpeta, pasa ahí los recibos y respaldos que hayan caído en la otra y devuelve la hoja de datos. No borra nada.
+- La app no cambia.
+
 ## 2.8.0 · 20/12/2026
 - **Hogares sin límite de personas**: el Cerebro ya no frena en 2. Cualquiera con el código de invitación se une.
 - **Con quién se comparte**: al crear o editar una cuenta compartida (si el hogar tiene 3 o más personas) se marca con quiénes es. Solo ellos la ven, aparecen en "¿Quién pagó?", ponen su parte y reciben sus avisos (también los push del Cerebro).
