@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.9.0 arreglo 3 · 20/12/2026
+- **Cerrar sesión sin perder cambios**: si hay cambios o comprobantes sin subir, la app los sube primero ("Subiendo cambios…") y cierra solo si lo logra. Sin internet o si la nube no responde, avisa cuántos se perderían y deja **Reintentar**, **Cerrar sesión igual y perderlos** (en rojo) o **Cancelar**. Sin nada pendiente, cierra como antes.
+- Solo cambia la app; el Cerebro sigue en 2.9.0.
+
 ## 2.9.0 arreglo 2 · 20/12/2026
 - **Tu cuenta va en Personas**: el correo, Cerrar sesión, Salir de este hogar y Eliminar mi cuenta salieron del final del Menú y ahora están en Menú › Personas, debajo de tu renglón. Cerrar sesión sigue también en Seguridad.
 - Texto de Salir de este hogar: "Dejas de compartir cuentas con Ana, que conserva todo el historial" (antes decía "Ellos conservan…" aunque fuera una sola persona).

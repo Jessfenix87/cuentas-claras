@@ -978,6 +978,7 @@ ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
 const NOVEDADES=[
  ['2.9.0',['📲 <b>Invitación</b> con enlace que se puede tocar y la imagen del QR adjunta.',
   '🚪 <b>Cerrar sesión</b>, <b>Salir de este hogar</b> y <b>Eliminar mi cuenta</b> en Menú › Personas, debajo de tu nombre.',
+  '⬆️ Al <b>cerrar sesión</b>, la app primero sube lo que tengas pendiente; si no puede, te avisa antes de perderlo.',
   '👋 <b>Salir de este hogar</b>: te vas con tus cuentas "Solo mía" a un hogar nuevo; los demás conservan las compartidas con su historial.',
   '🗑️ <b>Eliminar mi cuenta</b>, con tu contraseña. Si se van a borrar cuentas de tu Archivo, antes te avisa cuántas son y te deja descargarlas.',
   '🔑 Si ya tienes cuenta y estás sola o solo, puedes <b>unirte a otro hogar</b> con su código.',
@@ -1132,7 +1133,20 @@ ACT.tocarVersion=()=>{const t=Date.now();toquesV=toquesV.filter(x=>t-x<3000).con
   if(toquesV.length>=7){AVANZADA=true;toquesV=[];toast('Conexión avanzada visible en Menú › Nube (hasta que cierres la app)',5000)}else if(toquesV.length>=4)toast('Faltan '+(7-toquesV.length)+' toques',1200)};
 ACT.guardarNube=async()=>{const u=$('#nubeUrl').value.trim();if(u&&!/^https:\/\/script\.google(usercontent)?\.com\//.test(u))return toast('La dirección debe ser de script.google.com');CFG.nubeUrl=u;saveCfg();
   if(!u)return toast('Dirección borrada');try{await api('estado');toast('Conexión con la nube ✓')}catch(e){toast(errorTexto(e))}render()};
-ACT.salir=async()=>{const cola=Object.keys(COLA).length;if(!(await confirmar('¿Cerrar sesión?',cola&&enNube()?`Hay ${cola} cambio(s) sin subir a la nube; se perderán.`:(SES.local?'Tus datos quedan guardados en este celular. Para volver, entra con tu correo y contraseña.':'Tus datos quedan en la nube.'),'Cerrar sesión',{peligro:!!cola})))return;cerrarSesion()};
+/* Cerrar sesión: si hay cambios o comprobantes sin subir, primero los sube ("Subiendo cambios…") y cierra solo si lo logra.
+   Sin internet o si falla: avisa que se perderían y deja reintentar o cerrar igual, a propósito. */
+const porSubir=()=>enNube()?Object.keys(COLA).length+vivos('recibos').filter(r=>!r.driveId&&r.pid===SES.pid).length:0;
+async function subirTodo(){for(let i=0;i<150&&syncando;i++)await new Promise(r=>setTimeout(r,200));await sincronizar({forzar:true});return porSubir()===0}
+ACT.salir=async()=>{
+  if(!(await confirmar('¿Cerrar sesión?',SES.local?'Tus datos quedan guardados en este celular. Para volver, entra con tu correo y contraseña.':'Tus datos quedan en la nube. Para volver, entra con tu correo y contraseña.','Cerrar sesión')))return;
+  if(!porSubir())return cerrarSesion();
+  for(;;){hoja(`<h3>Subiendo cambios…</h3><p class="hint" style="font-size:.9rem"><span class="spin"></span> Antes de cerrar sesión subo a la nube lo que hiciste en este celular.</p>`);
+    const ok=await subirTodo().catch(()=>false);if(ok){cerrarHoja();return cerrarSesion()}
+    const n=porSubir();
+    const r=await new Promise(res=>{const s=hoja(`<h3>${n===1?'No se pudo subir 1 cambio':'No se pudieron subir '+n+' cambios'}</h3><p class="hint" style="font-size:.9rem">${navigator.onLine?'La nube no respondió.':'Este celular está sin internet.'} Si cierras sesión ahora, ${n===1?'ese cambio se pierde':'esos cambios se pierden'} y no se pueden recuperar.</p>
+      <button class="btn p" id="slReint">Reintentar</button><button class="btn d" id="slIgual">Cerrar sesión igual y perderlos</button><button class="btn o" id="slNo">Cancelar</button>`);
+      s.querySelector('#slReint').onclick=()=>res('otra');s.querySelector('#slIgual').onclick=()=>res('igual');s.querySelector('#slNo').onclick=()=>res('no')});
+    if(r==='otra')continue;cerrarHoja();if(r==='igual')cerrarSesion();return}};
 /* deudas sin saldar de una persona (en las cuentas que comparte): lo que debe y lo que le deben */
 function deudasPendientes(pid){const debe=[],leDeben=[];
   vivos('cuentas').filter(c=>c.compartida&&esDeCuenta(c,pid)).forEach(c=>calc(c).deudas.filter(d=>d.pendiente>0).forEach(d=>{if(d.de===pid)debe.push(Object.assign({c},d));else if(d.para===pid)leDeben.push(Object.assign({c},d))}));
