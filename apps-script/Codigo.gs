@@ -1,6 +1,6 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.7.2 (IA solo con Gemini y modelos vigentes por defecto; prueba de avisos push desde la app)
+ * Versión 2.8.0 (hogares sin límite de personas; los avisos push solo llegan a quienes comparten la cuenta)
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
@@ -9,7 +9,7 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.7.2';
+const VERSION = '2.8.0';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
@@ -141,7 +141,7 @@ function unirse(q) {
     for (let i = 1; i < v.length; i++) if (v[i][1] === codigo) fila = i + 1;
     if (fila < 0) throw fallo('codigo');
     const h = JSON.parse(v[fila - 1][2]);
-    if (h.personas.length >= 2) throw fallo('lleno');
+    // sin límite de personas por hogar (antes eran máximo 2)
     const pid = Utilities.getUuid().replace(/-/g, '').slice(0, 16), sal = Utilities.getUuid();
     h.personas.push({ id: pid, nombre, correo, unido: true }); h.mod = Date.now();
     guardarHogar(h, fila);
@@ -255,12 +255,15 @@ function pushPrueba(q) {
 }
 function pushAviso(u, a, h) {
   if (!PROP.getProperty('FCM_CUENTA')) return;
-  const nombre = pid => { const p = (h.personas || []).filter(x => x.id === pid)[0]; return p ? p.nombre : 'la otra persona'; };
+  const nombre = pid => { const p = (h.personas || []).filter(x => x.id === pid)[0]; return p ? p.nombre : 'alguien del hogar'; };
+  // si el aviso dice a quiénes les toca (cuentas compartidas solo con algunos), solo a ellos les llega
+  const para = Array.isArray(a.para) && a.para.length ? a.para : null;
   const plano = t => String(t || '').replace(/«([^»]+)»/g, (m, pid) => nombre(pid));
   const titulo = plano(a.t1).slice(0, 120), cuerpo = plano(a.t2).slice(0, 400);
   const { sh, v } = filas('Usuarios');
   for (let i = 1; i < v.length; i++) {
     if (v[i][4] !== u.hogar || v[i][5] === u.pid) continue;
+    if (para && para.indexOf(v[i][5]) < 0) continue;
     let lista = []; try { lista = JSON.parse(v[i][COL_PUSH - 1] || '[]'); } catch (e) { }
     const antes = lista.length;
     // cuenta editada: abre la cuenta y respeta el interruptor "Cuando … edita una cuenta" (ed)
