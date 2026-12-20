@@ -1,6 +1,7 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.10.0 (la IA empareja los nombres de un Excel con las cuentas de la app, para importar pagos)
+ * Versión 2.10.0 (la IA empareja los nombres de un Excel con las cuentas de la app, para importar pagos;
+ *                y se pone al día solo más rápido: cada hora, o al minuto si la app ya es más nueva)
  * Desde 2.9.0: salir del hogar, eliminar la cuenta, unirse a otro hogar con una cuenta que ya existe,
  *                y se actualiza solo desde GitHub: ver activarAutoActualizacion
  *
@@ -18,8 +19,8 @@ const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
 
-/* ====================== SE ACTUALIZA SOLO (desde 2.9.0) ======================
- * Una vez al día (4 a. m.) el Cerebro mira el Codigo.gs de GitHub (repo público Jessfenix87/cuentas-claras, rama main).
+/* ====================== SE ACTUALIZA SOLO (desde 2.9.0; cada hora desde 2.10.0) ======================
+ * Cada hora (hasta 2.9.0 era una vez al día, 4 a. m.) el Cerebro mira el Codigo.gs de GitHub (repo público Jessfenix87/cuentas-claras, rama main).
  * Si trae una versión más nueva: guarda una copia de sí mismo en Drive › Respaldos, se reemplaza con el código nuevo,
  * crea una versión y la pone en la implementación que ya existe (la misma dirección; nunca una implementación nueva).
  * Usa la API de Google Apps Script con tu propia cuenta (ScriptApp.getOAuthToken): no guarda contraseñas ni llaves.
@@ -35,8 +36,42 @@ function activarAutoActualizacion() {
   ScriptApp.newTrigger('actualizarSolo').timeBased().everyDays(1).atHour(4).inTimezone('America/Bogota').create();
   Logger.log('Listo: el Cerebro ' + VERSION + ' se revisa solo cada día a las 4 a. m. ' + r);
 }
-function actualizarSolo() { revisarActualizacion({}); }
-/* para no esperar al día siguiente: ejecútala desde el editor */
+/* desde 2.10.0: revisa cada hora (antes una vez al día) y la app puede pedir una revisión (ver pedirRevision).
+   La primera vez que corre esta versión cambia el activador diario por uno de cada hora; no pide permisos nuevos. */
+function actualizarSolo() {
+  try { asegurarCadaHora(); } catch (e) { console.warn('Activador: ' + (e.message || e)); }
+  const pid = PROP.getProperty('AUTO_PEDIDO_ID');
+  if (pid) { ScriptApp.getProjectTriggers().filter(t => t.getUniqueId() === pid).forEach(t => ScriptApp.deleteTrigger(t)); PROP.deleteProperty('AUTO_PEDIDO_ID'); }
+  const r = revisarActualizacion({});
+  const app = PROP.getProperty('AUTO_PEDIDO_APP'); if (app) { PROP.setProperty('AUTO_VISTO_APP', app); PROP.deleteProperty('AUTO_PEDIDO_APP'); }
+  return r;
+}
+function asegurarCadaHora() {
+  if (PROP.getProperty('AUTO_CADA') === 'hora') return;
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'actualizarSolo' && t.getUniqueId() !== PROP.getProperty('AUTO_PEDIDO_ID')).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('actualizarSolo').timeBased().everyHours(1).create();
+  PROP.setProperty('AUTO_CADA', 'hora');
+}
+/* La app manda su versión en cada pedido. Si es más nueva que este Cerebro (o aún no revisa cada hora),
+   se programa una revisión para dentro de 1 minuto. Como mucho una cada 10 minutos, y una sola vez por versión de la app.
+   Nunca hace fallar el pedido de la app. */
+function pedirRevision(q) {
+  try {
+    if (!PROP.getProperty('AUTO_ESTADO')) return; // la auto-actualización nunca se activó en este Cerebro
+    const vApp = String(q.version || '');
+    const appNueva = /^\d+\.\d+\.\d+$/.test(vApp) && masNueva(vApp, VERSION) && PROP.getProperty('AUTO_VISTO_APP') !== vApp;
+    if (!appNueva && PROP.getProperty('AUTO_CADA') === 'hora') return;
+    const cache = CacheService.getScriptCache(); if (cache.get('auto-pedido')) return; cache.put('auto-pedido', '1', 600);
+    const viejo = PROP.getProperty('AUTO_PEDIDO_ID');
+    if (viejo) { // uno ya programado: se espera, salvo que lleve más de 15 minutos sin correr
+      if (Date.now() - (+PROP.getProperty('AUTO_PEDIDO_EN') || 0) < 15 * 60e3) return;
+      ScriptApp.getProjectTriggers().filter(x => x.getUniqueId() === viejo).forEach(x => ScriptApp.deleteTrigger(x));
+    }
+    const t = ScriptApp.newTrigger('actualizarSolo').timeBased().after(60 * 1000).create();
+    PROP.setProperties({ AUTO_PEDIDO_ID: t.getUniqueId(), AUTO_PEDIDO_EN: String(Date.now()), AUTO_PEDIDO_APP: appNueva ? vApp : '' });
+  } catch (e) { console.warn('pedirRevision: ' + (e.message || e)); }
+}
+/* para no esperar: ejecútala desde el editor */
 function actualizarYa() { Logger.log(revisarActualizacion({})); }
 function apiScript(metodo, ruta, cuerpo) {
   const r = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + ruta, {
@@ -72,6 +107,7 @@ function revisarActualizacion({ soloProbar }) {
   try {
     const nuevo = bajarDeGitHub('Codigo.gs'), vNueva = versionDe(nuevo);
     if (!vNueva || nuevo.indexOf('function doPost') < 0 || nuevo.indexOf('function revisarActualizacion') < 0) return anotar('El Codigo.gs de GitHub no parece el Cerebro: no hice nada.');
+    if (!soloProbar && !masNueva(vNueva, VERSION)) return anotar('Al día (' + VERSION + ').'); // revisa cada hora: si no hay nada nuevo, ni toca la API
     const actual = apiScript('get', '/content'), impl = implementacionApp(); // también prueba que la API y los permisos funcionan
     if (soloProbar) return anotar('Prueba bien: la API responde, la implementación de la app es la ' + impl.deploymentId.slice(0, 12) + '… (versión ' + impl.deploymentConfig.versionNumber + ') y GitHub tiene la ' + vNueva + '.');
     if (!masNueva(vNueva, VERSION)) return anotar('Al día (' + VERSION + ').');
@@ -182,6 +218,7 @@ function doPost(e) {
     const q = JSON.parse(e.postData.contents);
     const fn = ACCIONES[q.accion];
     if (!fn) throw fallo('accion');
+    if (q.accion === 'sync' || q.accion === 'estado') pedirRevision(q);
     return salida(Object.assign({ ok: true }, fn(q) || {}));
   } catch (err) {
     return salida({ ok: false, error: err.codigo || 'error', detalle: err.codigo ? err.detalle : String(err.message || err), codigo: err.codigo === 'sesion' ? 'sesion' : undefined });

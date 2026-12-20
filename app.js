@@ -1461,7 +1461,7 @@ async function iaEmparejar(){const a=analizarHoja(F.libro[F.hoja].rows);if(!a)re
     const d=j.datos||{};let n=0;const usada=new Set(Object.values(F.emp));
     faltan.forEach((nom,i)=>{const v=d[i]??d[String(i)];if(typeof v!=='number'||v<0||v>=series.length)return;const k=series[v].k;if(F.empMano[norm(nom)]||usada.has(k))return;F.emp[norm(nom)]=k;F.empIA[norm(nom)]=1;usada.add(k);n++});
     toast(n?'La IA emparejó '+n+' cuenta'+(n===1?'':'s')+': revísalas.':'La IA no encontró más parejas. Elige a mano las que faltan.',6000)}
-  catch(e){toast(e&&e.message==='tarea'?'La IA podrá emparejar cuando el Cerebro se actualice (cada día a las 4 a. m.). Por ahora elige a mano las que faltan.':iaError(e).replace(/[Ll]lena la cuenta a mano|llénala a mano/,'elige a mano las que faltan'),8000)}
+  catch(e){toast(e&&e.message==='tarea'?'La IA podrá emparejar cuando el Cerebro se ponga al día (lo hace solo). Por ahora elige a mano las que faltan.':iaError(e).replace(/[Ll]lena la cuenta a mano|llénala a mano/,'elige a mano las que faltan'),8000)}
   F.iaTrab=false;render()}
 VISTAS.importarPagos=()=>{const pl=F.libro?planPagos():null;const ps=personas();
   const enApp=pl&&pl.a?[...new Set(pl.items.map(e=>e.nk))]:[];const marcados=pl&&pl.items?pl.items.filter(e=>e.on):[];const total=marcados.reduce((t,e)=>t+e.valor,0);
