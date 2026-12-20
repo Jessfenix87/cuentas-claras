@@ -1,7 +1,8 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.9.0 (salir del hogar, eliminar la cuenta, unirse a otro hogar con una cuenta que ya existe,
- *                y se actualiza solo desde GitHub: ver activarAutoActualizacion)
+ * Versión 2.10.0 (la IA empareja los nombres de un Excel con las cuentas de la app, para importar pagos)
+ * Desde 2.9.0: salir del hogar, eliminar la cuenta, unirse a otro hogar con una cuenta que ya existe,
+ *                y se actualiza solo desde GitHub: ver activarAutoActualizacion
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
@@ -12,7 +13,7 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.9.0';
+const VERSION = '2.10.0';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
@@ -606,6 +607,17 @@ const PROMPTS = {
       '. Responde SOLO un objeto JSON que diga en qué índice de columna está cada dato, o -1 si no está: ' +
       '{"nombre":, "categoria":, "valor":, "corte":, "limite":, "compartida":, "parte":, "link":, "periodo":, "quincena":, "repite":, "nota":}. ' +
       '"limite" es la fecha límite de pago; "corte" la fecha de corte; "parte" cómo se divide entre dos personas; "periodo" si es mensual o quincenal. No inventes.';
+  },
+  /* 2.10.0: para importar pagos desde Excel, une cada nombre del Excel con una cuenta de la app */
+  emparejar: function (q) {
+    const filas = (q.filas || []).slice(0, 60).map(s => String(s).slice(0, 60));
+    const cuentas = (q.cuentas || []).slice(0, 120).map(s => String(s).slice(0, 60));
+    return 'Empareja nombres de cuentas por pagar de un Excel con las cuentas de una app (en Colombia). ' +
+      'Filas del Excel (índice desde 0): ' + JSON.stringify(filas.map((h, i) => i + ': ' + h)) + '. ' +
+      'Cuentas de la app (índice desde 0): ' + JSON.stringify(cuentas.map((h, i) => i + ': ' + h)) + '. ' +
+      'Para cada fila del Excel di el índice de la cuenta de la app que es la misma (mismo servicio, banco o empresa; ' +
+      'ej. "AV Villas - Tarjeta" y "Tarjeta AV Villas"), o -1 si ninguna lo es. No uses la misma cuenta para dos filas. ' +
+      'Responde SOLO un objeto JSON con una llave por fila: {"0": índice, "1": índice, ...}. Si dudas, -1.';
   }
 };
 
@@ -618,7 +630,7 @@ function ia(q) {
   const hoyK = 'ia:' + u.hogar + ':' + Utilities.formatDate(new Date(), 'America/Bogota', 'yyyyMMdd');
   const usados = +(PROP.getProperty(hoyK) || 0); if (usados >= IA_POR_DIA) throw fallo('ia-cupo');
   PROP.setProperty(hoyK, String(usados + 1));
-  const prompt = q.tarea === 'recibo' ? PROMPTS.recibo : q.tarea === 'columnas' ? PROMPTS.columnas(q) : null;
+  const prompt = q.tarea === 'recibo' ? PROMPTS.recibo : q.tarea === 'columnas' ? PROMPTS.columnas(q) : q.tarea === 'emparejar' ? PROMPTS.emparejar(q) : null;
   if (!prompt) throw fallo('tarea');
   const archivo = q.tarea === 'recibo' ? { mime: String(q.mime || 'image/jpeg'), b64: q.b64 } : null;
   if (archivo && !archivo.b64) throw fallo('archivo');

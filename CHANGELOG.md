@@ -6,6 +6,14 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 · Cerebro 2.10.0 · 20/12/2026
+- **Importar pagos desde Excel** (Menú › Excel): para hojas con una columna por mes (o por quincena) con lo que se pagó, como "CUENTAS MENSUALES 2026". Eliges la hoja, el año si la hoja no lo dice, los meses o quincenas (cada uno dice cuántos pagos tiene) y quién los hizo.
+- Cada fila se empareja con su cuenta de la app: primero por nombre igual o parecido, y las que falten con la IA (o a mano). Se puede elegir **No importar** o **Crear cuenta nueva** (solo como historial).
+- Si la app no tiene la cuota de ese mes (por ejemplo noviembre, porque la cuenta se creó en diciembre), se crea ya pagada, con el valor del Excel. La fecha del pago sale del **Día de pago** de la fila (dentro de la quincena de la columna).
+- Se guardan como **pago completo**: nadie le debe a nadie por ellos. Avisa si la cuota ya tenía un pago en la app (y no la marca), si dos filas caen en la misma cuenta y mes, y no deja meses que aún no llegan. Llega un solo aviso a los demás: "Jei importó N pagos desde Excel".
+- **Importar cuentas** ahora entiende ese mismo diseño: títulos en las filas de arriba, encabezado en varias filas, columna Quincena (1ra/2da) sin título, **Día de pago** como fecha límite (de este mes), fila **Total** (se salta) y libros con varias hojas (eliges cuál; abre la del año más reciente). En esas hojas las cuentas quedan "cada mes", en la quincena de la columna Quincena.
+- **Cerebro 2.10.0**: la IA tiene una tarea nueva, "emparejar". Se instala solo a las 4 a. m.; antes de eso, Emparejar con IA dice que falta y se empareja a mano. No pide permisos nuevos.
+
 ## 2.9.0 arreglo 8 · 20/12/2026
 - **Las versiones nuevas llegan con la app abierta**: mientras la tienes en pantalla, la app revisa cada 5 minutos si hay versión nueva (antes solo al abrirla o al volver después de 30 minutos). Gasta unos pocos KB por revisión y nada mientras está en segundo plano.
 - Si estás en Inicio y no tocas la pantalla 20 segundos, se instala sola y te avisa "Actualizando…". Si estás haciendo algo, arriba aparece **Versión X lista · Actualizar ya** y se queda ahí hasta que lo toques o salgas de la app.
