@@ -1,6 +1,6 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.8.1 (todo en Mi unidad › Apps › Cuentas Claras – App; arreglarCarpetas junta lo que quedó en otra carpeta)
+ * Versión 2.9.0 (salir del hogar, eliminar la cuenta y unirse a otro hogar con una cuenta que ya existe)
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
@@ -10,7 +10,7 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.8.1';
+const VERSION = '2.9.0';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
@@ -100,7 +100,7 @@ function fallo(codigo) { const e = new Error(codigo); e.codigo = codigo; return 
 const ACCIONES = {
   estado: () => ({ version: VERSION }),
   registrar, entrar, unirse, recuperar, restablecer,
-  sync, subirRecibo, bajarRecibo, ia, registrarPush, pushPrueba
+  sync, subirRecibo, bajarRecibo, ia, registrarPush, pushPrueba, salirHogar, eliminarCuenta
 };
 
 /* ====================== HOJAS ====================== */
@@ -166,7 +166,7 @@ function entrar(q) {
 function unirse(q) {
   const correo = validarCorreo(q.correo);
   const ya = buscarUsuario(correo);
-  if (ya) return entrar(q); // ya tiene cuenta: entra normal
+  if (ya) return unirseConCuenta(q, ya); // ya tiene cuenta: entra, o se muda si el código es de otro hogar
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const clave = validarClave(q.clave), nombre = String(q.nombre || '').trim().slice(0, 30) || correo.split('@')[0];
@@ -183,6 +183,133 @@ function unirse(q) {
     const token = nuevoToken(sh.getLastRow(), sh);
     return { token, pid, nombre, hogar: h };
   } finally { lock.releaseLock(); }
+}
+
+/* ====================== SALIR DEL HOGAR, ELIMINAR LA CUENTA (2.9.0) ======================
+ * Quien sale no se borra de hogar.personas: queda con "fuera" (fecha) para que su nombre siga en el historial,
+ * pero la app ya no lo cuenta. Las cuentas compartidas se quedan con los demás, con todos sus pagos y recibos.
+ * Lo que era solo de esa persona (sus "Solo mía" y las compartidas en las que ya no queda nadie más)
+ * se va con ella a su hogar nuevo (o se borra si elimina la cuenta). */
+const activos = h => (h.personas || []).filter(p => !p.fuera);
+function nuevoHogarPara(pid, nombre, correo) {
+  const h = { id: Utilities.getUuid(), codigo: codigoHogar(), personas: [{ id: pid, nombre, correo, unido: true }], cfg: { q1d: 1, q1h: 15, q2d: 16 }, mod: Date.now() };
+  guardarHogar(h); return h;
+}
+/* ids de las cuentas que quedan solo de pid en el hogar h (las "Solo mía" y las compartidas sin nadie más) */
+function cuentasSoloDe(pid, h, v) {
+  const sigue = {}; activos(h).forEach(p => { if (p.id !== pid) sigue[p.id] = 1; });
+  const dos = (h.personas || []).slice(0, 2).map(p => p.id); const ids = {};
+  for (let i = 1; i < v.length; i++) {
+    if (v[i][2] !== h.id || v[i][0] !== 'cuentas') continue;
+    let c; try { c = JSON.parse(v[i][5]); } catch (e) { continue; }
+    if (!c.compartida) { if (c.duenio === pid) ids[c.id] = 'mia'; continue; }
+    const entre = Array.isArray(c.entre) && c.entre.length ? c.entre : dos;
+    if (entre.indexOf(pid) >= 0 && !entre.some(x => sigue[x])) ids[c.id] = 'sola';
+  }
+  return ids;
+}
+/* lleva (destino) o borra (destino vacío) esas cuentas con sus pagos, recibos (y archivos) y avisos. Devuelve cuántas cuentas. */
+function moverSoloDe(pid, h, destino) {
+  const sh = hoja('Datos'); const v = sh.getDataRange().getValues(); const ahora = Date.now();
+  const ids = cuentasSoloDe(pid, h, v); const recibos = []; const borrar = [];
+  for (let i = 1; i < v.length; i++) {
+    if (v[i][2] !== h.id) continue;
+    let r; try { r = JSON.parse(v[i][5]); } catch (e) { continue; }
+    const tipo = v[i][0] === 'cuentas' ? ids[r.id] : ids[r.cuentaId];
+    if (!tipo) continue;
+    if (v[i][0] === 'recibos') recibos.push(r.id);
+    if (!destino) { borrar.push(i + 1); continue; }
+    if (v[i][0] === 'cuentas' && tipo === 'sola') { r.compartida = false; r.duenio = pid; delete r.entre; delete r.division; }
+    r.mod = ahora; sh.getRange(i + 1, 3, 1, 4).setValues([[destino, ahora, ahora, JSON.stringify(r)]]);
+  }
+  borrar.reverse().forEach(f => sh.deleteRow(f));
+  if (recibos.length) try {
+    const de = carpetaHogar(h.id), a = destino ? carpetaHogar(destino) : null;
+    recibos.forEach(id => { const it = de.getFilesByName(id); while (it.hasNext()) { const f = it.next(); if (a) f.moveTo(a); else f.setTrashed(true); } });
+  } catch (e) { console.log('recibos: ' + e); }
+  return Object.keys(ids).length;
+}
+/* aviso para los que se quedan (en la app y por push) */
+function avisoSalida(h, pid, t1, t2) {
+  const ahora = Date.now();
+  const a = { id: Utilities.getUuid().replace(/-/g, '').slice(0, 20), tipo: 'salida', pid, t1, t2, tag: 'Salió del hogar', fecha: ahora, mod: ahora };
+  hoja('Datos').appendRow(['avisos', a.id, h.id, ahora, ahora, JSON.stringify(a)]);
+  try { pushAviso({ hogar: h.id, pid }, a, h); } catch (e) { console.log('push: ' + e); }
+}
+function salirHogar(q) {
+  const u = autenticar(q);
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const hh = leerHogar(u.hogar); const me = hh.h.personas.filter(p => p.id === u.pid)[0];
+    if (!me || activos(hh.h).length < 2) throw fallo('solo');
+    const nuevo = nuevoHogarPara(u.pid, me.nombre || u.nombre, u.correo);
+    const llevadas = moverSoloDe(u.pid, hh.h, nuevo.id);
+    me.fuera = Date.now(); hh.h.mod = Date.now(); guardarHogar(hh.h, hh.fila);
+    avisoSalida(hh.h, u.pid, '«' + u.pid + '» salió del hogar', 'Las cuentas compartidas siguen aquí con todo su historial. Desde ahora se reparten entre los que quedan.');
+    const r = buscarUsuario(u.correo); r.sh.getRange(r.fila, 5).setValue(nuevo.id);
+    const token = nuevoToken(r.fila, r.sh); // los otros celulares de esta persona vuelven a pedir sesión
+    return { token, pid: u.pid, nombre: me.nombre || u.nombre, hogar: nuevo, llevadas };
+  } finally { lock.releaseLock(); }
+}
+function eliminarCuenta(q) {
+  const u = autenticar(q); intentos(u.correo, false);
+  const r = buscarUsuario(u.correo); if (!r) throw fallo('sesion');
+  if (hashClave(String(q.clave || ''), r.u.sal) !== r.u.hash) { intentos(u.correo, true); throw fallo('credenciales'); }
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const hh = leerHogar(u.hogar);
+    if (hh) {
+      const me = hh.h.personas.filter(p => p.id === u.pid)[0];
+      const quedan = activos(hh.h).filter(p => p.id !== u.pid);
+      if (quedan.length) {
+        moverSoloDe(u.pid, hh.h, '');
+        if (me) { me.fuera = Date.now(); me.eliminada = true; delete me.correo; me.foto = ''; }
+        hh.h.mod = Date.now(); guardarHogar(hh.h, hh.fila);
+        avisoSalida(hh.h, u.pid, '«' + u.pid + '» eliminó su cuenta y salió del hogar', 'Las cuentas compartidas siguen aquí con todo su historial. Desde ahora se reparten entre los que quedan.');
+      } else borrarHogar(hh);
+    }
+    const r2 = buscarUsuario(u.correo); if (r2) r2.sh.deleteRow(r2.fila);
+    return {};
+  } finally { lock.releaseLock(); }
+}
+/* borra un hogar en el que ya no queda nadie: sus datos, su fila y su carpeta de recibos (va a la papelera de Drive) */
+function borrarHogar(hh) {
+  const sh = hoja('Datos'); const v = sh.getDataRange().getValues(); const borrar = [];
+  for (let i = 1; i < v.length; i++) if (v[i][2] === hh.h.id) borrar.push(i + 1);
+  borrar.reverse().forEach(f => sh.deleteRow(f));
+  hh.sh.deleteRow(hh.fila);
+  try { const it = DriveApp.getFolderById(PROP.getProperty('RECIBOS_ID')).getFoldersByName(hh.h.id); while (it.hasNext()) it.next().setTrashed(true); } catch (e) { console.log('carpeta: ' + e); }
+}
+/* "Me invitaron" con una cuenta que ya existe: si el código es de otro hogar y la persona está sola en el suyo,
+   se muda (con sus cuentas). Si comparte con alguien, primero tiene que salir de su hogar. */
+function unirseConCuenta(q, ya) {
+  const codigo = String(q.codigo || '').trim().toUpperCase();
+  if (!codigo) return entrar(q);
+  const correo = ya.u.correo; intentos(correo, false);
+  if (hashClave(String(q.clave || ''), ya.u.sal) !== ya.u.hash) { intentos(correo, true); throw fallo('credenciales'); }
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const { v } = filas('Hogares'); let fila = -1;
+    for (let i = 1; i < v.length; i++) if (v[i][1] === codigo) fila = i + 1;
+    if (fila < 0) throw fallo('codigo');
+    const dest = { fila, h: JSON.parse(v[fila - 1][2]) };
+    if (dest.h.id === ya.u.hogar) { lock.releaseLock(); return entrar(q); }
+    const actual = leerHogar(ya.u.hogar);
+    if (actual && activos(actual.h).some(p => p.id !== ya.u.pid)) throw fallo('otro-hogar');
+    const me = actual ? actual.h.personas.filter(p => p.id === ya.u.pid)[0] : null;
+    const nombre = (me && me.nombre) || ya.u.nombre;
+    const antes = dest.h.personas.filter(p => p.id === ya.u.pid)[0]; // ya había estado en ese hogar: vuelve
+    if (antes) { delete antes.fuera; antes.nombre = nombre; antes.correo = correo; antes.unido = true; }
+    else dest.h.personas.push({ id: ya.u.pid, nombre, correo, unido: true });
+    dest.h.mod = Date.now(); guardarHogar(dest.h, dest.fila);
+    if (actual) {
+      moverSoloDe(ya.u.pid, actual.h, dest.h.id);
+      if (me) { me.fuera = Date.now(); actual.h.mod = Date.now(); guardarHogar(actual.h, actual.fila); }
+    }
+    ya.sh.getRange(ya.fila, 5).setValue(dest.h.id);
+    const token = nuevoToken(ya.fila, ya.sh);
+    return { token, pid: ya.u.pid, nombre, hogar: dest.h };
+  } finally { try { lock.releaseLock(); } catch (e) { } }
 }
 function recuperar(q) {
   const correo = validarCorreo(q.correo); const r = buscarUsuario(correo);

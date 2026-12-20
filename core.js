@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.8.0',ARREGLO=0,FECHA_VERSION='20/12/2026';
+const VERSION='2.9.0',ARREGLO=0,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -70,13 +70,16 @@ function guardar(col,rec,{silencio}={}){rec.mod=Date.now();
   if(col==='pagos')asegurarRecurrentes();return rec}
 
 /* ---------- personas ---------- */
-const personas=()=>DB.hogar.personas;
-const yo=()=>personas().find(p=>p.id===SES.pid)||personas()[0];
+/* desde 2.9.0 quien sale del hogar se queda en la lista con "fuera" (para que su nombre siga en el historial),
+   pero ya no cuenta: personas() son las que siguen; todasPersonas() incluye a las que salieron */
+const todasPersonas=()=>DB.hogar.personas||[];
+const personas=()=>todasPersonas().filter(p=>!p.fuera);
+const yo=()=>personas().find(p=>p.id===SES.pid)||todasPersonas().find(p=>p.id===SES.pid)||personas()[0];
 const otro=()=>personas().find(p=>p.id!==yo().id)||{id:'_b',nombre:'Persona B'};
 /* nombres de los demás del hogar, sin suponer cuántos son: "Ana", "Ana y Luis", "Ana, Luis y Sara" */
 const otrosNombres=()=>{const n=personas().filter(p=>p.id!==yo().id).map(p=>p.nombre);return !n.length?'los demás':n.length===1?n[0]:n.slice(0,-1).join(', ')+' y '+n[n.length-1]};
-const pIdx=pid=>Math.max(0,personas().findIndex(p=>p.id===pid));
-const nombreDe=pid=>(personas().find(p=>p.id===pid)||{nombre:'Persona B'}).nombre;
+const pIdx=pid=>Math.max(0,todasPersonas().findIndex(p=>p.id===pid));
+const nombreDe=pid=>(todasPersonas().find(p=>p.id===pid)||{nombre:'Persona B'}).nombre;
 const iniDe=pid=>(nombreDe(pid).trim()[0]||'?').toUpperCase();
 /* colores por persona (en el orden en que entraron al hogar): verde, mostaza, morado, coral, azul… */
 const COLORES=['J','B','C','D','E','F'];
@@ -88,8 +91,8 @@ const listaNombres=ns=>!ns.length?'':ns.length===1?ns[0]:ns.slice(0,-1).join(', 
    Las cuentas creadas antes no lo tienen: eran de un hogar de 2, así que son entre las 2 primeras
    personas del hogar (las que había cuando se crearon). Así nada viejo cambia si entra alguien más. */
 function entreDe(c){if(!c||!c.compartida)return[];const ids=personas().map(p=>p.id);
-  const e=Array.isArray(c.entre)&&c.entre.length?c.entre.filter(id=>ids.includes(id)):[];
-  return e.length?e:ids.slice(0,2)}
+  /* sin "entre": las 2 primeras de la lista completa (aunque una ya haya salido), y de ellas las que siguen */
+  return(Array.isArray(c.entre)&&c.entre.length?c.entre:todasPersonas().slice(0,2).map(p=>p.id)).filter(id=>ids.includes(id))}
 /* ¿esta cuenta es de esta persona? (la comparte o es "Solo suya") */
 const esDeCuenta=(c,pid)=>!!c&&(c.compartida?entreDe(c).includes(pid):c.duenio===pid);
 /* reparte un valor en partes iguales, en pesos enteros; el peso que sobra va a los primeros */
@@ -100,10 +103,13 @@ function iguales(v,ids){const out={};if(!ids.length)return out;const b=Math.floo
 function partes(c){const v=Math.round(+c.valor||0);const out={};
   if(!c.compartida){out[c.duenio]=v;return out}
   const d=c.division||{tipo:'mitad'};const e=entreDe(c);
-  if(d.tipo==='una'){out[d.quien]=v;return out}
-  if(d.tipo==='porc'&&d.por){/* porcentaje de cada uno; el último se queda con lo que falte para cuadrar */
-    let s=0;e.forEach((id,i)=>{const x=i===e.length-1?v-s:Math.round(v*(+d.por[id]||0)/100);out[id]=Math.max(0,x);s+=x});return out}
-  if(d.tipo==='porc'||d.tipo==='fijo'){/* como antes: el primero pone su % o su valor fijo y el resto se reparte igual */
+  if(d.tipo==='una'&&e.includes(d.quien)){out[d.quien]=v;return out}
+  if(d.tipo==='porc'&&d.por){/* porcentaje de cada uno; el último se queda con lo que falte para cuadrar.
+      Si alguien salió del hogar, los % de los que siguen se agrandan en la misma proporción */
+    const W=e.reduce((t,id)=>t+(+d.por[id]||0),0);if(W>0){
+    let s=0;e.forEach((id,i)=>{const x=i===e.length-1?v-s:Math.round(v*(+d.por[id]||0)/W);out[id]=Math.max(0,x);s+=x});return out}}
+  if(d.tipo==='una'||(d.tipo==='porc'&&d.por))return iguales(v,e); /* la pagaba alguien que ya salió */
+  if((d.tipo==='porc'||d.tipo==='fijo')&&e.length>1){/* como antes: el primero pone su % o su valor fijo y el resto se reparte igual */
     const p1=d.tipo==='porc'?Math.round(v*(+d.a||0)/100):Math.min(v,+d.a||0);out[e[0]]=p1;Object.assign(out,iguales(v-p1,e.slice(1)));return out}
   return iguales(v,e)}
 function parte(c,pid){return partes(c)[pid]||0}
