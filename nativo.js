@@ -70,7 +70,7 @@ let firmaRec='';
 window.revisarRecordatorios=async()=>{try{
   if(!DB||Notificacion.permission!=='granted')return;await revisarExacta();
   const ahora=Date.now(),hoy=hoyISO(),env=store.get('cc-rec-env')||{},lista=[];
-  if(CFG.notifRec)vivos('cuentas').forEach(c=>{if(!c.limite)return;if(!c.compartida&&c.duenio!==yo().id)return;const x=calc(c);if(x.completo)return;
+  if(CFG.notifRec)vivos('cuentas').forEach(c=>{if(!c.limite)return;if(!esDeCuenta(c,yo().id))return;const x=calc(c);if(x.completo)return;
     const r=recordarDe(c),f=x.falta[yo().id],cuerpo=(f?'Te faltan '+fmt(f):'Valor '+fmt(c.valor))+' · pagar hasta '+fDia(c.limite);
     const en=d=>{const t=new Date(c.limite+'T00:00:00');t.setDate(t.getDate()+d);t.setHours(CFG.hora,0,0,0);return t};
     const poner=(d,clave,titulo)=>{const t=en(d),dia=t.toISOString().slice(0,10),k=c.id+':'+clave+(clave==='vence'?':'+dia:'');

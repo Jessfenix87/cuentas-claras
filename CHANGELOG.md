@@ -6,6 +6,15 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.8.0 · 20/12/2026
+- **Hogares sin límite de personas**: el Cerebro ya no frena en 2. Cualquiera con el código de invitación se une.
+- **Con quién se comparte**: al crear o editar una cuenta compartida (si el hogar tiene 3 o más personas) se marca con quiénes es. Solo ellos la ven, aparecen en "¿Quién pagó?", ponen su parte y reciben sus avisos (también los push del Cerebro).
+- **Partes para varias personas**: "Mitad y mitad" reparte en partes iguales entre los que la comparten; "Porcentaje" pide el % de cada uno (el último pone el resto); "La paga una persona" se elige entre ellos.
+- **Pago completo a medias** con varias personas: quien paga todo queda con una deuda de cada uno por su parte, y cada uno puede registrar su devolución.
+- **Datos viejos**: las cuentas creadas antes no tienen "con quién"; siguen siendo entre las 2 primeras personas del hogar, así nada cambia si entra alguien más.
+- Colores para la 3.ª persona en adelante (morado, coral, azul, rosado).
+- Cerebro 2.8.0 (hay que pegarlo y publicar "Nueva versión").
+
 ## 2.7.0 arreglo 4 · 20/12/2026
 - **IA solo con Gemini**: se quitaron Mistral y Groq del Cerebro y de la app (nunca tuvieron llave). Si más adelante se quiere otra IA, se agrega.
 - **IA más rápida**: el Cerebro probaba primero modelos de Gemini ya retirados y tardaba unos 3 minutos; ahora usa por defecto gemini-3.5-flash-lite y, si falla, gemini-3.6-flash (se cambian con la propiedad GEMINI_MODELOS). "Probar la IA" dice qué modelo respondió y cuánto tardó.
