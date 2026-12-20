@@ -1,11 +1,13 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.9.0 (salir del hogar, eliminar la cuenta y unirse a otro hogar con una cuenta que ya existe)
+ * Versión 2.9.0 (salir del hogar, eliminar la cuenta, unirse a otro hogar con una cuenta que ya existe,
+ *                y se actualiza solo desde GitHub: ver activarAutoActualizacion)
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
  *
  * Primera vez: ejecuta la función `configurar` una sola vez desde el editor.
+ * Para que se actualice solo: ejecuta `activarAutoActualizacion` una vez (la primera de la lista).
  * Si aparece otra carpeta "Cuentas Claras – App": ejecuta `arreglarCarpetas` (la primera de la lista).
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
@@ -14,6 +16,96 @@ const VERSION = '2.9.0';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
+
+/* ====================== SE ACTUALIZA SOLO (desde 2.9.0) ======================
+ * Una vez al día (4 a. m.) el Cerebro mira el Codigo.gs de GitHub (repo público Jessfenix87/cuentas-claras, rama main).
+ * Si trae una versión más nueva: guarda una copia de sí mismo en Drive › Respaldos, se reemplaza con el código nuevo,
+ * crea una versión y la pone en la implementación que ya existe (la misma dirección; nunca una implementación nueva).
+ * Usa la API de Google Apps Script con tu propia cuenta (ScriptApp.getOAuthToken): no guarda contraseñas ni llaves.
+ * Necesita, una sola vez: la API de Google Apps Script activada en script.google.com › Configuración,
+ * el appsscript.json de GitHub (con sus permisos) y ejecutar activarAutoActualizacion.
+ * Si una actualización sale mal: ejecuta volverVersionAnterior (deja todo como estaba y no reintenta esa versión). */
+const REPO_RAW = 'https://raw.githubusercontent.com/Jessfenix87/cuentas-claras/main/apps-script/';
+const IMPL_APP = 'AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw'; // la dirección que usa la app
+function activarAutoActualizacion() {
+  const r = revisarActualizacion({ soloProbar: true });
+  if (!/^Prueba bien/.test(r)) { Logger.log('Todavía no quedó lista. ' + r); return; }
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'actualizarSolo').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('actualizarSolo').timeBased().everyDays(1).atHour(4).inTimezone('America/Bogota').create();
+  Logger.log('Listo: el Cerebro ' + VERSION + ' se revisa solo cada día a las 4 a. m. ' + r);
+}
+function actualizarSolo() { revisarActualizacion({}); }
+/* para no esperar al día siguiente: ejecútala desde el editor */
+function actualizarYa() { Logger.log(revisarActualizacion({})); }
+function apiScript(metodo, ruta, cuerpo) {
+  const r = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + ruta, {
+    method: metodo, contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  const c = r.getResponseCode(), t = r.getContentText();
+  if (c >= 300) {
+    const msg = /has not been used|is disabled|SERVICE_DISABLED/i.test(t) ? 'La API de Google Apps Script no está activa para este proyecto'
+      : /User has not enabled the Apps Script API/i.test(t) ? 'Falta activar la API de Google Apps Script en script.google.com › Configuración'
+      : /insufficient|scope|PERMISSION_DENIED/i.test(t) ? 'Faltan permisos: pega el appsscript.json de GitHub y vuelve a ejecutar activarAutoActualizacion'
+      : 'La API respondió ' + c;
+    throw new Error(msg + ' (' + c + '): ' + t.slice(0, 300));
+  }
+  return t ? JSON.parse(t) : {};
+}
+function bajarDeGitHub(nombre) {
+  const r = UrlFetchApp.fetch(REPO_RAW + nombre + '?t=' + Date.now(), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('GitHub respondió ' + r.getResponseCode() + ' al pedir ' + nombre);
+  return r.getContentText();
+}
+const versionDe = codigo => { const m = /const VERSION = '(\d+\.\d+\.\d+)'/.exec(codigo); return m ? m[1] : ''; };
+const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+const ordenScopes = m => JSON.stringify((m.oauthScopes || []).slice().sort());
+function implementacionApp() {
+  const ds = (apiScript('get', '/deployments').deployments || []).filter(d => (d.entryPoints || []).some(e => e.entryPointType === 'WEB_APP') && d.deploymentConfig && d.deploymentConfig.versionNumber);
+  const id = PROP.getProperty('IMPLEMENTACION_ID') || IMPL_APP;
+  const d = ds.filter(x => x.deploymentId === id)[0] || (ds.length === 1 ? ds[0] : null);
+  if (!d) throw new Error('No encontré la implementación que usa la app (' + id.slice(0, 12) + '…). No toqué nada.');
+  return d;
+}
+function revisarActualizacion({ soloProbar }) {
+  const anotar = t => { PROP.setProperty('AUTO_ESTADO', new Date().toISOString() + ' · ' + t); return t; };
+  try {
+    const nuevo = bajarDeGitHub('Codigo.gs'), vNueva = versionDe(nuevo);
+    if (!vNueva || nuevo.indexOf('function doPost') < 0 || nuevo.indexOf('function revisarActualizacion') < 0) return anotar('El Codigo.gs de GitHub no parece el Cerebro: no hice nada.');
+    const actual = apiScript('get', '/content'), impl = implementacionApp(); // también prueba que la API y los permisos funcionan
+    if (soloProbar) return anotar('Prueba bien: la API responde, la implementación de la app es la ' + impl.deploymentId.slice(0, 12) + '… (versión ' + impl.deploymentConfig.versionNumber + ') y GitHub tiene la ' + vNueva + '.');
+    if (!masNueva(vNueva, VERSION)) return anotar('Al día (' + VERSION + ').');
+    if (PROP.getProperty('AUTO_PAUSA') === vNueva) return anotar('La ' + vNueva + ' se deshizo con volverVersionAnterior: no la vuelvo a instalar sola.');
+    const manifiesto = JSON.parse(bajarDeGitHub('appsscript.json'));
+    const manActual = JSON.parse((actual.files.filter(f => f.type === 'JSON' && f.name === 'appsscript')[0] || {}).source || '{}');
+    if (ordenScopes(manifiesto) !== ordenScopes(manActual)) return anotar('La ' + vNueva + ' pide permisos nuevos: hay que pegarla a mano esta vez (ver la guía).');
+    // copia de seguridad de todo el proyecto antes de cambiar nada
+    const copia = DriveApp.getFolderById(PROP.getProperty('RESPALDOS_ID')).createFile('Cerebro ' + VERSION + ' (respaldo antes de ' + vNueva + ', automático).json', JSON.stringify(actual.files), 'application/json');
+    let reemplazado = false;
+    const files = actual.files.map(f => {
+      if (f.type === 'JSON' && f.name === 'appsscript') return { name: f.name, type: f.type, source: JSON.stringify(manifiesto, null, 2) };
+      if (f.type === 'SERVER_JS' && !reemplazado && /const VERSION = '/.test(f.source)) { reemplazado = true; return { name: f.name, type: f.type, source: nuevo }; }
+      return { name: f.name, type: f.type, source: f.source };
+    });
+    if (!reemplazado) return anotar('No encontré el archivo del Cerebro en el proyecto: no hice nada.');
+    apiScript('put', '/content', { files });
+    const ver = apiScript('post', '/versions', { description: vNueva + ' (automática)' });
+    PROP.setProperties({ AUTO_ANTES_VERSION: String(impl.deploymentConfig.versionNumber), AUTO_ANTES_COPIA: copia.getId(), AUTO_ANTES_NOMBRE: VERSION, AUTO_NUEVA: vNueva });
+    apiScript('put', '/deployments/' + impl.deploymentId, { deploymentConfig: { scriptId: ScriptApp.getScriptId(), versionNumber: ver.versionNumber, manifestFileName: 'appsscript', description: vNueva } });
+    return anotar('Actualizado de ' + VERSION + ' a ' + vNueva + ' (versión ' + ver.versionNumber + '). Copia: ' + copia.getName());
+  } catch (e) { return anotar('Error: ' + (e.message || e)); }
+}
+/* deshace la última actualización automática: devuelve el código y la implementación a como estaban */
+function volverVersionAnterior() {
+  const n = +PROP.getProperty('AUTO_ANTES_VERSION'), copia = PROP.getProperty('AUTO_ANTES_COPIA');
+  if (!n || !copia) { Logger.log('No hay ninguna actualización automática para deshacer.'); return; }
+  const files = JSON.parse(DriveApp.getFileById(copia).getBlob().getDataAsString()).map(f => ({ name: f.name, type: f.type, source: f.source }));
+  apiScript('put', '/content', { files });
+  const impl = implementacionApp();
+  apiScript('put', '/deployments/' + impl.deploymentId, { deploymentConfig: { scriptId: ScriptApp.getScriptId(), versionNumber: n, manifestFileName: 'appsscript', description: PROP.getProperty('AUTO_ANTES_NOMBRE') + ' (vuelta atrás)' } });
+  PROP.setProperty('AUTO_PAUSA', PROP.getProperty('AUTO_NUEVA') || '');
+  PROP.deleteProperty('AUTO_ANTES_VERSION'); PROP.deleteProperty('AUTO_ANTES_COPIA');
+  Logger.log('Listo: volvió a la versión ' + n + ' (' + PROP.getProperty('AUTO_ANTES_NOMBRE') + '). Esa actualización no se vuelve a instalar sola.');
+}
 
 /* ====================== CARPETA EN DRIVE ======================
  * Todo vive en Mi unidad › Apps › Cuentas Claras – App, con Recibos y Respaldos adentro.
@@ -98,7 +190,7 @@ function salida(o) { return ContentService.createTextOutput(JSON.stringify(o)).s
 function fallo(codigo) { const e = new Error(codigo); e.codigo = codigo; return e; }
 
 const ACCIONES = {
-  estado: () => ({ version: VERSION }),
+  estado: () => ({ version: VERSION, auto: PROP.getProperty('AUTO_ESTADO') || '' }),
   registrar, entrar, unirse, recuperar, restablecer,
   sync, subirRecibo, bajarRecibo, ia, registrarPush, pushPrueba, salirHogar, eliminarCuenta
 };

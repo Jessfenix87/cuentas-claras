@@ -6,6 +6,13 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## Cerebro 2.9.0 (se actualiza solo) · 20/12/2026
+- **El Cerebro se actualiza solo**: una vez al día (4 a. m.) mira el Codigo.gs de GitHub; si hay una versión más nueva, guarda una copia suya en Drive › Respaldos, se reemplaza, crea una versión y la pone en la implementación que ya existe (misma dirección). Usa la API de Google Apps Script con tu propia cuenta: no guarda contraseñas ni llaves.
+- Se activa una sola vez: API de Google Apps Script encendida en script.google.com › Configuración, el appsscript.json de GitHub (trae los permisos nuevos) y ejecutar **activarAutoActualizacion**.
+- No se instala sola si la versión nueva pide permisos nuevos, si el código de GitHub no parece el Cerebro o si no encuentra la implementación de la app.
+- **volverVersionAnterior** deshace la última actualización automática (código e implementación) y no la vuelve a instalar. **actualizarYa** la busca sin esperar a las 4 a. m.
+- El estado queda en la propiedad AUTO_ESTADO y en la respuesta de "estado".
+
 ## 2.9.0 arreglo 5 · 20/12/2026
 - **Guía de uso**: ahora camina y salta el **signo $** mismo (dorado, con patitas), en vez de una moneda.
 - Solo cambia la app; el Cerebro sigue en 2.9.0.
