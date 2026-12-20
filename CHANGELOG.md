@@ -13,6 +13,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **volverVersionAnterior** deshace la última actualización automática (código e implementación) y no la vuelve a instalar. **actualizarYa** la busca sin esperar a las 4 a. m.
 - El estado queda en la propiedad AUTO_ESTADO y en la respuesta de "estado".
 
+## 2.9.0 arreglo 6 · 20/12/2026
+- **Personas más corta**: cada persona es un renglón plegado. Al tocar el nombre se abren sus opciones (Cambiar foto, Cambiar nombre y, en el tuyo, Tu cuenta: correo, Cerrar sesión, Salir de este hogar y Eliminar mi cuenta); al tocarlo otra vez se cierran. Las personas sin opciones para ti no se abren.
+- **Invitar a alguien más** también va plegado (el QR ocupaba casi media pantalla). Si estás sola o solo en el hogar, aparece abierto.
+- Al salir de Personas y volver, todo empieza cerrado otra vez.
+- Solo cambia la app; el Cerebro sigue en 2.9.0.
+
 ## 2.9.0 arreglo 5 · 20/12/2026
 - **Guía de uso**: ahora camina y salta el **signo $** mismo (dorado, con patitas), en vez de una moneda.
 - Solo cambia la app; el Cerebro sigue en 2.9.0.
