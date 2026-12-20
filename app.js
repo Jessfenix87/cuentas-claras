@@ -388,38 +388,52 @@ POST.inicio=()=>{deslizables();if(!CFG.guiaVista&&!enRefresco)setTimeout(()=>gui
 /* =================== GUÍA DE USO (interactiva) ===================
    Un recorrido con "reflector": oscurece la pantalla, ilumina una parte y explica para qué sirve.
    Sale sola la primera vez y se repite desde Menú › Guía de uso. */
+/* cada paso: [qué iluminar (o null), título, texto corto, "Ver más" opcional]. Lo corto se lee de un vistazo;
+   el detalle queda plegado para quien lo quiera. El $ camina de paso en paso y salta al llegar. */
 const PASOS_GUIA=[
- [null,'👋 ¡Hola! Te muestro la app','En un minuto ves lo principal. Puedes saltarla cuando quieras.'],
- ['.stats','Tu mes de un vistazo','Cuántas cuentas están pendientes, cuáles se acercan y cuáles ya pagaste. <b>Toca un cuadro</b> para ver solo esas.'],
- ['main .segc','Mes o quincena','Mira todo el mes o agrupa las cuentas por quincena.'],
+ [null,'👋 ¡Hola! Te muestro la app','En un par de minutos ves lo principal. Puedes saltarla cuando quieras.','Usa <b>Siguiente</b> y <b>Atrás</b>, o las flechas del teclado. Esta guía queda siempre en <b>Menú › Guía de uso</b>.'],
+ ['.stats','Tu mes de un vistazo','Cuántas cuentas están pendientes, cuáles se acercan y cuáles ya pagaste. <b>Toca un cuadro</b> para ver solo esas.','"Se acerca" es cuando faltan 5 días o menos para la fecha límite. Toca otra vez el cuadro para quitar el filtro.'],
+ ['main .segc','Mes o quincena','Mira todo el mes o agrupa las cuentas por quincena.','Los días de cada quincena se cambian en <b>Menú › Quincenas</b>.'],
  ['main .pills','Compartidas o solo tuyas','Filtra la lista. Las cuentas <b>"Solo mía"</b> son privadas: los demás no las ven.'],
- ['main .bill','Cada cuenta','Tócala para ver el detalle, <b>registrar un pago</b> o adjuntar el comprobante. Desliza ← para eliminarla.'],
- ['.fab','Agregar una cuenta','Con <b>+</b> creas una cuenta nueva. Con la IA puedes llenarla con la foto del recibo.'],
+ ['main .bill','Cada cuenta','Tócala para ver el detalle, <b>registrar un pago</b> o adjuntar el comprobante. Desliza ← para eliminarla.','Si eliminas una cuenta que ya tenía pagos, queda guardada en <b>Menú › Archivo</b> con sus comprobantes, por si hay un reclamo.'],
+ ['.fab','Agregar una cuenta','Con <b>+</b> creas una cuenta nueva. Con la IA puedes llenarla con la foto del recibo.','Al crearla eliges <b>Compartida</b> o <b>Solo mía</b>, si es mensual o quincenal y si se repite. Siempre revisas lo que llenó la IA antes de guardar.'],
+ [null,'🤝 Con quién se comparte','Una cuenta compartida se reparte entre las personas que marques.','<ul><li>Si en el hogar hay 3 o más, al crearla marcas <b>con quién</b>: solo ellos la ven y reciben sus avisos.</li><li><b>Partes iguales</b>, <b>Porcentaje</b> (el % de cada uno) o <b>La paga una persona</b>.</li><li>Si alguien paga todo "a medias", los demás quedan debiéndole su parte y registran la devolución cuando paguen.</li></ul>'],
  ['.top a[href^="#persona"]','Lo que pagó cada uno','Toca un círculo para ver los aportes y el historial de cada persona.'],
- ['.sync-ind','La nube','✓ es que todo está guardado. Si sale un número, son cambios esperando para subir.'],
- ['nav.tabs','Las pestañas','Calendario con las fechas, Resumen del mes y Avisos de lo que hacen los demás.'],
+ ['.sync-ind','La nube','✓ es que todo está guardado. Si sale un número, son cambios esperando para subir.','Sin internet puedes seguir usando la app: los cambios se guardan en el celular y se suben solos cuando vuelve la conexión. En <b>Menú › Nube</b> está <b>Sincronizar ahora</b>.'],
+ ['nav.tabs','Las pestañas','Calendario con las fechas, Resumen del mes y Avisos de lo que hacen los demás.','Los avisos también te llegan con la app cerrada. Si no te llegan, revisa <b>Menú › Notificaciones</b>.'],
  ['.lado-tab','Todo a la mano','Esta pestaña del borde abre todas las secciones: Registrar pago, <b>Subir comprobante</b> y Menú.'],
- [null,'📎 Comprobantes','Desde la app del banco usa <b>Compartir → Cuentas Claras</b>. Si esa app no tiene Compartir, usa <b>Subir comprobante</b>.<br><br>Esta guía queda en <b>Menú › Guía de uso</b>.']];
+ [null,'📲 Invitar a alguien','En <b>Menú › Personas</b> toca <b>Compartir invitación</b>: se manda un enlace y la imagen del QR.','Quien recibe la invitación toca el enlace, o en la app elige <b>Me invitaron: tengo un código</b> y escanea el QR o escribe el código. El hogar acepta a todas las personas que quieran.'],
+ [null,'👤 Tu cuenta','En <b>Menú › Personas</b>, debajo de tu nombre, están <b>Cerrar sesión</b>, <b>Salir de este hogar</b> y <b>Eliminar mi cuenta</b>.','<ul><li><b>Cerrar sesión</b> sube primero lo que tengas pendiente. Si no hay internet, te avisa antes de perder algo.</li><li><b>Salir de este hogar</b>: te vas con tus cuentas "Solo mía"; los demás conservan las compartidas con todo el historial. Antes te muestra las deudas sin saldar.</li><li><b>Eliminar mi cuenta</b> pide tu contraseña. Si se va a borrar algo de tu Archivo, te deja descargarlo primero.</li></ul>'],
+ [null,'📎 Comprobantes','Desde la app del banco usa <b>Compartir → Cuentas Claras</b>. Si esa app no tiene Compartir, usa <b>Subir comprobante</b>.','Puedes mandar varias fotos o PDF a la vez. Todos se guardan en Drive con su calidad original y los descargas desde <b>Menú › Respaldo</b>.']];
 function guia({auto}={}){
   if(document.querySelector('.guia'))return;
   if($('#splash')||!$('#lock').hidden||rutaActual().v!=='inicio'&&rutaActual().v!==''){if(auto)setTimeout(()=>{if(rutaActual().v==='inicio'||!location.hash)guia({auto})},1200);return}
   if(auto&&CFG.guiaVista)return;CFG.guiaVista=1;saveCfg();
-  const pasos=PASOS_GUIA.filter(([sel])=>!sel||document.querySelector(sel));let i=0;
+  const pasos=PASOS_GUIA.filter(([sel])=>!sel||document.querySelector(sel));let i=0,antes=-1,tMas=0;
   const g=document.createElement('div');g.className='guia';g.setAttribute('role','dialog');g.setAttribute('aria-modal','true');g.setAttribute('aria-label','Guía de uso');
-  g.innerHTML='<div class="guia-luz"></div><div class="guia-card" role="document"><span class="small guia-cont"></span><h3></h3><p></p><div class="guia-bt"><button class="lnk cerrar" data-g="fin">Saltar</button><span style="flex:1"></span><button class="btn o sm" data-g="atras">Atrás</button><button class="btn p sm" data-g="sig">Siguiente</button></div></div>';
-  document.body.appendChild(g);const luz=g.querySelector('.guia-luz'),card=g.querySelector('.guia-card');
-  const pinta=()=>{const [sel,t,x]=pasos[i];const el=sel&&document.querySelector(sel);
-    card.querySelector('h3').textContent=t;card.querySelector('p').innerHTML=x;card.querySelector('.guia-cont').textContent=(i+1)+' de '+pasos.length;
-    g.querySelector('[data-g=atras]').hidden=i===0;g.querySelector('[data-g=sig]').textContent=i===pasos.length-1?'¡Listo!':'Siguiente';
-    if(!el){luz.style.cssText='left:50%;top:40%;width:0;height:0';card.style.cssText='top:50%;transform:translateY(-50%)';card.classList.remove('arriba');return}
-    el.scrollIntoView({block:'center',behavior:'instant'});const r=el.getBoundingClientRect(),m=6;
+  g.innerHTML='<div class="guia-luz"></div><div class="guia-card" role="document"><div class="guia-pista" aria-hidden="true"><span class="guia-mas"><b>$</b></span></div><span class="small guia-cont"></span><h3></h3><div class="guia-tx"></div><div class="guia-bt"><button class="lnk cerrar" data-g="fin">Saltar</button><span style="flex:1"></span><button class="btn o sm" data-g="atras">Atrás</button><button class="btn p sm" data-g="sig">Siguiente</button></div></div>';
+  document.body.appendChild(g);const luz=g.querySelector('.guia-luz'),card=g.querySelector('.guia-card'),mas=g.querySelector('.guia-mas');
+  /* el $ camina hasta la posición del paso (de izquierda a derecha según el avance) y salta al llegar */
+  const mover=()=>{if(i===antes)return;const f=pasos.length>1?i/(pasos.length-1):0;mas.style.left=`calc(${(f*100).toFixed(2)}% - ${(f*34).toFixed(1)}px)`;
+    mas.classList.toggle('atras',i<antes);clearTimeout(tMas);mas.classList.remove('salta');
+    if(antes<0){void mas.offsetWidth;mas.classList.add('salta')}else{mas.classList.add('anda');tMas=setTimeout(()=>{mas.classList.remove('anda');void mas.offsetWidth;mas.classList.add('salta')},650)}
+    antes=i};
+  const ubicar=()=>{const sel=pasos[i][0];const el=sel&&document.querySelector(sel);
+    if(!el){luz.style.cssText='left:50%;top:40%;width:0;height:0';card.style.cssText='top:50%;transform:translateY(-50%)';return}
+    const r=el.getBoundingClientRect(),m=6;
     luz.style.cssText=`left:${r.left-m}px;top:${r.top-m}px;width:${r.width+m*2}px;height:${r.height+m*2}px`;
     const abajo=r.bottom+m+12,alto=card.offsetHeight||180;
     if(abajo+alto<innerHeight-10)card.style.cssText=`top:${abajo}px`;else card.style.cssText=`top:${Math.max(10,r.top-m-12-alto)}px`};
-  const cerrar=()=>{g.classList.add('sale');setTimeout(()=>g.remove(),200);removeEventListener('resize',pinta);document.removeEventListener('keydown',tecla)};
+  const pinta=()=>{const [sel,t,x,mx]=pasos[i];const el=sel&&document.querySelector(sel);
+    card.querySelector('h3').textContent=t;card.querySelector('.guia-tx').innerHTML=`<p>${x}</p>`+(mx?`<details class="guia-det"><summary>Ver más</summary><div>${mx}</div></details>`:'');
+    const d=card.querySelector('.guia-det');if(d)d.addEventListener('toggle',ubicar);
+    card.querySelector('.guia-cont').textContent=(i+1)+' de '+pasos.length;
+    g.querySelector('[data-g=atras]').hidden=i===0;g.querySelector('[data-g=sig]').textContent=i===pasos.length-1?'¡Listo!':'Siguiente';
+    if(el)el.scrollIntoView({block:'center',behavior:'instant'});ubicar();mover()};
+  const cerrar=()=>{clearTimeout(tMas);g.classList.add('sale');setTimeout(()=>g.remove(),200);removeEventListener('resize',ubicar);document.removeEventListener('keydown',tecla)};
   const tecla=e=>{if(e.key==='Escape')cerrar();if(e.key==='ArrowRight')g.querySelector('[data-g=sig]').click();if(e.key==='ArrowLeft'&&i)g.querySelector('[data-g=atras]').click()};
   g.onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;const k=b.dataset.g;if(k==='fin')return cerrar();if(k==='atras'){i=Math.max(0,i-1);pinta();return}if(i>=pasos.length-1)return cerrar();i++;pinta()};
-  addEventListener('resize',pinta);document.addEventListener('keydown',tecla);pinta();requestAnimationFrame(pinta);g.querySelector('[data-g=sig]').focus()}
+  addEventListener('resize',ubicar);document.addEventListener('keydown',tecla);pinta();requestAnimationFrame(ubicar);g.querySelector('[data-g=sig]').focus()}
 ACT.guiaVer=()=>{if(rutaActual().v==='inicio')guia();else{ir('#inicio');setTimeout(()=>guia(),500)}};
 /* cuentas que se repiten: aviso de la siguiente cuota y botón Terminar */
 /* todas las cuotas de la misma cuenta, para ir y volver (‹ ›) */
@@ -979,6 +993,7 @@ const NOVEDADES=[
  ['2.9.0',['📲 <b>Invitación</b> con enlace que se puede tocar y la imagen del QR adjunta.',
   '🚪 <b>Cerrar sesión</b>, <b>Salir de este hogar</b> y <b>Eliminar mi cuenta</b> en Menú › Personas, debajo de tu nombre.',
   '⬆️ Al <b>cerrar sesión</b>, la app primero sube lo que tengas pendiente; si no puede, te avisa antes de perderlo.',
+  '🧭 <b>Guía de uso</b> nueva, con más detalle plegado en "Ver más" y un $ que te acompaña paso a paso.',
   '👋 <b>Salir de este hogar</b>: te vas con tus cuentas "Solo mía" a un hogar nuevo; los demás conservan las compartidas con su historial.',
   '🗑️ <b>Eliminar mi cuenta</b>, con tu contraseña. Si se van a borrar cuentas de tu Archivo, antes te avisa cuántas son y te deja descargarlas.',
   '🔑 Si ya tienes cuenta y estás sola o solo, puedes <b>unirte a otro hogar</b> con su código.',

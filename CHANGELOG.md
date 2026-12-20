@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.9.0 arreglo 4 · 20/12/2026
+- **Guía de uso nueva**: un **$** con patitas camina de paso en paso y salta al llegar (arriba de la tarjeta, sin tapar el texto). Si el celular tiene "reducir movimiento", se queda quieto.
+- Cada paso sigue siendo corto y ahora trae **Ver más** plegado con el detalle. Pasos nuevos: con quién se comparte, invitar con enlace y QR, Tu cuenta (cerrar sesión, salir del hogar, eliminar) y comprobantes.
+- Solo cambia la app; el Cerebro sigue en 2.9.0.
+
 ## 2.9.0 arreglo 3 · 20/12/2026
 - **Cerrar sesión sin perder cambios**: si hay cambios o comprobantes sin subir, la app los sube primero ("Subiendo cambios…") y cierra solo si lo logra. Sin internet o si la nube no responde, avisa cuántos se perderían y deja **Reintentar**, **Cerrar sesión igual y perderlos** (en rojo) o **Cancelar**. Sin nada pendiente, cierra como antes.
 - Solo cambia la app; el Cerebro sigue en 2.9.0.
