@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.9.0 arreglo 1 · 20/12/2026
+- **Eliminar mi cuenta cuida el Archivo**: si al eliminar la cuenta se van a borrar cuentas archivadas (tus "Solo mía", o todo el Archivo si eres la última persona del hogar), la app avisa cuántas son, con cuántos pagos y comprobantes, y ofrece **Descargar el Archivo** (un Excel con las cuentas y sus pagos, y los comprobantes sueltos) antes de pedir la contraseña. Se puede seguir sin descargar.
+- Salir de este hogar no cambia: ahí el Archivo "Solo mía" se va contigo, no se pierde nada.
+- Solo cambia la app; el Cerebro sigue en 2.9.0.
+
 ## 2.9.0 · Cerebro 2.9.0 · 20/12/2026
 - **Conexión avanzada escondida**: Menú › Nube ya no muestra la dirección del Cerebro. Aparece solo si la app no trae nube, o tocando 7 veces "Versión…" en Menú › Acerca de (se vuelve a esconder al cerrar la app).
 - **Invitación**: el enlace ahora es el de la página pública (en el APK salía uno de "localhost" que no abría nada), va solo en su línea para que WhatsApp lo deje tocar, y se comparte con la **imagen del QR** y el código. El QR de la pantalla también usa ese enlace.

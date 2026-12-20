@@ -983,7 +983,7 @@ const NOVEDADES=[
  ['2.9.0',['📲 <b>Invitación</b> con enlace que se puede tocar y la imagen del QR adjunta.',
   '🚪 <b>Cerrar sesión</b> a la vista en el Menú.',
   '👋 <b>Salir de este hogar</b>: te vas con tus cuentas "Solo mía" a un hogar nuevo; los demás conservan las compartidas con su historial.',
-  '🗑️ <b>Eliminar mi cuenta</b>, con tu contraseña.',
+  '🗑️ <b>Eliminar mi cuenta</b>, con tu contraseña. Si se van a borrar cuentas de tu Archivo, antes te avisa cuántas son y te deja descargarlas.',
   '🔑 Si ya tienes cuenta y estás sola o solo, puedes <b>unirte a otro hogar</b> con su código.',
   '🙈 La dirección de la nube ya no se muestra en Nube.']],
  ['2.8.0',['👨‍👩‍👧 <b>Hogares sin límite</b>: ya pueden unirse todas las personas que quieran con el código de invitación.',
@@ -1154,7 +1154,33 @@ ACT.salirHogar=async a=>{if(!enNube())return;const me=yo().id;const {debe,leDebe
   finally{if(a&&document.body.contains(a)){a.disabled=false;a.textContent='Salir de este hogar'}}};
 /* Eliminar la cuenta (Cerebro 2.9.0): pide la contraseña. Si hay más personas, sale del hogar y se borran sus "Solo mía";
    si estaba sola, se borra todo el hogar. No se puede deshacer. */
-ACT.eliminarCuenta=()=>{if(!enNube())return;const solo=personas().length<2,varios=personas().length>2;
+/* lo del Archivo que se pierde al eliminar la cuenta: sus "Solo mía" archivadas (y las compartidas donde ya no queda nadie
+   más); si es la última persona del hogar, todo el Archivo. Al salir del hogar no se pierde nada: se muda con la persona. */
+function archivoQueSePierde(){const me=yo().id,solo=personas().length<2;
+  return archivadas().filter(c=>solo||(!c.compartida?c.duenio===me:entreDe(c).every(id=>id===me)))}
+/* descarga esas cuentas en un Excel (cuentas y pagos) y sus comprobantes, como en Archivo › Descargar */
+async function descargarArchivo(cs){const TIPO={aporte:'Aporte parcial',medias:'Pago completo a medias',completo:'Pago completo',individual:'Pago (solo de una persona)',devolucion:'Devolución'};
+  const hojaC=[COLS_XLS.concat(['Archivada el'])].concat(cs.map(c=>filaCuenta(c).concat([{date:isoOf(new Date(c.archivada))}])));
+  const pagos=cs.flatMap(c=>(DB.pagos||[]).filter(p=>p.cuentaId===c.id&&(!p.borrado||p.archivada)).map(p=>[p,c])).sort((a,b)=>String(a[0].fecha).localeCompare(b[0].fecha));
+  const hojaP=[['Fecha de pago','Cuenta','Quién pagó','Tipo','Valor','Pagar hasta','Comprobantes']].concat(pagos.map(([p,c])=>[{date:p.fecha},c.nombre,nombreDe(p.pid),TIPO[p.tipo]||p.tipo,{money:true,v:p.valor},c.limite?{date:c.limite}:'',recibosArch(c).filter(r=>r.pagoId===p.id).length]));
+  descargar(Excel.writeXlsx([{name:'Archivo',rows:hojaC,widths:[22,12,14,14,14,10,12,30,12,10,10,24,14]},{name:'Pagos',rows:hojaP,widths:[14,22,14,24,14,14,12]}]),`Archivo Cuentas Claras ${hoyISO()}.xlsx`);
+  const rs=cs.flatMap(c=>recibosArch(c));if(!rs.length)return{n:0,de:0};const files=[];const usados={};
+  for(const r of rs){const b=await archivoDe(r).catch(()=>null);if(!b)continue;const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};let n=`${r.fecha} ${c.nombre} - ${nombreDe(r.pid)}`.replace(/[\\/:*?"<>|]/g,'-');const ext=(String(r.nombre).match(/\.[a-z0-9]{2,4}$/i)||[''])[0]||(/pdf/.test(r.mime)?'.pdf':'.jpg');let k=n,i=2;while(usados[k+ext])k=n+' ('+(i++)+')';usados[k+ext]=1;files.push({name:k+ext,data:new Uint8Array(await b.arrayBuffer())})}
+  if(files.length){if(window.guardarVarios)await guardarVarios(files);else descargar(Excel.zip(files),`Comprobantes del Archivo ${hoyISO()}.zip`)}
+  return{n:files.length,de:rs.length}}
+/* antes de eliminar: si algo del Archivo se va a borrar, se avisa con cuántas son y se ofrece bajarlas */
+ACT.eliminarCuenta=async()=>{if(!enNube())return;const cs=archivoQueSePierde();if(!cs.length)return pedirClaveEliminar();
+  const np=cs.reduce((t,c)=>t+pagosArch(c).length,0),nr=cs.reduce((t,c)=>t+recibosArch(c).length,0);
+  const s=hoja(`<h3>Tienes ${cs.length===1?'1 cuenta':cs.length+' cuentas'} en el Archivo</h3><p class="hint" style="font-size:.9rem">Al eliminar tu cuenta se ${cs.length===1?'borra':'borran'} con ${np===1?'su pago':'sus '+np+' pagos'} y ${nr===1?'su comprobante':nr+' comprobantes'}. El Archivo es tu prueba si hay un reclamo, así que descárgalo primero.</p>
+   <p class="hint" style="margin:0">${cs.slice(0,5).map(c=>esc(c.nombre)+' · '+fDia(c.limite||isoOf(new Date(c.archivada)))).join('<br>')}${cs.length>5?'<br>y '+(cs.length-5)+' más':''}</p>
+   <button class="btn p" id="arBajar">⬇ Descargar el Archivo</button><p class="hint expl" id="arMsg">Un Excel con las cuentas y sus pagos, y los comprobantes sueltos.</p>
+   <button class="btn o" id="arSeguir">Seguir sin descargar</button><button class="btn o" data-act="cerrarHoja">Cancelar</button>`);
+  s.querySelector('#arBajar').onclick=async()=>{const b=s.querySelector('#arBajar');b.disabled=true;b.innerHTML='<span class="spin"></span> Descargando…';
+    try{const r=await descargarArchivo(cs);const m=s.querySelector('#arMsg');if(m)m.textContent=r.de&&r.n<r.de?`Listo el Excel y ${r.n} de ${r.de} comprobantes: los demás no se pudieron bajar (revisa tu internet y vuelve a intentar).`:'Listo: revisa tus Descargas antes de seguir.';
+      b.innerHTML='✓ Descargado';const sg=s.querySelector('#arSeguir');if(sg)sg.textContent='Seguir con la eliminación'}
+    catch(e){toast('No se pudo descargar: '+(e.message||e));b.disabled=false;b.textContent='⬇ Descargar el Archivo'}};
+  s.querySelector('#arSeguir').onclick=()=>pedirClaveEliminar()};
+function pedirClaveEliminar(){const solo=personas().length<2,varios=personas().length>2;
   const s=hoja(`<h3>¿Eliminar tu cuenta?</h3><p class="hint" style="font-size:.9rem">Se borra la cuenta <b>${esc(SES.correo||'')}</b> y no se puede deshacer.</p>
    <ul class="hint" style="font-size:.9rem;margin:0 0 6px 18px">${solo?'<li>Eres la única persona del hogar: se borran todas sus cuentas, pagos, avisos y recibos.</li>':`<li>Sales del hogar. ${esc(otrosNombres())} conserva${varios?'n':''} las cuentas compartidas con todo su historial.</li><li>Se borran tus cuentas "Solo mía", con sus pagos y recibos.</li>`}<li>Si quieres guardar algo antes, usa Menú › Excel o Respaldo.</li></ul>
    <label class="l" for="elClave">Escribe tu contraseña para confirmar</label><input class="in" id="elClave" type="password" autocomplete="current-password">
