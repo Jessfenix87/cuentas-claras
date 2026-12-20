@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.7.0',ARREGLO=1,FECHA_VERSION='19/12/2026';
+const VERSION='2.7.0',ARREGLO=2,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -73,6 +73,8 @@ function guardar(col,rec,{silencio}={}){rec.mod=Date.now();
 const personas=()=>DB.hogar.personas;
 const yo=()=>personas().find(p=>p.id===SES.pid)||personas()[0];
 const otro=()=>personas().find(p=>p.id!==yo().id)||{id:'_b',nombre:'Persona B'};
+/* nombres de los demás del hogar, sin suponer cuántos son: "Ana", "Ana y Luis", "Ana, Luis y Sara" */
+const otrosNombres=()=>{const n=personas().filter(p=>p.id!==yo().id).map(p=>p.nombre);return !n.length?'los demás':n.length===1?n[0]:n.slice(0,-1).join(', ')+' y '+n[n.length-1]};
 const pIdx=pid=>Math.max(0,personas().findIndex(p=>p.id===pid));
 const nombreDe=pid=>(personas().find(p=>p.id===pid)||{nombre:'Persona B'}).nombre;
 const iniDe=pid=>(nombreDe(pid).trim()[0]||'?').toUpperCase();
