@@ -6,6 +6,15 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.9.0 · Cerebro 2.9.0 · 20/12/2026
+- **Conexión avanzada escondida**: Menú › Nube ya no muestra la dirección del Cerebro. Aparece solo si la app no trae nube, o tocando 7 veces "Versión…" en Menú › Acerca de (se vuelve a esconder al cerrar la app).
+- **Invitación**: el enlace ahora es el de la página pública (en el APK salía uno de "localhost" que no abría nada), va solo en su línea para que WhatsApp lo deje tocar, y se comparte con la **imagen del QR** y el código. El QR de la pantalla también usa ese enlace.
+- **Cerrar sesión** a la vista en el Menú (antes solo estaba en Seguridad).
+- **Salir de este hogar**: quien sale queda en un hogar nuevo, solo, y se lleva sus cuentas "Solo mía" (y las compartidas donde ya no queda nadie más) con pagos y recibos. Las compartidas se quedan con los demás con todo el historial y se reparten entre los que quedan (los % se ajustan; si la pagaba quien salió, pasa a partes iguales). Su nombre sigue en lo viejo. Antes de salir la app avisa las deudas sin saldar. Los demás reciben el aviso "… salió del hogar".
+- **Eliminar mi cuenta** (pide la contraseña): sale del hogar y borra sus "Solo mía"; si estaba sola, borra todo su hogar (los recibos van a la papelera de Drive).
+- **Unirse a otro hogar con una cuenta que ya existe**: con el código de invitación, si estás sola o solo en tu hogar te mudas con tus cuentas. Si compartes con alguien, primero sales del tuyo.
+- Cerebro 2.9.0 (hay que pegarlo y publicar "Nueva versión"). El APK no cambia.
+
 ## 2.8.0 · Cerebro 2.8.1 · 20/12/2026
 - **Carpeta de Drive**: el Cerebro ya no crea otra carpeta "Cuentas Claras – App" en la raíz de Drive si le falta la propiedad CARPETA_ID. Siempre usa Mi unidad › Apps › Cuentas Claras – App.
 - Función nueva **arreglarCarpetas** (se ejecuta una vez desde el editor): vuelve a apuntar el Cerebro a esa carpeta, pasa ahí los recibos y respaldos que hayan caído en la otra y devuelve la hoja de datos. No borra nada.

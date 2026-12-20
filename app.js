@@ -41,7 +41,16 @@ function lateral(v){const n=avisosNuevos();const it=(h,ic,l,k)=>`<a href="${h}" 
    ${it('#inicio',I.home,'Inicio','inicio')}${it('#calendario',I.cal,'Calendario','calendario')}${it('#resumen',I.res,'Resumen','resumen')}${it('#avisos',I.bell,'Avisos','avisos')}
    <hr>${it('#pagar','<span class="lado-i">$</span>','Registrar pago','pagar')}${it('#subir','<span class="lado-i">📎</span>','Subir comprobante','subir')}${it('#nueva','<span class="lado-i">+</span>','Nueva cuenta','nueva')}${it('#menu',I.gear,'Menú','menu')}</nav>`}
 /* ---------- invitación con QR ---------- */
-function linkInvitacion(){return location.origin+location.pathname+'?invitar='+encodeURIComponent(DB.hogar.codigo)}
+/* el enlace siempre apunta a la página pública: en el APK location es "localhost", que no abre nada en otro celular */
+const SITIO_WEB='https://jessfenix87.github.io/cuentas-claras/';
+function linkInvitacion(){const base=/\.github\.io$/.test(location.hostname)?location.origin+location.pathname:SITIO_WEB;return base+'?invitar='+encodeURIComponent(DB.hogar.codigo)}
+/* imagen PNG del QR con el código debajo, para mandarla junto con el texto de la invitación */
+function qrPng(txt,codigo){try{const q=qrcode(0,'M');q.addData(txt);q.make();const n=q.getModuleCount(),cel=12,m=4*cel,w=n*cel+2*m,alto=w+100;
+  const cv=document.createElement('canvas');cv.width=w;cv.height=alto;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,alto);x.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))x.fillRect(m+c*cel,m+r*cel,cel,cel);
+  x.textAlign='center';x.fillStyle='#17604A';x.font='bold 40px sans-serif';x.fillText(String(codigo).split('').join(' '),w/2,w+28);
+  x.fillStyle='#555';x.font='22px sans-serif';x.fillText('Invitación a Cuentas Claras',w/2,w+70);
+  return new Promise(ok=>cv.toBlob(ok,'image/png'))}catch(e){return Promise.resolve(null)}}
 function qrSvg(txt){try{const q=qrcode(0,'M');q.addData(txt);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){return''}}
 function codigoDeQR(t){t=String(t||'').trim();try{const u=new URL(t);const c=u.searchParams.get('invitar');if(c)return c.toUpperCase()}catch(e){}return/^[A-Z0-9-]{4,12}$/i.test(t)?t.toUpperCase():''}
 let escaneo=null;
@@ -52,7 +61,7 @@ const sw=(on,act,lab)=>`<button type="button" class="sw ${on?'on':''}" role="swi
 const chip=k=>`<span class="chip k-${k}">${ESTADO[k]}</span>`;
 /* perfil: foto y desde cuándo se muestra el historial. Lo mío se guarda también en el celular
    (cc-perfil) por si la nube todavía no lo devuelve; gana el más reciente (pmod). */
-function perfilDe(pid){const p=personas().find(x=>x.id===pid)||{};const l=pid===SES.pid?store.get('cc-perfil'):null;
+function perfilDe(pid){const p=todasPersonas().find(x=>x.id===pid)||{};const l=pid===SES.pid?store.get('cc-perfil'):null;
   return l&&(+l.pmod||0)>(+p.pmod||0)?{foto:l.foto||'',hist:+l.hist||0}:{foto:p.foto||'',hist:+p.hist||0}}
 function guardarPerfil(cambio){const p=yo();const ant=perfilDe(p.id);const n=Object.assign({},ant,cambio,{pmod:Date.now()});
   p.foto=n.foto;p.hist=n.hist;p.pmod=n.pmod;store.set('cc-perfil',n);guardar('hogar',DB.hogar);return ant}
@@ -211,7 +220,7 @@ const postLogin=modo=>()=>{$('#fLogin').onsubmit=async e=>{e.preventDefault();
   }catch(err){toast(errorTexto(err))}
   finally{if(document.body.contains(btn)){btn.disabled=false;btn.textContent=modo==='crear'?'Crear cuenta':'Entrar'}}}};
 POST.entrar=postLogin('entrar');POST.crear=postLogin('crear');POST.invitado=postLogin('invitado');
-function errorTexto(e){const m={'sin-nube':'La app no está conectada a la nube.','credenciales':'El correo o la contraseña no coinciden.','existe':'Ya hay una cuenta con ese correo. Inicia sesión.','codigo':'El código de invitación no es válido.','lleno':'Ese hogar aún no acepta más de dos personas: falta actualizar el Cerebro a la versión 2.8.0.','bloqueo':'Demasiados intentos. Espera 10 minutos.','codigo-recuperar':'El código no es válido o ya venció.'};
+function errorTexto(e){const m={'sin-nube':'La app no está conectada a la nube.','credenciales':'El correo o la contraseña no coinciden.','existe':'Ya hay una cuenta con ese correo. Inicia sesión.','codigo':'El código de invitación no es válido.','lleno':'Ese hogar aún no acepta más de dos personas: falta actualizar el Cerebro a la versión 2.8.0.','bloqueo':'Demasiados intentos. Espera 10 minutos.','codigo-recuperar':'El código no es válido o ya venció.','otro-hogar':'Ya compartes cuentas con otras personas. Para unirte a otro hogar, primero sal del tuyo: Menú › Salir de este hogar.','solo':'Eres la única persona de este hogar: no hay de dónde salir.','accion':'Esta opción necesita el Cerebro 2.9.0: falta pegarlo y publicar Nueva versión.'};
   if(e.name==='AbortError')return'La nube tardó demasiado. Revisa tu internet e intenta otra vez.';
   if(e instanceof TypeError)return'Sin conexión con la nube. Revisa tu internet.';return m[e.message]||('No se pudo completar: '+e.message)}
 ACT.olvide=()=>{
@@ -735,7 +744,7 @@ VISTAS.avisos=()=>{
   const hoy=hoyISO();const prox=visibles().filter(c=>{if(!c.compartida&&c.duenio!==me)return false;const x=calc(c);return!x.completo&&c.limite&&dias(hoy,c.limite)<=ACERCA_DIAS}).sort((a,b)=>a.limite.localeCompare(b.limite));
   const perm=('Notification' in window)?Notification.permission:'na';
   const hace=t=>{const m=Math.round((Date.now()-t)/6e4);if(m<1)return'ahora';if(m<60)return'hace '+m+' min';const h=Math.round(m/60);if(h<24)return'hace '+h+' h';const d=Math.round(h/24);return d===1?'ayer':'hace '+d+' días'};
-  const tagCls={'Aporte parcial':'k-pendiente','Pago completo a medias':'k-acerca','Pago completo':'k-pagado','Cuenta nueva':'k-pendiente','Cuenta editada':'k-acerca','Pago anulado':'k-vencida','Devolución':'k-pagado'};
+  const tagCls={'Aporte parcial':'k-pendiente','Pago completo a medias':'k-acerca','Pago completo':'k-pagado','Cuenta nueva':'k-pendiente','Cuenta editada':'k-acerca','Pago anulado':'k-vencida','Devolución':'k-pagado','Salió del hogar':'k-vencida'};
   const grupoDe=t=>{const d=new Date(t),iso=isoOf(d);const n=dias(iso,hoy);return n===0?'Hoy':n===1?'Ayer':d.getDate()+' de '+MESES[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' de '+d.getFullYear():'')};
   let gAnt='';const html=lista.map(a=>{const g=grupoDe(a.fecha);const cab=g!==gAnt?`<p class="sec">${g}</p>`:'';gAnt=g;return cab+`<div class="recw"><button class="recdel" data-act="borrarAviso" data-id="${a.id}" tabindex="-1">Eliminar</button><button class="bill" data-act="verAviso" data-id="${a.id}" data-swipe="${a.id}" data-swdel="borrarAviso" style="align-items:flex-start">${avatar(a.pid)}<span class="mid"><span style="font-weight:${LEIDOS[a.id]||a.pid===me?500:700};white-space:normal">${textoAviso(a.t1)}</span><span class="small" style="white-space:normal">${textoAviso(a.t2,true)}</span><span class="small">${hace(a.fecha)}${a.recibo?' · con recibo':''}</span></span><span class="chip ${tagCls[a.tag]||'k-pagado'}" style="white-space:normal;text-align:center;max-width:96px">${esc(a.tag)}</span></button></div>`}).join('')||'<div class="empty">Aún no hay avisos.</div>';
   return`<div class="bar"><h1 style="padding-left:8px;flex:1">Avisos</h1>${lista.length?'<button class="lnk d" data-act="borrarAvisos" style="margin-right:26px">Borrar todos</button>':''}</div><main>
@@ -956,10 +965,14 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    ${it('#archivo','<span style="font-size:1.1rem">🗄️</span>','Archivo','Cuentas pagadas que eliminaste, por si hay un reclamo')}
    <a href="#" data-act="guiaVer"><span class="mi">🧭</span><span style="flex:1"><b>Guía de uso</b><br><span class="small">Un recorrido rápido por la app</span></span><span style="color:var(--sub)">›</span></a>
   </div>
+  <div class="card"><b>Tu cuenta</b><span class="small">${esc(SES.correo||'')}</span>
+   <button class="btn o" data-act="salir">Cerrar sesión</button><p class="hint expl">Sales en este celular. Tus datos se quedan y vuelves a entrar con tu correo.</p>
+   ${enNube()&&personas().length>1?`<button class="btn d" data-act="salirHogar">Salir de este hogar</button><p class="hint expl">Dejas de compartir cuentas con ${esc(otrosNombres())}. Ellos conservan todo el historial.</p>`:''}
+   ${enNube()?'<button class="lnk" data-act="eliminarCuenta" style="color:var(--bt);align-self:center">Eliminar mi cuenta</button>':''}</div>
   <div class="card"><div class="line"><span style="display:flex;gap:10px;align-items:center"><span class="mi" style="width:38px;height:38px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--brand)">${I.ia}</span><b>Inteligencia artificial</b></span>${sw(CFG.ia,'iaTog','Inteligencia artificial')}</div>
    <p class="hint">Lee la foto del recibo y archivos de Excel para llenar las cuentas por ti. Siempre revisas antes de guardar.</p><p class="hint">Si en algún momento no está disponible, la app te dice por qué y llenas la cuenta a mano.</p>${CFG.ia?'<button class="btn o sm" data-act="probarIA">Probar la IA</button>':''}</div>
   <div class="card"><div style="display:flex;gap:10px;align-items:center"><span class="mi" style="width:38px;height:38px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--brand)">${I.info}</span><b>Acerca de</b></div>
-   <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
+   <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small" data-act="tocarVersion" style="cursor:default">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
    ${NOVEDADES.slice(0,2).map(([v,ls],i)=>`<details class="feat" ${i?'':'open'}><summary>Lo que trae la versión ${v}${i?' (anterior)':''}</summary><ul>${ls.map(l=>`<li>${l}</li>`).join('')}</ul></details>`).join('')}
 </div>
@@ -967,6 +980,12 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
 /* "Acerca de" muestra las novedades de las 2 últimas versiones (la más nueva primero) */
 const NOVEDADES=[
+ ['2.9.0',['📲 <b>Invitación</b> con enlace que se puede tocar y la imagen del QR adjunta.',
+  '🚪 <b>Cerrar sesión</b> a la vista en el Menú.',
+  '👋 <b>Salir de este hogar</b>: te vas con tus cuentas "Solo mía" a un hogar nuevo; los demás conservan las compartidas con su historial.',
+  '🗑️ <b>Eliminar mi cuenta</b>, con tu contraseña.',
+  '🔑 Si ya tienes cuenta y estás sola o solo, puedes <b>unirte a otro hogar</b> con su código.',
+  '🙈 La dirección de la nube ya no se muestra en Nube.']],
  ['2.8.0',['👨‍👩‍👧 <b>Hogares sin límite</b>: ya pueden unirse todas las personas que quieran con el código de invitación.',
   '🤝 Al crear o editar una cuenta compartida eliges <b>con quién se comparte</b>. Solo ellos la ven, ponen su parte y reciben sus avisos.',
   '➗ Mitad y mitad pasa a <b>Partes iguales</b> entre los que la comparten, y en Porcentaje pones el % de cada uno.',
@@ -1027,7 +1046,7 @@ function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16
    ${enNube()?`<b>${cola?'⏳ '+cola+' cambio(s) por subir':'✓ Todo guardado en la nube'}</b><span class="small">Última sincronización: ${CFG.ultimoSync?new Date(CFG.ultimoSync).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'aún no'}</span>
    <p class="hint">Sin internet puedes seguir usando la app: los cambios se guardan en el celular y se suben solos cuando vuelve la conexión.</p><button class="btn o sm" data-act="syncYa">Sincronizar ahora</button><p class="hint expl">Sube tus cambios y trae los de la otra persona ya, sin esperar.</p>`
    :`<b>Solo en este celular</b><p class="hint">Tus cuentas se guardan en este celular. Para compartir con la otra persona y tener copia en la nube, conecta la nube.</p>`}
-   <details class="feat"><summary>Conexión avanzada</summary><p class="hint">Dirección de la nube (la entrega quien instala la app).</p><input class="in" id="nubeUrl" type="url" value="${esc(CFG.nubeUrl||'')}" placeholder="${esc(NUBE_URL0||'https://script.google.com/macros/s/…/exec')}"><button class="btn o sm" data-act="guardarNube" style="margin-top:8px">Guardar y probar</button>${SES.local&&nubeUrl()?'<p class="hint" style="margin-top:8px">Para pasar tus cuentas de este celular a la nube: cierra sesión, crea tu cuenta en la nube e importa la copia de seguridad.</p>':''}</details></div>
+   ${verAvanzada()?`<details class="feat"><summary>Conexión avanzada</summary><p class="hint">Dirección de la nube (la entrega quien instala la app).</p><input class="in" id="nubeUrl" type="url" value="${esc(CFG.nubeUrl||'')}" placeholder="${esc(NUBE_URL0||'https://script.google.com/macros/s/…/exec')}"><button class="btn o sm" data-act="guardarNube" style="margin-top:8px">Guardar y probar</button>${SES.local&&nubeUrl()?'<p class="hint" style="margin-top:8px">Para pasar tus cuentas de este celular a la nube: cierra sesión, crea tu cuenta en la nube e importa la copia de seguridad.</p>':''}</details>`:''}</div>
   <p class="sec" id="s-excel">Excel</p><div class="card">
    <button class="btn o" data-go="#importar">${I.xls} Importar cuentas desde Excel</button>
    <p class="hint expl">Agrega varias cuentas de una vez desde un archivo de Excel (ahí mismo puedes bajar el formato).</p>
@@ -1083,8 +1102,14 @@ function motivoFCM(d){
   return 'Firebase dio un error que no reconozco. Mándame una captura de esta pantalla.'}
 ACT.renombrar=a=>{const p=personas().find(x=>x.id===a.dataset.p);const s=hoja(`<h3>Nombre</h3><input class="in" id="rnN" value="${esc(p.nombre)}" maxlength="30"><button class="btn p" id="rnOk">Guardar</button><button class="btn o" data-act="cerrarHoja">Cancelar</button>`);
   s.querySelector('#rnOk').onclick=()=>{const n=s.querySelector('#rnN').value.trim();if(!n)return;p.nombre=n;if(p.id===yo().id){SES.nombre=n;store.set('cc-ses',SES)}guardar('hogar',DB.hogar);cerrarHoja();render()}};
-ACT.compartirCodigo=async()=>{const t=`Únete a Cuentas Claras para llevar las cuentas de la casa conmigo. Abre este enlace: ${linkInvitacion()} (o en la app toca "Me invitaron: tengo un código" y escribe: ${DB.hogar.codigo})`;
-  if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else{try{await navigator.clipboard.writeText(t);toast('Invitación copiada')}catch(e){toast(DB.hogar.codigo)}}};
+/* el enlace va solo en su línea y con https://, así WhatsApp y los demás lo dejan tocar; la imagen del QR va adjunta */
+ACT.compartirCodigo=async a=>{const link=linkInvitacion(),cod=DB.hogar.codigo;
+  const t=`Únete a Cuentas Claras para llevar las cuentas de la casa conmigo.\n\nToca este enlace:\n${link}\n\nO en la app toca "Me invitaron: tengo un código" y escribe ${cod}, o escanea el QR de la imagen.`;
+  if(a){a.disabled=true}
+  try{const b=await qrPng(link,cod);const f=b?new File([b],'invitacion-cuentas-claras.png',{type:'image/png'}):null;
+    if(f&&navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:t,title:'Invitación a Cuentas Claras'});return}catch(e){if(e&&e.name==='AbortError')return}}
+    if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else{try{await navigator.clipboard.writeText(t);toast('Invitación copiada')}catch(e){toast(cod)}}}
+  finally{if(a&&document.body.contains(a))a.disabled=false}};
 ACT.guardarQ=()=>{const q1d=+$('#q1d').value,q1h=+$('#q1h').value,q2d=+$('#q2d').value;if(!(q1d>=1&&q1h>q1d&&q2d>q1h&&q2d<=31))return toast('Revisa los días: la 2.ª quincena debe empezar después de la 1.ª.');DB.hogar.cfg={q1d,q1h,q2d};guardar('hogar',DB.hogar);toast('Quincenas guardadas')};
 ACT.tema=a=>{CFG.tema=a.dataset.v;saveCfg();render()};
 ACT.letra=a=>{CFG.letra=+a.dataset.v;saveCfg();render()};
@@ -1097,9 +1122,48 @@ ACT.nRecs=()=>{CFG.notifRec=!CFG.notifRec;saveCfg();render()};
 ACT.probarNotif=async()=>{if(!('Notification' in window))return toast('Este navegador no permite notificaciones.');if(Notification.permission!=='granted'){await Notification.requestPermission()}
   if(Notification.permission==='granted'){notificar('Cuentas Claras','Así te llegarán los avisos.',{go:'#avisos'});toast('Notificación enviada')}else toast('Las notificaciones están bloqueadas en este navegador.')};
 ACT.syncYa=async a=>{a.disabled=true;a.innerHTML='<span class="spin"></span>';const ok=await sincronizar({forzar:true});toast(ok?'Sincronizado':'No se pudo sincronizar. Revisa tu internet.');render()};
+/* "Conexión avanzada" (la dirección del Cerebro) solo se ve si la app no trae nube, o si se toca 7 veces
+   la versión en Menú › Acerca de (como el modo desarrollador de Android). Se vuelve a esconder al cerrar la app. */
+let AVANZADA=false,toquesV=[];
+const verAvanzada=()=>!nubeUrl()||AVANZADA;
+ACT.tocarVersion=()=>{const t=Date.now();toquesV=toquesV.filter(x=>t-x<3000).concat(t);if(AVANZADA)return;
+  if(toquesV.length>=7){AVANZADA=true;toquesV=[];toast('Conexión avanzada visible en Menú › Nube (hasta que cierres la app)',5000)}else if(toquesV.length>=4)toast('Faltan '+(7-toquesV.length)+' toques',1200)};
 ACT.guardarNube=async()=>{const u=$('#nubeUrl').value.trim();if(u&&!/^https:\/\/script\.google(usercontent)?\.com\//.test(u))return toast('La dirección debe ser de script.google.com');CFG.nubeUrl=u;saveCfg();
   if(!u)return toast('Dirección borrada');try{await api('estado');toast('Conexión con la nube ✓')}catch(e){toast(errorTexto(e))}render()};
 ACT.salir=async()=>{const cola=Object.keys(COLA).length;if(!(await confirmar('¿Cerrar sesión?',cola&&enNube()?`Hay ${cola} cambio(s) sin subir a la nube; se perderán.`:(SES.local?'Tus datos quedan guardados en este celular. Para volver, entra con tu correo y contraseña.':'Tus datos quedan en la nube.'),'Cerrar sesión',{peligro:!!cola})))return;cerrarSesion()};
+/* deudas sin saldar de una persona (en las cuentas que comparte): lo que debe y lo que le deben */
+function deudasPendientes(pid){const debe=[],leDeben=[];
+  vivos('cuentas').filter(c=>c.compartida&&esDeCuenta(c,pid)).forEach(c=>calc(c).deudas.filter(d=>d.pendiente>0).forEach(d=>{if(d.de===pid)debe.push(Object.assign({c},d));else if(d.para===pid)leDeben.push(Object.assign({c},d))}));
+  return{debe,leDeben}}
+/* Salir del hogar (Cerebro 2.9.0): quien sale queda en un hogar nuevo, solo, y se lleva sus cuentas "Solo mía".
+   Los demás conservan las compartidas con todo el historial; quien salió sigue apareciendo con su nombre en lo viejo. */
+ACT.salirHogar=async a=>{if(!enNube())return;const me=yo().id;const {debe,leDeben}=deudasPendientes(me);
+  const li=(l,f)=>l.map(d=>`<li>${f(d)}</li>`).join('');
+  const deudasTxt=debe.length||leDeben.length?`<br><b>Ojo, hay deudas sin saldar:</b><ul style="margin:4px 0 0 18px">${li(debe,d=>`Le debes ${fmt(d.pendiente)} a ${esc(nombreDe(d.para))} (${esc(d.c.nombre)})`)}${li(leDeben,d=>`${esc(nombreDe(d.de))} te debe ${fmt(d.pendiente)} (${esc(d.c.nombre)})`)}</ul>Después de salir ya no se pueden registrar desde tu celular: mejor arréglenlas antes.`:'';
+  const txt=`Dejas de compartir cuentas con <b>${esc(otrosNombres())}</b>.<ul style="margin:6px 0 8px 18px"><li>Las cuentas compartidas se quedan en este hogar con todos sus pagos y recibos; desde ahora se reparten sin ti.</li><li>Tus cuentas <b>"Solo mía"</b> se van contigo, con sus pagos y recibos.</li><li>Quedas en un hogar nuevo, solo tú. Puedes invitar a alguien o unirte a otro con un código.</li><li>Para volver aquí te tienen que invitar de nuevo.</li></ul>${deudasTxt}`;
+  if(!(await confirmar('¿Salir de este hogar?',txt,'Salir del hogar',{peligro:true})))return;
+  if(a){a.disabled=true;a.innerHTML='<span class="spin"></span>'}
+  try{await sincronizar({forzar:true});
+    if(Object.keys(COLA).length||vivos('recibos').some(r=>!r.driveId&&r.pid===SES.pid))return toast('Primero hay que subir tus cambios y comprobantes a la nube. Revisa tu internet e intenta otra vez.',7000);
+    const j=await api('salirHogar',{},{timeout:120000});
+    SES.token=j.token;if(j.nombre)SES.nombre=j.nombre;store.set('cc-ses',SES);
+    DB=nuevoDB(j.hogar.personas);DB.hogar=j.hogar;COLA={};store.set('cc-cola',COLA);CFG.ultimoSync=0;CFG.ultimoSyncPrevio=0;saveCfg();saveDB();
+    await idb.clear().catch(()=>{});await sincronizar({forzar:true});
+    ir('#inicio');toast(j.llevadas?'Saliste del hogar. Te llevaste '+j.llevadas+' cuenta(s) "Solo mía".':'Saliste del hogar. Ahora estás en uno nuevo, solo tú.',7000)}
+  catch(e){toast(errorTexto(e),7000)}
+  finally{if(a&&document.body.contains(a)){a.disabled=false;a.textContent='Salir de este hogar'}}};
+/* Eliminar la cuenta (Cerebro 2.9.0): pide la contraseña. Si hay más personas, sale del hogar y se borran sus "Solo mía";
+   si estaba sola, se borra todo el hogar. No se puede deshacer. */
+ACT.eliminarCuenta=()=>{if(!enNube())return;const solo=personas().length<2,varios=personas().length>2;
+  const s=hoja(`<h3>¿Eliminar tu cuenta?</h3><p class="hint" style="font-size:.9rem">Se borra la cuenta <b>${esc(SES.correo||'')}</b> y no se puede deshacer.</p>
+   <ul class="hint" style="font-size:.9rem;margin:0 0 6px 18px">${solo?'<li>Eres la única persona del hogar: se borran todas sus cuentas, pagos, avisos y recibos.</li>':`<li>Sales del hogar. ${esc(otrosNombres())} conserva${varios?'n':''} las cuentas compartidas con todo su historial.</li><li>Se borran tus cuentas "Solo mía", con sus pagos y recibos.</li>`}<li>Si quieres guardar algo antes, usa Menú › Excel o Respaldo.</li></ul>
+   <label class="l" for="elClave">Escribe tu contraseña para confirmar</label><input class="in" id="elClave" type="password" autocomplete="current-password">
+   <button class="btn d" id="elSi">Eliminar mi cuenta</button><button class="btn o" data-act="cerrarHoja">Cancelar</button>`);
+  s.querySelector('#elSi').onclick=async()=>{const clave=s.querySelector('#elClave').value;if(clave.length<8)return toast('Escribe tu contraseña.');
+    const b=s.querySelector('#elSi');b.disabled=true;b.innerHTML='<span class="spin"></span>';
+    try{if(Object.keys(COLA).length)await sincronizar({forzar:true});await api('eliminarCuenta',{clave},{timeout:120000});
+      cerrarHoja();COLA={};store.set('cc-cola',COLA);store.del('cc-perfil');cerrarSesion(true);toast('Tu cuenta se eliminó.',6000)}
+    catch(e){toast(errorTexto(e),7000);if(document.body.contains(b)){b.disabled=false;b.textContent='Eliminar mi cuenta'}}}};
 function cerrarSesion(forzado){if(!SES)return;const local=SES.local;SES=null;store.del('cc-ses');store.del('cc-ses-ultima');sessionStorage.removeItem('cc-ok');CFG.accesoListo=false;CFG.pin=null;CFG.huella=null;CFG.ultimoSync=0;saveCfg();
   if(!local){DB=null;store.del('cc-db');COLA={};store.set('cc-cola',COLA);idb.clear().catch(()=>{})}else{DB=null}ir('#bienvenida')}
 
