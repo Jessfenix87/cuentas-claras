@@ -955,7 +955,7 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
   return`${bar('Menú')}<main><div class="card" style="flex-direction:row;align-items:center">${avatar(yo().id)}<span><b>${esc(yo().nombre)}</b><br><span class="small">${personas().length>1?'Comparte con '+esc(otrosNombres()):'Aún sin invitar'}</span></span></div>
   <div class="menu">
    ${it('#ajustes/nube',I.cloud,'Nube','Guardado y sincronización')}
-   ${it('#ajustes/personas',I.ppl,'Personas','Quién usa la app e invitar')}
+   ${it('#ajustes/personas',I.ppl,'Personas','Quién usa la app, invitar y tu cuenta')}
    ${it('#ajustes/apariencia',I.sun,'Apariencia','Tema claro u oscuro, tamaño de letra')}
    ${it('#ajustes/avisos',I.bell,'Notificaciones','Avisos de pagos y recordatorios')}
    ${it('#ajustes/seguridad',I.lock,'Seguridad','Correo, PIN y huella')}
@@ -965,10 +965,6 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
    ${it('#archivo','<span style="font-size:1.1rem">🗄️</span>','Archivo','Cuentas pagadas que eliminaste, por si hay un reclamo')}
    <a href="#" data-act="guiaVer"><span class="mi">🧭</span><span style="flex:1"><b>Guía de uso</b><br><span class="small">Un recorrido rápido por la app</span></span><span style="color:var(--sub)">›</span></a>
   </div>
-  <div class="card"><b>Tu cuenta</b><span class="small">${esc(SES.correo||'')}</span>
-   <button class="btn o" data-act="salir">Cerrar sesión</button><p class="hint expl">Sales en este celular. Tus datos se quedan y vuelves a entrar con tu correo.</p>
-   ${enNube()&&personas().length>1?`<button class="btn d" data-act="salirHogar">Salir de este hogar</button><p class="hint expl">Dejas de compartir cuentas con ${esc(otrosNombres())}. Ellos conservan todo el historial.</p>`:''}
-   ${enNube()?'<button class="lnk" data-act="eliminarCuenta" style="color:var(--bt);align-self:center">Eliminar mi cuenta</button>':''}</div>
   <div class="card"><div class="line"><span style="display:flex;gap:10px;align-items:center"><span class="mi" style="width:38px;height:38px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--brand)">${I.ia}</span><b>Inteligencia artificial</b></span>${sw(CFG.ia,'iaTog','Inteligencia artificial')}</div>
    <p class="hint">Lee la foto del recibo y archivos de Excel para llenar las cuentas por ti. Siempre revisas antes de guardar.</p><p class="hint">Si en algún momento no está disponible, la app te dice por qué y llenas la cuenta a mano.</p>${CFG.ia?'<button class="btn o sm" data-act="probarIA">Probar la IA</button>':''}</div>
   <div class="card"><div style="display:flex;gap:10px;align-items:center"><span class="mi" style="width:38px;height:38px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--brand)">${I.info}</span><b>Acerca de</b></div>
@@ -981,7 +977,7 @@ ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
 /* "Acerca de" muestra las novedades de las 2 últimas versiones (la más nueva primero) */
 const NOVEDADES=[
  ['2.9.0',['📲 <b>Invitación</b> con enlace que se puede tocar y la imagen del QR adjunta.',
-  '🚪 <b>Cerrar sesión</b> a la vista en el Menú.',
+  '🚪 <b>Cerrar sesión</b>, <b>Salir de este hogar</b> y <b>Eliminar mi cuenta</b> en Menú › Personas, debajo de tu nombre.',
   '👋 <b>Salir de este hogar</b>: te vas con tus cuentas "Solo mía" a un hogar nuevo; los demás conservan las compartidas con su historial.',
   '🗑️ <b>Eliminar mi cuenta</b>, con tu contraseña. Si se van a borrar cuentas de tu Archivo, antes te avisa cuántas son y te deja descargarlas.',
   '🔑 Si ya tienes cuenta y estás sola o solo, puedes <b>unirte a otro hogar</b> con su código.',
@@ -1012,11 +1008,17 @@ VISTAS.ajustes=sec=>{const html=ajustesTodo();const i=html.indexOf('<main>')+6,j
   const una=SECC_AJ.find(x=>x[0]===sec);
   if(una)return`${bar(una[1],'#menu')}<main class="solo">${bloques[sec].replace(/^<p class="sec"[^>]*>.*?<\/p>/,'')}</main>`;
   return`${bar('Ajustes','#menu')}<main>${SECC_AJ.map(x=>bloques[x[0]]||'').join('')}</main>`};
+/* tu sesión, debajo de tu renglón en Personas: correo, Cerrar sesión, Salir de este hogar y Eliminar mi cuenta */
+function tuCuenta(){const otros=personas().filter(p=>p.id!==yo().id);
+  return`<div class="tucuenta" style="display:flex;flex-direction:column;gap:6px;padding:4px 0 10px 48px;border-bottom:1px solid var(--line)">${SES.correo?`<span class="small">Entras con ${esc(SES.correo)}</span>`:''}
+   <button class="btn o sm" data-act="salir">Cerrar sesión</button><p class="hint expl" style="margin:0">Sales en este celular. Tus datos se quedan y vuelves a entrar con tu correo.</p>
+   ${enNube()&&otros.length?`<button class="btn d sm" data-act="salirHogar">Salir de este hogar</button><p class="hint expl" style="margin:0">Dejas de compartir cuentas con ${esc(otrosNombres())}, que ${otros.length>1?'conservan':'conserva'} todo el historial.</p>`:''}
+   ${enNube()?'<button class="lnk" data-act="eliminarCuenta" style="color:var(--bt);align-self:flex-start">Eliminar mi cuenta</button>':''}</div>`}
 function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};const cola=Object.keys(COLA).length;
   const perm=('Notification' in window)?Notification.permission:'na';
   return`${bar('Ajustes','#menu')}<main>
   <p class="sec" id="s-personas">Quién usa la app</p><div class="card"><p class="hint expl">Las personas que comparten estas cuentas (pueden ser las que quieran). Tu foto y tu nombre los ven todos en su celular.</p>
-   ${ps.map(p=>`<div class="line">${avatar(p.id)}<span style="flex:1"><b>${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</b><br><span class="small">${p.id===yo().id?'Tu color: '+({J:'verde',B:'mostaza',C:'morado',D:'coral',E:'azul',F:'rosado'})[colorDe(p.id)]:enNube()?(p.correo||p.unido?'Conectada ✓ · comparte contigo':'Aún no se ha unido'):'Solo en este celular'}</span></span><span style="display:flex;flex-direction:column;gap:6px">${p.id===yo().id?`<button class="btn o sm" data-act="fotoPerfil">${perfilDe(p.id).foto?'Cambiar foto':'Poner foto'}</button>`:''}${p.id===yo().id||SES.local?`<button class="btn o sm" data-act="renombrar" data-p="${p.id}">Cambiar nombre</button>`:''}</span></div>`).join('')}
+   ${ps.map(p=>`<div class="line">${avatar(p.id)}<span style="flex:1"><b>${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</b><br><span class="small">${p.id===yo().id?'Tu color: '+({J:'verde',B:'mostaza',C:'morado',D:'coral',E:'azul',F:'rosado'})[colorDe(p.id)]:enNube()?(p.correo||p.unido?'Conectada ✓ · comparte contigo':'Aún no se ha unido'):'Solo en este celular'}</span></span><span style="display:flex;flex-direction:column;gap:6px">${p.id===yo().id?`<button class="btn o sm" data-act="fotoPerfil">${perfilDe(p.id).foto?'Cambiar foto':'Poner foto'}</button>`:''}${p.id===yo().id||SES.local?`<button class="btn o sm" data-act="renombrar" data-p="${p.id}">Cambiar nombre</button>`:''}</span></div>${p.id===yo().id?tuCuenta():''}`).join('')}
    <b style="margin-top:6px">Invitar a alguien más</b>
    ${enNube()&&DB.hogar.codigo?`<p class="hint">Quien vas a invitar puede escanear este QR con la cámara (desde la app, en "Me invitaron", o con la cámara del celular), o escribir el código.</p>
    <div class="qr"><div class="img" aria-label="Código QR de invitación">${qrSvg(linkInvitacion())}</div><span class="small">o escribe el código</span><b style="font-size:1.4rem;letter-spacing:4px">${esc(DB.hogar.codigo)}</b></div>

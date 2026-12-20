@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.9.0 arreglo 2 · 20/12/2026
+- **Tu cuenta va en Personas**: el correo, Cerrar sesión, Salir de este hogar y Eliminar mi cuenta salieron del final del Menú y ahora están en Menú › Personas, debajo de tu renglón. Cerrar sesión sigue también en Seguridad.
+- Texto de Salir de este hogar: "Dejas de compartir cuentas con Ana, que conserva todo el historial" (antes decía "Ellos conservan…" aunque fuera una sola persona).
+- Solo cambia la app; el Cerebro sigue en 2.9.0.
+
 ## 2.9.0 arreglo 1 · 20/12/2026
 - **Eliminar mi cuenta cuida el Archivo**: si al eliminar la cuenta se van a borrar cuentas archivadas (tus "Solo mía", o todo el Archivo si eres la última persona del hogar), la app avisa cuántas son, con cuántos pagos y comprobantes, y ofrece **Descargar el Archivo** (un Excel con las cuentas y sus pagos, y los comprobantes sueltos) antes de pedir la contraseña. Se puede seguir sin descargar.
 - Salir de este hogar no cambia: ahí el Archivo "Solo mía" se va contigo, no se pierde nada.
