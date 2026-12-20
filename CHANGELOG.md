@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.9.0 arreglo 8 · 20/12/2026
+- **Las versiones nuevas llegan con la app abierta**: mientras la tienes en pantalla, la app revisa cada 5 minutos si hay versión nueva (antes solo al abrirla o al volver después de 30 minutos). Gasta unos pocos KB por revisión y nada mientras está en segundo plano.
+- Si estás en Inicio y no tocas la pantalla 20 segundos, se instala sola y te avisa "Actualizando…". Si estás haciendo algo, arriba aparece **Versión X lista · Actualizar ya** y se queda ahí hasta que lo toques o salgas de la app.
+- Con un formulario u hoja abierta, Actualizar ya no te borra nada: te pide guardar o cerrar primero.
+- Solo cambia la app; el Cerebro sigue igual y no hay APK nuevo.
+
 ## 2.9.0 arreglo 7 · 20/12/2026
 - **Archivo: quién la eliminó**. En cada cuenta archivada dice "La eliminaste el…" solo a quien la eliminó; a los demás les dice "Jei la eliminó el…" (con el nombre de esa persona). Las que se archivaron antes de este arreglo dicen "Se eliminó el…", porque no se guardaba quién fue.
 - **Quitar de mi Archivo** (antes "Quitar del archivo") ya no la borra del Archivo de todos: la quita solo del tuyo. Los demás la siguen viendo, con la nota "Vanessa la quitó de su Archivo el…". Así nadie pierde la prueba de un reclamo porque otro limpió su Archivo. Tiene Deshacer.

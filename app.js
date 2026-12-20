@@ -296,7 +296,8 @@ let ocultoDesde=document.hidden?(+sessionStorage.getItem('cc-oculto')||Date.now(
 document.addEventListener('visibilitychange',()=>{if(document.hidden){ocultoDesde=Date.now();try{sessionStorage.setItem('cc-oculto',String(ocultoDesde))}catch(e){}if(webNueva)location.reload()}else{if(ocultoDesde&&Date.now()-ocultoDesde>3*60e3){sessionStorage.removeItem('cc-ok');bloquear()}try{sessionStorage.removeItem('cc-oculto')}catch(e){}sincronizar();revisarRecordatorios();revisarVersionWeb()}});
 /* app web (navegador): si se publicó una versión nueva, se recarga sola la próxima vez que salgas de la app */
 let webNueva=false,webVisto=0;
-async function revisarVersionWeb(){if(typeof NATIVO!=='undefined'&&NATIVO||webNueva||!navigator.onLine||Date.now()-webVisto<30*60e3)return;webVisto=Date.now();
+setInterval(()=>{if(!document.hidden)revisarVersionWeb()},60e3); /* con la página en pantalla revisa cada 5 min */
+async function revisarVersionWeb(){if(typeof NATIVO!=='undefined'&&NATIVO||webNueva||!navigator.onLine||Date.now()-webVisto<5*60e3)return;webVisto=Date.now();
   try{const t=await(await fetch('core.js?t='+Date.now(),{cache:'no-store'})).text();const mv=t.match(/const VERSION\s*=\s*'([\d.]+)'\s*,\s*ARREGLO\s*=\s*(\d+)/);if(!mv)return;
     const pt=(v,a)=>{const p=String(v).split('.').map(n=>+n||0);return((p[0]*100+(p[1]||0))*100+(p[2]||0))*100+(+a||0)};
     if(pt(mv[1],mv[2])>pt(VERSION,ARREGLO)){webNueva=true;toast('Hay una versión nueva: se instala sola cuando salgas de la app',8000,{texto:'Actualizar ya',fn:()=>location.reload()})}}catch(e){}}

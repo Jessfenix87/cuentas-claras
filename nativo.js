@@ -173,21 +173,38 @@ async function buscarActualizacion(){try{
   for(const a of archivos)await P.Filesystem.writeFile(Object.assign({directory:'DATA',recursive:true},a));
   const uri=(await P.Filesystem.getUri({path:dir,directory:'DATA'})).uri;
   store.set('cc-upd-p',uri.replace(/^file:\/\//,''));store.set('cc-upd-s',sc);store.set('cc-upd-v',mv[1]+(ma&&+ma[1]?' arreglo '+ma[1]:''));
-  /* ya no hay que cerrar y volver a abrir: se instala sola apenas sales de la app (o ya, si la app está en segundo plano) */
-  if(document.hidden||pantallaTranquila()){if(!document.hidden)try{toast('Actualizando a la versión '+store.get('cc-upd-v')+'…',4000)}catch(e){}setTimeout(()=>aplicarActualizacion(document.hidden),document.hidden?0:1500)}
-  else try{toast('Versión '+store.get('cc-upd-v')+' lista: se instala sola cuando salgas de la app',9000,{texto:'Actualizar ya',fn:()=>aplicarActualizacion()})}catch(e){aviso('Versión '+store.get('cc-upd-v')+' lista: se instala sola cuando salgas de la app')}
+  /* ya no hay que cerrar y volver a abrir: se instala sola si no la estás usando, o te deja el botón Actualizar ya */
+  avisarLista();
 }catch(e){}}
+/* último toque en la pantalla: nunca se recarga mientras la estás usando */
+let ultimoToque=Date.now();
+document.addEventListener('pointerdown',()=>{ultimoToque=Date.now()},{passive:true,capture:true});
+const quieta=()=>Date.now()-ultimoToque>20e3;
+/* versión nueva ya bajada: en segundo plano se instala ya; en Inicio sin tocar nada 20 s, también (con aviso);
+   si estás haciendo algo, queda arriba un aviso fijo "Versión X lista · Actualizar ya" que no se esconde solo */
+let porInstalar=false;
+function avisarLista(){if(aplicando||porInstalar||!((+store.get('cc-upd-s')||0)>ACTUAL))return;
+  if(document.hidden){aplicarActualizacion(true);return}
+  if(pantallaTranquila()&&quieta()){porInstalar=true;try{toast('Actualizando a la versión '+store.get('cc-upd-v')+'…',4000)}catch(e){}setTimeout(()=>{porInstalar=false;aplicarActualizacion()},1500);return}
+  let b=document.getElementById('ccUpd');
+  if(!b){b=document.createElement('div');b.id='ccUpd';b.setAttribute('role','status');
+    b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;gap:10px;background:'+VERDE+';color:#fff;padding:6px 6px 6px 14px;border-radius:999px;font-size:.85rem;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:92vw;white-space:nowrap';
+    b.innerHTML='<span></span><button type="button" style="background:#E7B53C;color:#14213D;border:0;border-radius:999px;padding:6px 12px;font-weight:600;font-size:.85rem">Actualizar ya</button>';
+    b.querySelector('button').onclick=()=>{if(!aplicarActualizacion(false,true))aviso('Guarda o cierra lo que tienes abierto y toca otra vez')};
+    document.body.appendChild(b)}
+  b.querySelector('span').textContent='Versión '+store.get('cc-upd-v')+' lista'}
 /* cambia a la versión descargada: la app se recarga sola. Si pasa en segundo plano, al volver la encuentras actualizada
    (y el PIN o la huella se piden igual que siempre, según cuánto tiempo estuviste afuera). */
 let aplicando=false;
 /* sin formularios a medio llenar, hojas abiertas ni la guía: se puede recargar sin que pierdas nada */
 const pantallaTranquila=()=>!document.querySelector('.sheet,#pdfFull,.guia,#lock:not([hidden]),#splash')&&/^(#(inicio|calendario|resumen|avisos|menu)?)?$/.test(location.hash.split('/')[0]);
-function aplicarActualizacion(fuera){const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');if(aplicando||!(sc>ACTUAL&&p))return;const oculto=fuera||document.hidden;
-  if(document.querySelector('.sheet,#pdfFull,.guia')&&!oculto)return; /* no interrumpir algo abierto: espera a que salgas */
-  if(/^#(nueva|pagar|elegir|subir|importar)/.test(location.hash))return; /* un formulario a medio llenar no se pierde: espera */
+/* devuelve false si no se pudo porque tienes algo abierto (el botón Actualizar ya te lo dice) */
+function aplicarActualizacion(fuera){const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');if(aplicando||!(sc>ACTUAL&&p))return true;const oculto=fuera||document.hidden;
+  if(document.querySelector('.sheet,#pdfFull,.guia')&&!oculto)return false; /* no interrumpir algo abierto: espera a que salgas */
+  if(/^#(nueva|pagar|elegir|subir|importar)/.test(location.hash)&&!oculto)return false; /* un formulario a medio llenar no se pierde: espera */
   aplicando=true;if(oculto)try{sessionStorage.setItem('cc-oculto',String(Date.now()))}catch(e){}
   window.pedirHuella=()=>new Promise(()=>{});
-  P.WebView.setServerBasePath({path:p}).then(()=>P.WebView.persistServerBasePath()).catch(()=>{aplicando=false})}
+  P.WebView.setServerBasePath({path:p}).then(()=>P.WebView.persistServerBasePath()).catch(()=>{aplicando=false});return true}
 /* al abrir: si hay una versión descargada más nueva que esta, se usa (la app se recarga una vez, sin pedir la huella dos veces) */
 {const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');
  if(sc>ACTUAL&&p){window.pedirHuella=()=>new Promise(()=>{});document.documentElement.style.visibility='hidden';
@@ -195,8 +212,10 @@ function aplicarActualizacion(fuera){const sc=+store.get('cc-upd-s')||0,p=store.
  else{setTimeout(buscarActualizacion,8000);
    /* borra versiones descargadas que ya no se usan */
    setTimeout(()=>{P.Filesystem.readdir({path:'web',directory:'DATA'}).then(r=>{for(const f of r.files||[]){const n=+(f.name||f);if(n&&n!==ACTUAL&&n!==(+store.get('cc-upd-s')||0))P.Filesystem.rmdir({path:'web/'+n,directory:'DATA',recursive:true}).catch(()=>{})}}).catch(()=>{})},20000);
-   /* revisa seguido (al volver a la app si pasaron 30 min y cada 2 horas con la app abierta) e instala al salir */
-   oir(P.App,'resume',()=>{if(Date.now()-(+store.get('cc-upd-visto')||0)>30*60e3)buscarActualizacion()});
+   /* con la app en pantalla revisa cada 5 minutos (unos pocos KB; con la app en segundo plano no gasta nada) e instala al salir.
+      Si ya hay una bajada esperando, cada minuto mira si ya puede instalarse (Inicio y sin tocar la pantalla 20 s) */
+   const CADA=5*60e3-30e3; /* 5 min (con medio minuto de margen para el reloj de cada minuto) */
+   oir(P.App,'resume',()=>{if(Date.now()-(+store.get('cc-upd-visto')||0)>CADA)buscarActualizacion();else avisarLista()});
    oir(P.App,'pause',()=>{try{sessionStorage.setItem('cc-oculto',String(Date.now()))}catch(e){}aplicarActualizacion(true)});
-   setInterval(()=>{if(Date.now()-(+store.get('cc-upd-visto')||0)>2*3600e3)buscarActualizacion()},10*60e3)}}
+   setInterval(()=>{if(document.hidden)return;if(Date.now()-(+store.get('cc-upd-visto')||0)>CADA)buscarActualizacion();else avisarLista()},60e3)}}
 })()}
