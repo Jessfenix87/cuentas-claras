@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 16 · 21/12/2026
+- **Aviso de versión nueva en cualquier pantalla.** El aviso fijo de arriba "Versión X lista" ya se ve en todas las pantallas, también en el navegador (antes ahí solo salía un mensaje de 8 segundos). En Inicio, Calendario, Resumen, Avisos y Menú el botón dice "Actualizar ya". En un formulario (Nueva cuenta, Pagar, Importar, Ajustes…) o con una ventana abierta dice "Ir a Inicio y actualizar" y "se instala en Inicio".
+- Al tocarlo desde un formulario pregunta primero, porque lo que no se haya guardado en esa pantalla se pierde ("Salir sin guardar y actualizar" o Cancelar para guardar antes). Con una ventana abierta, la cierra, va a Inicio y actualiza. El Cerebro sigue igual.
+
 ## 2.10.0 arreglo 15 · 21/12/2026
 - **Link de pago en todas las cuentas de la misma empresa.** Al poner (o cambiar) la página para pagar en una cuenta, la app busca las otras cuentas con una palabra en común en el nombre (sin importar mayúsculas ni tildes: "Internet EMCALI", "Emcali agua", "Energía de Emcali"; no cuenta palabras generales como internet, agua, gas, luz, de, la) y pregunta "¿Poner este link en las otras cuentas de la misma empresa?" con una casilla por cuenta.
 - Las que no tienen link salen marcadas; las que ya tienen otro link salen sin marcar y avisan "si la marcas, se cambia". "No, gracias" no toca nada. El link pasa a todas las cuotas de esas cuentas, y a las cuotas siguientes de la misma cuenta. El Cerebro sigue igual.

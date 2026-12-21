@@ -203,6 +203,7 @@ let porInstalar=false;
 function avisarLista(pedido){if(aplicando||porInstalar||!((+store.get('cc-upd-s')||0)>ACTUAL))return;
   if(document.hidden){aplicarActualizacion(true);return}
   if(!pedido&&pantallaTranquila()&&quieta()){porInstalar=true;try{toast('Actualizando a la versión '+store.get('cc-upd-v')+'…',4000)}catch(e){}setTimeout(()=>{porInstalar=false;aplicarActualizacion()},1500);return}
+  if(window.barraVersion){window.barraVersion(store.get('cc-upd-v'),()=>aplicarActualizacion(false,true));return}
   let b=document.getElementById('ccUpd');
   if(!b){b=document.createElement('div');b.id='ccUpd';b.setAttribute('role','status');
     b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;gap:10px;background:'+VERDE+';color:#fff;padding:6px 6px 6px 14px;border-radius:999px;font-size:.85rem;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:92vw;white-space:nowrap';
@@ -216,7 +217,7 @@ let aplicando=false;
 /* sin formularios a medio llenar, hojas abiertas ni la guía: se puede recargar sin que pierdas nada */
 const pantallaTranquila=()=>!document.querySelector('.sheet,#pdfFull,.guia,#lock:not([hidden]),#splash')&&/^(#(inicio|calendario|resumen|avisos|menu)?)?$/.test(location.hash.split('/')[0]);
 /* devuelve false si no se pudo porque tienes algo abierto (el botón Actualizar ya te lo dice) */
-function aplicarActualizacion(fuera){const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');if(aplicando||!(sc>ACTUAL&&p))return true;const oculto=fuera||document.hidden;
+function aplicarActualizacion(fuera,forzar){const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');if(aplicando||!(sc>ACTUAL&&p))return true;const oculto=fuera||document.hidden||forzar;
   if(document.querySelector('.sheet,#pdfFull,.guia')&&!oculto)return false; /* no interrumpir algo abierto: espera a que salgas */
   if(/^#(nueva|pagar|elegir|subir|importar)/.test(location.hash)&&!oculto)return false; /* un formulario a medio llenar no se pierde: espera */
   aplicando=true;if(oculto)try{sessionStorage.setItem('cc-oculto',String(Date.now()))}catch(e){}
