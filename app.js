@@ -307,6 +307,13 @@ VISTAS.inicio=()=>{
   const mes=F.mes||ymHoy(),tab=F.tab||'todas',qui=!!CFG.vistaQui,hoyM=ymHoy();
   let cs=visibles().filter(c=>{const m=ym(c.limite||c.corte||hoyISO());if(m===mes)return true;if(mes===hoyM&&m<mes)return!calc(c).completo;return false});
   const xs=new Map(cs.map(c=>[c.id,calc(c)]));
+  /* varias cuotas vencidas sin pagar de la misma cuenta: un solo renglón (la más reciente) con el total que se debe;
+     así el número grande es lo que debes y el total de la quincena no cuenta doble */
+  const agr=new Map();{const gs={};cs.forEach(c=>{const x=xs.get(c.id);if(c.serie&&x.k==='vencida')(gs[c.serie]=gs[c.serie]||[]).push(c)});
+    Object.values(gs).filter(g=>g.length>1).forEach(g=>{g.sort((a,b)=>a.limite.localeCompare(b.limite)||String(a.id).localeCompare(String(b.id)));const rep=g[g.length-1],v=vencInfo(rep);
+      if(!v||v.n<2)return;agr.set(rep.id,{total:v.total,n:v.n,iguales:g.every(o=>o.valor===rep.valor)});g.slice(0,-1).forEach(o=>agr.set(o.id,null))});
+    cs=cs.filter(c=>agr.get(c.id)!==null)}
+  const valorRenglon=c=>agr.get(c.id)?agr.get(c.id).total:c.valor;
   const n={pend:0,ac:0,pag:0};cs.forEach(c=>{const k=xs.get(c.id).k;if(k==='pagado')n.pag++;else{n.pend++;if(k==='acerca')n.ac++}});
   /* tocar un cuadro (Pendientes, Se acercan, Pagadas) deja solo esas cuentas; tocarlo otra vez las muestra todas */
   const est=F.est||'',okEst=k=>!est||(est==='pag'?k==='pagado':est==='ac'?k==='acerca':k!=='pagado');
@@ -316,8 +323,8 @@ VISTAS.inicio=()=>{
   const qcfg=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};
   const nombresQ={q1:`1.ª quincena · del ${qcfg.q1d} al ${qcfg.q1h}`,q2:`2.ª quincena · del ${qcfg.q2d} a fin de mes`,mes:'Mensuales'};
   let html='';
-  const tarjeta=c=>{const x=xs.get(c.id);return`<div class="recw"><button class="recdel" data-act="borrarCuentaSw" data-id="${c.id}" tabindex="-1">Eliminar</button><button class="bill" data-go="#detalle/${c.id}" data-swipe="${c.id}" data-swdel="borrarCuentaSw" aria-label="${esc(c.nombre)}. Desliza a la izquierda para eliminar"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${esc(subLinea(c,x))}</span></span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button></div>`};
-  if(qui){['q1','q2','mes'].forEach(q=>{const g=list.filter(c=>quincenaDe(c)===q);if(!g.length)return;html+=`<div class="ghead"><b>${nombresQ[q]}</b><span class="small">Total ${fmt(g.reduce((t,c)=>t+c.valor,0))}</span></div>`+g.map(tarjeta).join('')})}
+  const tarjeta=c=>{const x=xs.get(c.id);return`<div class="recw"><button class="recdel" data-act="borrarCuentaSw" data-id="${c.id}" tabindex="-1">Eliminar</button><button class="bill" data-go="#detalle/${c.id}" data-swipe="${c.id}" data-swdel="borrarCuentaSw" aria-label="${esc(c.nombre)}. Desliza a la izquierda para eliminar"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${esc(subLinea(c,x,agr.get(c.id)))}</span></span><span class="right"><b style="font-size:.9rem">${fmt(valorRenglon(c))}</b>${chip(x.k)}</span></button></div>`};
+  if(qui){['q1','q2','mes'].forEach(q=>{const g=list.filter(c=>quincenaDe(c)===q);if(!g.length)return;html+=`<div class="ghead"><b>${nombresQ[q]}</b><span class="small">Total ${fmt(g.reduce((t,c)=>t+valorRenglon(c),0))}</span></div>`+g.map(tarjeta).join('')})}
   else html=list.map(tarjeta).join('');
   if(!list.length)html=`<div class="empty">${cs.length?(est?'No hay cuentas '+({pend:'pendientes',ac:'que se acerquen',pag:'pagadas'})[est]+' aquí.<br><button class="lnk" data-act="filtroEst" data-k="'+est+'">Ver todas</button>':'No hay cuentas en este filtro.'):'Aún no hay cuentas en '+ymNombre(mes)+'.<br>Toca <b>+</b> para agregar la primera.'}</div>`;
   const ps=personas();

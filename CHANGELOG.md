@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 11 · 21/12/2026
+- **Inicio: el número grande es lo que debes.** Si una cuenta tiene varias cuotas vencidas sin pagar, en Inicio sale un solo renglón (la cuota más reciente) con el total a la derecha (ej.: $ 418.400) y abajo, en pequeño, "2 cuotas de $ 209.200". Al tocarlo abre esa cuota, con la tira para pasar a las demás.
+- El "Total" de cada quincena y el cuadro de Pendientes cuentan ese renglón una sola vez.
+- Con una sola cuota vencida, o si no está vencida, se ve como antes.
+- Solo cambia la app; el Cerebro sigue igual.
+
 ## 2.10.0 arreglo 10 · 21/12/2026
 - **Arreglo: dos cuotas del mismo mes.** Pasaba al editar una cuota y cambiarle "Pagar hasta" a una fecha que ya tenía otra cuota de la misma cuenta (ej.: la de noviembre movida al 3 dic). Ahora la app no lo deja: avisa "Ya hay una cuota de 3 dic" y ofrece quitar la que estás editando en vez de duplicarla.
 - **Quitar solo esta cuota.** En el detalle, debajo, aparece "Quitar solo esta cuota" cuando la cuota no tiene pagos y la cuenta tiene otras cuotas. Pide confirmar, deja las demás como están, la cuenta se sigue repitiendo y trae Deshacer. Si es compartida, la otra persona recibe un aviso. "Eliminar esta cuenta" sigue borrando la cuenta entera.
