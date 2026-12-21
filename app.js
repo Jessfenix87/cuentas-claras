@@ -918,7 +918,7 @@ ACT.nGuardar=async()=>{
       else if(repA==='no'&&F.repite!=='no')otras.forEach(o=>{if(o.fin){o.fin=false;guardar('cuentas',o,{silencio:true})}});
       const CAMPOS_SERIE=['nombre','categoria','compartida','duenio','entre','division','periodo','recordar','link','icono','cuotas','credito','seguro','tasa','tasaU'];
       const camb=CAMPOS_SERIE.filter(k=>JSON.stringify(antes[k]??null)!==JSON.stringify(ed[k]??null));const cambV=antes.valor!==base.valor;
-      otras.filter(o=>sinPagos(o)&&!calc(o).completo).forEach(o=>{let t=false;camb.forEach(k=>{o[k]=ed[k]==null?ed[k]:JSON.parse(JSON.stringify(ed[k]));t=true});
+      otras.filter(o=>sinPagos(o)&&!calc(o).completo).forEach(o=>{let t=false;camb.forEach(k=>{if(k==='division'&&ed.division&&ed.division.tipo==='una')return; /* "La paga una persona" vale solo para esta cuota */o[k]=ed[k]==null?ed[k]:JSON.parse(JSON.stringify(ed[k]));t=true});
         if(camb.includes('periodo'))o.quincena=o.periodo==='quincenal'?(pISO(o.limite).getDate()<=((DB.hogar.cfg||{}).q1h||15)?1:2):null;
         if(cambV&&o.limite>ed.limite){o.valor=base.valor;t=true}if(t){guardar('cuentas',o,{silencio:true});pasadas++}})}
     guardar('cuentas',ed);avisarEdicion(antes,ed);if(sigs.length||pasadas)asegurarRecurrentes();

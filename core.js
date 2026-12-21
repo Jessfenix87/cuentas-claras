@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=34,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=35,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Al día, vence pronto" (antes "Se acerca") = faltan 5 días o menos para la fecha límite */
@@ -236,8 +236,16 @@ function quitarAdelantadas(){if(!DB)return 0;const hoy=hoyISO(),hoyM=ymHoy(),ser
       const adel=prev&&r!=='no'&&!prev.fin&&!calc(prev).completo&&(r==='mes'?ym(prev.limite)>=hoyM:prev.limite>=hoy)&&!vivos('pagos').some(p=>p.cuentaId===c.id)&&(DB.pagos||[]).some(p=>p.cuentaId===prev.id&&p.borrado);
       if(adel){c.borrado=true;c.limpiada=true;c.adelantada=true;guardar('cuentas',c,{silencio:true});n++;continue}prev=c}});
   return n}
+/* una sola vez (arreglo 35): las cuotas compartidas SIN pagos que tenían "La paga una persona" (heredado de la cuota anterior)
+   pasan a mitad y mitad; las pagadas se quedan como están. Solo toca cuotas guardadas antes del corte, así no deshace
+   una elección que alguien haga después a propósito, aunque otro celular corra esto más tarde */
+let CORTE_UNA=Date.parse('2026-12-21T18:00:00Z');
+function unaAMitad(){if(!DB)return 0;let n=0;
+  vivos('cuentas').forEach(c=>{if(!c.compartida||!c.division||c.division.tipo!=='una'||(c.mod||0)>=CORTE_UNA)return;
+    if(vivos('pagos').some(p=>p.cuentaId===c.id))return;c.division={tipo:'mitad'};guardar('cuentas',c,{silencio:true});n++});
+  return n}
 function asegurarRecurrentes(){
-  if(!DB)return;const lh=limpiarHuerfanas()+quitarAdelantadas();if(lh)programarSync();const hoy=hoyISO(),hoyM=ymHoy();const series={};
+  if(!DB)return;const lh=limpiarHuerfanas()+quitarAdelantadas()+unaAMitad();if(lh)programarSync();const hoy=hoyISO(),hoyM=ymHoy();const series={};
   vivos('cuentas').forEach(c=>{if(!c.serie)return;const s=series[c.serie];if(!s||c.limite>s.limite)series[c.serie]=c});
   /* una serie con alguna cuota eliminada después de la última viva no vuelve a crear cuotas */
   const borradas={};(DB.cuentas||[]).forEach(c=>{if(c.borrado&&c.recurrente===false&&c.serie&&(!borradas[c.serie]||c.limite>borradas[c.serie]))borradas[c.serie]=c.limite});
@@ -248,9 +256,10 @@ function asegurarRecurrentes(){
     while(toca(ult)&&guard++<48){
       const r=repiteDe(ult),sg=siguienteFecha(ult);const id=ult.serie+'-'+(r==='mes'?ym(sg.limite):sg.limite);
       const ya=porId('cuentas',id);if(ya){if(ya.borrado&&!ult.fin&&(ya.limpiada||(ya.recurrente!==false&&repiteDe(ya)!=='no'))&&!(DB.pagos||[]).some(p=>p.cuentaId===ya.id)){/* la quitó la limpieza (1.2.0 arreglo 1 la quitaba de más) o era una cuota adelantada: vuelve, con los datos de la anterior */ya.borrado=false;ya.limpiada=false;ya.fin=false;
-        if(ya.adelantada){['nombre','categoria','valor','compartida','duenio','entre','division','recordar','link','icono','nota','periodo','credito','seguro','tasa','tasaU','cuotas'].forEach(k=>{if(ult[k]===undefined)delete ya[k];else ya[k]=JSON.parse(JSON.stringify(ult[k]))});if(ult.cuotas)ya.cuota=(ult.cuota||1)+1;delete ya.adelantada}guardar('cuentas',ya,{silencio:true});n++}else if(ya.borrado)break;ult=ya;continue}
+        if(ya.adelantada){['nombre','categoria','valor','compartida','duenio','entre','division','recordar','link','icono','nota','periodo','credito','seguro','tasa','tasaU','cuotas'].forEach(k=>{if(ult[k]===undefined)delete ya[k];else ya[k]=JSON.parse(JSON.stringify(ult[k]))});if(ult.cuotas)ya.cuota=(ult.cuota||1)+1;if(ya.compartida&&ya.division&&ya.division.tipo==='una')ya.division={tipo:'mitad'};delete ya.adelantada}guardar('cuentas',ya,{silencio:true});n++}else if(ya.borrado)break;ult=ya;continue}
       const nc=Object.assign({},ult,{id,limite:sg.limite,corte:sg.corte||'',creadoPor:ult.creadoPor,creada:Date.now()});delete nc.borrado;
       if(ult.cuotas)nc.cuota=(ult.cuota||1)+1;
+      if(nc.compartida&&nc.division&&nc.division.tipo==='una')nc.division={tipo:'mitad'}; /* "La paga una persona" fue solo para esa cuota: la siguiente arranca mitad y mitad */
       if(r==='quincena'){nc.diaQ=diaAncla(ult);nc.periodo='quincenal';nc.quincena=pISO(sg.limite).getDate()<=15?1:2}
       guardar('cuentas',nc,{silencio:true});ult=nc;n++}});
   if(n)programarSync();return n}
