@@ -6,6 +6,13 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 1 · 21/12/2026
+- **Importar pagos: compartido o solo de quien pagó.** Arriba eliges cómo quedan todos ("Solo de quien pagó" o "Compartidos") y en la revisión lo cambias pago por pago. Compartido es como "Pago completo a medias": quien pagó puso todo y los demás de esa cuenta le deben su parte (se ve en la cuenta y en lo que se deben). Solo de quien pagó es como "Pago completo": nadie debe nada.
+- Las cuentas "Solo mía" (y las que paga siempre una sola persona) quedan solo de su dueño, sin la opción. Los abonos siguen siendo abonos.
+- Las **cuentas nuevas** que se crean al importar pueden ser compartidas con todos o, si el hogar tiene 3 o más, con quienes elijas.
+- El aviso a los demás dice cuántos pagos quedaron compartidos.
+- Solo cambia la app; el Cerebro sigue en 2.10.0.
+
 ## 2.10.0 · Cerebro 2.10.0 · 20/12/2026
 - **Importar pagos desde Excel** (Menú › Excel): para hojas con una columna por mes (o por quincena) con lo que se pagó, como "CUENTAS MENSUALES 2026". Eliges la hoja, el año si la hoja no lo dice, los meses o quincenas (cada uno dice cuántos pagos tiene) y quién los hizo.
 - Entiende tres diseños de hoja: **una columna por mes o quincena** (como la de Jei; también con dos columnas debajo de cada mes, Valor y Fecha), **un pago por fila** (Fecha | Cuenta | Valor, como un extracto del banco, con los pagos en negativo, o el Excel que exporta la app, que respeta "Quién pagó" y salta las devoluciones) y **una hoja por mes** (la hoja se llama "Noviembre" y tiene columna Pagado, con valor o Sí/No, o Estado). Lee fechas como 11/11/2026, 2026-11-11, "11 nov 2026" o fechas de Excel, y valores con $, puntos de miles o en negativo.

@@ -1002,7 +1002,7 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
 /* "Acerca de" muestra las novedades de las 2 últimas versiones (la más nueva primero) */
 const NOVEDADES=[
- ['2.10.0',['📥 <b>Importar pagos desde Excel</b> (Menú › Excel): trae lo que ya pagaste desde tu propio Excel: una columna por mes o quincena, un pago por fila (como un extracto) o una hoja por mes. Eliges los meses, cada fila se empareja con su cuenta (la IA ayuda con las que no se llaman igual), marcas los abonos y revisas antes de guardar.',
+ ['2.10.0',['📥 <b>Importar pagos desde Excel</b> (Menú › Excel): trae lo que ya pagaste desde tu propio Excel: una columna por mes o quincena, un pago por fila (como un extracto) o una hoja por mes. Eliges los meses, cada fila se empareja con su cuenta (la IA ayuda con las que no se llaman igual), marcas los abonos, eliges si cada pago es compartido o solo de quien pagó, y revisas antes de guardar.',
   '📊 <b>Importar cuentas</b> entiende hojas con títulos arriba, encabezado en varias filas, columna <b>Quincena</b> (1ra/2da), <b>Día de pago</b>, fila <b>Total</b> y varias hojas (eliges cuál).']],
  ['2.9.0',['🗄️ <b>Archivo</b>: en las cuentas compartidas dice <b>quién la eliminó</b>. <b>Quitar de mi Archivo</b> la quita solo del tuyo; los demás la siguen viendo, con una nota de quién la quitó.',
   '👆 En <b>Personas</b> las opciones de cada uno se abren al <b>tocar su nombre</b>, y la invitación con el QR también va plegada.',
@@ -1509,7 +1509,7 @@ function planPagos(){const h=F.libro&&F.libro[F.hoja];if(!h)return null;const L=
   const items=[];const grupos={};
   for(const x of L.ent){if(!F.per[x.pk])continue;const p=L.pers.find(z=>z.key===x.pk);const nk=norm(x.nombre);
     const e={key:x.r+'|'+x.pk,r:x.r,p,nombre:x.nombre,nk,valor:x.valor,ym:p.y+'-'+pad(p.m+1),qf:x.qf,qm:x.qm,pid:x.pid||'',notas:[]};
-    e.parcial=!!(F.parc&&F.parc[e.key]);
+    e.parcial=!!(F.parc&&F.parc[e.key]);e.modo=(F.modoP&&F.modoP[e.key])||F.modoDef||'solo';
     const emp=F.emp[nk];e.emp=emp||'no';
     const t=emp&&emp!=='no'&&emp!=='nueva'?series.find(s=>s.k===emp):null;
     e.fecha=x.fecha||fechaImport(p.y,p.m,x.dia||(t?pISO(t.c.limite).getDate():0),p.q);
@@ -1523,7 +1523,10 @@ function planPagos(){const h=F.libro&&F.libro[F.hoja];if(!h)return null;const L=
     if(e.dest)(grupos[e.dest]=grupos[e.dest]||[]).push(e);items.push(e)}
   /* dos filas distintas del Excel que caen en la misma cuenta y mes: se avisa */
   Object.values(grupos).forEach(g=>{const ns=[...new Set(g.map(e=>e.nombre))];if(ns.length>1)g.forEach(e=>e.notas.push('Va a la misma cuenta y mes que '+listaNombres(ns.filter(n=>n!==e.nombre).map(n=>'«'+n+'»'))))});
-  items.forEach(e=>{e.on=e.bloq?false:F.chk[e.key]!==undefined?F.chk[e.key]:!e.dup});
+  items.forEach(e=>{e.on=e.bloq?false:F.chk[e.key]!==undefined?F.chk[e.key]:!e.dup;
+    /* ¿se puede repartir? solo si la cuenta es compartida (y no la paga siempre una sola persona) */
+    const c=e.inst||(e.t&&e.t.c);e.repartible=personas().length>1&&(c?!!c.compartida&&!esUna(c)&&entreDe(c).length>1:e.emp==='nueva'&&F.nuevaComp!==false&&(F.nuevaEntre||personas().map(p=>p.id)).length>1);
+    if(e.repartible&&e.modo==='medias'&&!e.parcial)e.notas.push(e.inst||e.t?'Compartido: los demás le deben su parte':'Compartido: se reparte entre '+listaNombres((F.nuevaEntre||personas().map(p=>p.id)).map(nombreDe)))});
   /* pago parcial (abono): la cuota queda con saldo. Su valor total: el de la cuota si ya existe; si se crea, el que digas,
      o el Valor de la fila del Excel, o el de la cuenta en la app */
   items.forEach(e=>{if(!e.parcial)return;const x=L.ent.find(z=>z.r===e.r&&z.pk===e.p.key);
@@ -1582,7 +1585,9 @@ VISTAS.importarPagos=()=>{const pl=F.libro?planPagos():null;const ps=personas();
    <div class="pills" style="flex-wrap:wrap">${pl.pers.map(p=>`<button class="pill ${F.per[p.key]?'on':''}" data-act="ipPer" data-k="${p.key}" ${p.n?'':'disabled'} aria-pressed="${!!F.per[p.key]}">${esc(perNombre(p))} · ${p.n}</button>`).join('')}</div>
    <p class="hint">El número es cuántos pagos tiene. Los meses sin pagos no se pueden elegir.</p>
    ${ps.length>1?`<span class="l" style="margin:8px 0 0">¿Quién hizo estos pagos?${pl.L.cols&&pl.L.cols.cW>=0?' <span class="small">(si la fila dice quién, se usa eso)</span>':''}</span><div class="pills">${ps.map(p=>`<button class="pill ${(F.quien||yo().id)===p.id?'on':''}" data-act="ipQuien" data-p="${p.id}">${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`).join('')}</div>`:''}
-   <p class="hint">Quedan como <b>pago completo</b>: nadie le debe a nadie por ellos. Si alguno fue solo un abono, márcalo en la revisión y la cuota queda con su saldo.</p></div>`:''}
+   ${ps.length>1?`<span class="l" style="margin:8px 0 0">¿Cómo quedan estos pagos?</span><div class="pills">${[['solo','Solo de quien pagó'],['medias','Compartidos']].map(([k,l])=>`<button class="pill ${(F.modoDef||'solo')===k?'on':''}" data-act="ipModo" data-m="${k}" aria-pressed="${(F.modoDef||'solo')===k}">${l}</button>`).join('')}</div>
+   <p class="hint">${(F.modoDef||'solo')==='medias'?'<b>Compartidos</b>: quien pagó puso todo y los demás de la cuenta le deben su parte, como "Pago completo a medias".':'<b>Solo de quien pagó</b>: lo asumió todo y nadie le debe nada, como "Pago completo".'} En la revisión puedes cambiarlo pago por pago. Las cuentas "Solo mía" siempre quedan solo de su dueño.</p>`:'<p class="hint">Quedan como <b>pago completo</b>.</p>'}
+   <p class="hint">Si alguno fue solo un abono, márcalo en la revisión y la cuota queda con su saldo.</p></div>`:''}
   ${pl&&pl.items&&pl.sel.length?`<div class="card"><b>3. Revisa y empareja con tus cuentas</b>
    ${F.iaTrab?'<p class="hint"><span class="spin"></span> La IA está emparejando las cuentas…</p>':''}
    ${!pl.series.length?'<p class="hint">Aún no tienes cuentas en la app. Lo mejor es agregarlas primero con <a href="#importar" style="color:var(--brand);font-weight:600">Importar cuentas desde Excel</a> (con este mismo archivo) y volver aquí.</p>':''}
@@ -1591,15 +1596,17 @@ VISTAS.importarPagos=()=>{const pl=F.libro?planPagos():null;const ps=personas();
       <div class="line" style="margin-top:4px;gap:8px;align-items:center"><span class="small">va a</span><span style="flex:1">${opcion(nk,e0.emp)}</span></div>
       ${e0.emp==='nueva'?`<p class="hint">Se crea "${esc(e0.nombre)}" solo como historial (no se repite). Si la sigues pagando, agrégala con Importar cuentas.</p>`:''}
       ${es.map(e=>`<label class="check"><input type="checkbox" data-ip="${e.key}" ${e.on?'checked':''} ${e.bloq?'disabled':''}><span style="flex:1"><b>${fmt(e.valor)}</b> · ${esc(perNombre(e.p))}<br><span class="small">${e.bloq?'<span style="color:var(--bt)">'+esc(e.bloq)+'</span>':'Pagado el '+fDiaA(e.fecha)+(e.t&&!e.inst?' · se crea la cuota de '+MESES[+e.ym.slice(5)-1]:'')}${e.notas.map(n=>'<br><b style="color:var(--wt)">'+esc(n)+'</b>').join('')}</span></span></label>
-       ${e.on?`<div style="margin:-2px 0 6px 34px"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-parc="${e.key}" ${e.parcial?'checked':''}> Fue un abono (no pagó todo)</label>
+       ${e.on?`<div style="margin:-2px 0 6px 34px">${e.repartible&&!e.parcial?`<div class="line" style="gap:6px;align-items:center"><span class="small" style="flex:1">Este pago</span><select class="in" data-modo="${e.key}" style="width:62%;min-height:38px"><option value="solo" ${e.modo!=='medias'?'selected':''}>Solo de quien pagó</option><option value="medias" ${e.modo==='medias'?'selected':''}>Compartido (le deben su parte)</option></select></div>`:''}<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-parc="${e.key}" ${e.parcial?'checked':''}> Fue un abono (no pagó todo)</label>
         ${e.parcial&&!e.inst?`<div class="line" style="gap:6px;align-items:center"><label class="small" for="tot-${esc(e.key)}" style="flex:1">Valor total de la cuota</label><input class="in" id="tot-${esc(e.key)}" inputmode="numeric" data-tot="${e.key}" value="${e.total?esc(fmtIn(e.total)):''}" style="width:45%;min-height:38px"></div>`:''}</div>`:''}`).join('')}</div>`}).join('')||'<p class="hint">Los meses elegidos no tienen pagos.</p>'}
    ${pl.series.length&&pl.items.some(e=>e.emp==='no')?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${CFG.ia&&enNube()&&!F.iaTrab?`<button class="btn o sm" data-act="ipIA">${I.ia} Emparejar con IA</button>`:''}<button class="btn o sm" data-act="ipNuevas">Crear las que faltan</button></div>`:''}
-   ${pl.items.some(e=>e.emp==='nueva')&&ps.length>1?`<div class="line" style="margin-top:10px"><label for="ipComp" class="small" style="flex:1">Las cuentas nuevas son</label><select class="in" id="ipComp" style="width:auto"><option value="1" ${F.nuevaComp!==false?'selected':''}>Compartidas</option><option value="0" ${F.nuevaComp===false?'selected':''}>Solo mías</option></select></div>`:''}
+   ${pl.items.some(e=>e.emp==='nueva')&&ps.length>1?`<div class="line" style="margin-top:10px"><label for="ipComp" class="small" style="flex:1">Las cuentas nuevas son</label><select class="in" id="ipComp" style="width:auto"><option value="1" ${F.nuevaComp!==false?'selected':''}>Compartidas</option><option value="0" ${F.nuevaComp===false?'selected':''}>Solo mías</option></select></div>
+   ${F.nuevaComp!==false&&ps.length>2?`<span class="l" style="margin:6px 0 0">¿Con quién se comparten?</span><div class="pills">${ps.map(p=>{const on=(F.nuevaEntre||ps.map(x=>x.id)).includes(p.id);return`<button class="pill ${on?'on':''}" data-act="ipEntre" data-p="${p.id}" aria-pressed="${on}" ${p.id===yo().id?'disabled':''}>${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`}).join('')}</div>`:''}`:''}
    <button class="btn p" data-act="ipGuardar" style="margin-top:12px" ${marcados.length?'':'disabled'}>Guardar ${marcados.length} pago${marcados.length===1?'':'s'}${marcados.length?' · '+fmt(total):''}</button></div>`:''}
   </main>`};
 POST.importarPagos=()=>{const h=$('#ipHoja');if(h)h.onchange=()=>{F.hoja=+h.value;cargarHojaPagos();render()};
   const y=$('#ipAnio');if(y)y.onchange=()=>{const v=+y.value;if(v>=2000&&v<=2100){F.anio=v;const per=F.per;emparejarHoja();F.per=per;render()}};
-  const c=$('#ipComp');if(c)c.onchange=()=>{F.nuevaComp=c.value==='1'};
+  const c=$('#ipComp');if(c)c.onchange=()=>{F.nuevaComp=c.value==='1';render()};
+  document.querySelectorAll('[data-modo]').forEach(x=>x.onchange=()=>{F.modoP=F.modoP||{};F.modoP[x.dataset.modo]=x.value;render()});
   document.querySelectorAll('[data-mesm]').forEach(x=>x.onchange=()=>{F.mesMano=F.mesMano||{};F.mesMano[x.dataset.mesm]=x.value;F.mesAbierto=true;emparejarHoja();render()});
   document.querySelectorAll('[data-parc]').forEach(x=>x.onchange=()=>{F.parc[x.dataset.parc]=x.checked;render()});
   document.querySelectorAll('[data-tot]').forEach(x=>x.onchange=()=>{F.tot[x.dataset.tot]=money(x.value);render()});
@@ -1614,6 +1621,8 @@ ACT.ipSubir=async()=>{const f=await pedirArchivo('.xlsx,.csv,application/vnd.ope
 ACT.ipPer=a=>{F.per[a.dataset.k]=!F.per[a.dataset.k];render()};
 ACT.ipQuien=a=>{F.quien=a.dataset.p;render()};
 ACT.ipIA=()=>iaEmparejar();
+ACT.ipModo=a=>{F.modoDef=a.dataset.m;F.modoP={};render()};
+ACT.ipEntre=a=>{const ids=personas().map(p=>p.id);let e=F.nuevaEntre||ids.slice();e=e.includes(a.dataset.p)?e.filter(x=>x!==a.dataset.p):e.concat(a.dataset.p);if(!e.includes(yo().id))e.push(yo().id);F.nuevaEntre=ids.filter(x=>e.includes(x));render()};
 ACT.ipVoltear=()=>{F.voltear=!F.voltear;F.voltearAuto=false;F.mesMano={};F.mapL=null;emparejarHoja();render()};
 ACT.ipIACol=()=>iaColumnasPagos();
 ACT.ipNuevas=()=>{const pl=planPagos();pl.items.forEach(e=>{if(e.emp==='no'){F.emp[e.nk]='nueva';F.empMano[e.nk]=1}});render()};
@@ -1629,16 +1638,20 @@ ACT.ipGuardar=async a=>{const pl=planPagos();if(!pl||!pl.items)return;const es=p
       c=Object.assign({},t,{id,serie,limite:fecha,corte:'',valor:suma,creadoPor:yo().id,creada:Date.now(),importada:true});delete c.borrado;delete c.cuota;delete c.cuotas;delete c.mod;
       if(rep==='quincena'){c.quincena=pISO(fecha).getDate()<=15?1:2;c.diaQ=t.diaQ||diaAncla(t)}}
     else{const serie=series[e.nk]||(series[e.nk]=uid());const comp=ps.length<2||F.nuevaComp!==false;
-      c={id:serie+'-'+e.ym,serie,nombre:e.nombre,valor:suma,limite:fecha,corte:'',compartida:comp,division:comp?{tipo:'mitad'}:null,entre:comp?ps.slice():undefined,duenio:comp?null:yo().id,
+      c={id:serie+'-'+e.ym,serie,nombre:e.nombre,valor:suma,limite:fecha,corte:'',compartida:comp,division:comp?{tipo:'mitad'}:null,entre:comp?(F.nuevaEntre&&ps.length>2?ps.filter(x=>F.nuevaEntre.includes(x)):ps.slice()):undefined,duenio:comp?null:yo().id,
         periodo:e.qf?'quincenal':'mensual',quincena:e.qf||null,categoria:'Otros',link:'',repite:'no',recurrente:false,nota:'Traída de Excel',creadoPor:yo().id,creada:Date.now(),importada:true,recordar:{d3:false,d1:false,dia:false,vence:false}};
       if(porId('cuentas',c.id))c.id+='-'+uid().slice(0,4)}
     guardar('cuentas',c,{silencio:true});destinos[e.dest]=c}
   /* 2) los pagos */
-  let n=0;const meses=new Set();
+  let n=0,nm=0;const meses=new Set();
   for(const e of es){const c=destinos[e.dest];if(!c)continue;const una=esUna(c),comp=c.compartida&&!una,en=entreDe(c);
     const qq=e.pid||quien;const pid=!c.compartida?c.duenio:una?c.division.quien:en.includes(qq)?qq:en.includes(yo().id)?yo().id:en[0]||yo().id;
-    guardar('pagos',{id:uid(),cuentaId:c.id,pid,tipo:e.parcial?(comp?'aporte':'individual'):(comp?'completo':'individual'),valor:e.valor,fecha:e.fecha,creadoPor:yo().id,creada:Date.now(),importado:true},{silencio:true});n++;meses.add(perNombre(e.p).replace(/ · .*/,'').toLowerCase())}
-  if(n&&enNube())guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:'',t1:`${T(yo().id)} importó ${n} pago${n===1?'':'s'} desde Excel`,t2:'De '+listaNombres([...meses])+'. Quedan en el historial de cada cuenta.',tag:'Pagos importados',fecha:Date.now()},{silencio:true});
+    /* compartido = "Pago completo a medias": lo que puso de más quien pagó queda como deuda de cada uno de los demás, hasta su parte */
+    const medias=comp&&!e.parcial&&e.modo==='medias'&&en.length>1;let deudas=[];
+    if(medias){const x=calc(c);const rem=id=>Math.max(0,parte(c,id)-(x.ap[id]||0));let resto=Math.max(0,e.valor-rem(pid));
+      en.filter(id=>id!==pid).forEach(id=>{const d=Math.min(rem(id),resto);resto-=d;if(d>0)deudas.push({de:id,para:pid,valor:d})});nm++}
+    guardar('pagos',{id:uid(),cuentaId:c.id,pid,tipo:e.parcial?(comp?'aporte':'individual'):medias?'medias':(comp?'completo':'individual'),valor:e.valor,fecha:e.fecha,deuda:deudas[0]||null,deudas:deudas.length?deudas:undefined,creadoPor:yo().id,creada:Date.now(),importado:true},{silencio:true});n++;meses.add(perNombre(e.p).replace(/ · .*/,'').toLowerCase())}
+  if(n&&enNube())guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:'',t1:`${T(yo().id)} importó ${n} pago${n===1?'':'s'} desde Excel`,t2:'De '+listaNombres([...meses])+'. '+(nm?(nm===n?'Todos son compartidos':nm+' son compartidos')+': cada uno debe su parte. ':'')+'Quedan en el historial de cada cuenta.',tag:'Pagos importados',fecha:Date.now()},{silencio:true});
   programarSync();asegurarRecurrentes();toast(n+' pago'+(n===1?'':'s')+' guardado'+(n===1?'':'s'));ir('#inicio')};
 
 /* =================== RESPALDO =================== */
