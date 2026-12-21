@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 35 · 21/12/2026
+- **"La paga una persona" vale solo para esa cuota.** La cuota siguiente que crea la app sale "Mitad y mitad", y al editar una cuota esa opción ya no se pasa a las siguientes. En cada cuota se define quién paga o si va mitad y mitad.
+- **"¿Cómo pagaste?" ya no tiene "Aporte parcial".** Quedan "Pago completo a medias" (la otra persona te debe su parte; es la opción que sale marcada) y "Pago completo" (nadie debe nada). Los pagos viejos no se tocan.
+- **Las cuentas compartidas son siempre mitad y mitad: se quitó "¿Cómo se divide?".** Al registrar cada pago eliges quién pagó y si fue "Pago completo a medias" (la otra persona te debe su parte) o "Pago completo" (nadie debe nada). "Solo mía" sigue igual. Una cuota vieja ya pagada con otro reparto lo conserva.
+- **Corrección una sola vez:** las cuotas compartidas sin pagos que tenían "La paga una persona" pasan a mitad y mitad (Emcali Apto y Gas Doña Dani de diciembre, Nequi y Addi de enero). Lo ya pagado se queda como está.
+
 ## 2.10.0 arreglo 34 · 21/12/2026
 - **"Lo que pagó cada uno" se lee por cuota y por estado.** Arriba: pagado este mes, vencido (se debe ya), al día (por pagar este mes, sin alarma) y el total de gastos del mes, con una tabla por 1.ª quincena, 2.ª quincena y mes que suma exacto. Por persona: lo que pagó, un cuadro "Vencido" solo con lo vencido y otro "Al día" con lo que aún no vence. El historial dice a qué cuota fue cada pago y cómo está (ej.: "Cuota del 26 nov · Pagada · Pagó el 21 dic"). Solo cuentas compartidas.
 
