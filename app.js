@@ -376,7 +376,7 @@ VISTAS.detalle=id=>{
    <div class="line"><h2 style="margin:0;font-size:1.35rem">${iconoDe(c)} ${esc(c.nombre)}</h2>${chip(x.k)}</div>
    <span class="small">${c.corte?'Corte: '+fDia(c.corte)+' · ':''}Pagar hasta: ${fDia(c.limite)}${{mes:' · cada mes',quincena:' · cada quincena'}[repiteDe(c)]||''}</span>
    ${(()=>{const v=x.k==='vencida'?vencInfo(c):null;return v&&v.n>1?`<b style="font-size:1.4rem">${fmt(v.total)}</b><span class="small">Total vencido: ${v.n} cuotas · esta cuota es de ${fmt(c.valor)}</span>`:`<b style="font-size:1.4rem">${fmt(c.valor)}</b>`})()}${c.nota?`<p class="hint">${esc(c.nota)}</p>`:''}</div>
-  ${vencidasSerie(c,x)}
+  ${vencidasSerie(c,x)}${cuotaRepetida(c)}
   ${aportes}
   ${x.completo?'':`<button class="btn m" data-go="#pagar/${c.id}">Registrar pago</button>`}
   ${tiraCuotas(c)}
@@ -384,7 +384,26 @@ VISTAS.detalle=id=>{
   ${c.link?`<button class="btn o" data-act="irPagar" data-u="${esc(c.link)}">Ir a pagar ↗</button><p class="hint">"Ir a pagar" abre la página de pagos de la empresa.</p>`:''}
   <div class="line"><p class="sec" style="margin:0">Recibos adjuntos</p>${recs.length?`<button class="btn o sm" style="min-height:34px" data-act="bajarRecibos" data-c="${c.id}">⬇ Descargar todos (${recs.length})</button>`:''}</div><div class="recs">${recHtml}</div><p class="hint">Cada comprobante queda pegado a su pago. Para agregar uno, búscalo en el Historial.</p>
   <p class="sec">Historial</p><div class="card hist">${hist}</div>
+  ${puedeQuitarCuota(c)?`<button class="btn o sm" data-act="quitarCuota" data-id="${c.id}" style="align-self:center;margin-top:8px">Quitar solo esta cuota (${esc(etqCuota(c))})</button>`:''}
   <button class="btn d sm" data-act="borrarCuenta" data-id="${c.id}" style="align-self:center;margin-top:8px">Eliminar esta cuenta</button></main>`};
+/* ---- una cuota sola (no toda la cuenta) ----
+   periodo de una cuota: el mes (o el día exacto si se repite cada quincena); dos cuotas de la misma cuenta no deben compartirlo */
+const claveCuota=(o,rep)=>(rep||repiteDe(o))==='quincena'?o.limite:ym(o.limite);
+const etqCuota=o=>fDia(o.limite)+(pISO(o.limite).getFullYear()!==new Date().getFullYear()?' '+pISO(o.limite).getFullYear():'');
+function hermanas(c){return c&&c.serie?vivos('cuentas').filter(o=>o.serie===c.serie&&o.id!==c.id):[]}
+const tienePagos=o=>vivos('pagos').some(p=>p.cuentaId===o.id);
+/* se puede quitar una cuota sola si no tiene pagos y la app no la va a volver a crear:
+   si está repetida (otra cuota del mismo periodo) o si después de ella hay otra cuota de la cuenta */
+function puedeQuitarCuota(c){if(!c||!c.serie||tienePagos(c))return false;const hs=hermanas(c);if(!hs.length)return false;
+  return hs.some(o=>claveCuota(o,repiteDe(c))===claveCuota(c))||hs.some(o=>o.limite>c.limite)}
+function cuotaRepetida(c){const hs=hermanas(c).filter(o=>claveCuota(o,repiteDe(c))===claveCuota(c));if(!hs.length)return'';
+  return`<div class="msg w"><span>⚠️ Esta cuenta tiene <b>${hs.length===1?'otra cuota':hs.length+' cuotas más'}</b> con la misma fecha (${esc(listaNombres(hs.map(etqCuota)))}). Si sobra, quítala con <b>Quitar solo esta cuota</b>, abajo.</span></div>`}
+ACT.quitarCuota=async a=>{const c=porId('cuentas',a.dataset.id);if(!puedeQuitarCuota(c))return toast('Esta cuota no se puede quitar sola: tiene pagos o es la única.');
+  if(!(await confirmar('¿Quitar la cuota de '+etqCuota(c)+'?','Se quita solo esta cuota de '+esc(c.nombre)+'. Las demás cuotas de la cuenta siguen igual y la cuenta se sigue repitiendo.','Quitar esta cuota',{peligro:true})))return;quitarCuotaYa(c)};
+function quitarCuotaYa(c){c.borrado=true;c.limpiada=true;c.quitadaSola=true;guardar('cuentas',c);
+  if(c.compartida&&personas().length>1)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:c.id,para:entreDe(c),t1:`${T(yo().id)} quitó la cuota de ${etqCuota(c)} de ${c.nombre}`,t2:'Las demás cuotas siguen igual.',tag:'Cuenta editada',fecha:Date.now()});
+  const otra=hermanas(c).sort((x,y)=>Math.abs(dias(x.limite,c.limite))-Math.abs(dias(y.limite,c.limite)))[0];
+  toast('Cuota quitada',6000,{texto:'Deshacer',fn:()=>{c.borrado=false;delete c.limpiada;delete c.quitadaSola;guardar('cuentas',c);render();toast('Cuota recuperada')}});irSin(otra?'#detalle/'+otra.id:'#inicio')}
 /* cuenta vencida: cuánto lleva así y, si hay varias cuotas sin pagar, cuántas y cuánto suman */
 function vencidasSerie(c,x){if(x.completo||x.k!=='vencida')return'';const v=vencInfo(c);if(!v)return'';
   return`<div class="msg w"><span>⚠️ Lleva <b>${v.lleva} vencida</b>, desde el ${fDiaA(v.desde)}.${v.n>1?` Debes <b>${v.n} cuotas</b>: en total <b>${fmt(v.total)}</b>${c.compartida&&v.mia&&v.mia<v.total?' (tu parte: '+fmt(v.mia)+')':''}.`:''}</span>${v.n>1?'<span>Cada una se paga aparte; pasa de una a otra con la tira de cuotas.</span>':''}</div>`}
@@ -748,6 +767,11 @@ ACT.nGuardar=async()=>{
     /* que lo guardado coincida con lo elegido en TODA la cuenta, no solo en esta cuota:
        - si ya no se repite, o esta pasa a ser la última cuota, o cambia cada mes ↔ cada quincena: las cuotas siguientes sin pagos sobran
        - lo demás que cambiaste (nombre, compartida, con quién, división, recordatorios…) pasa a las otras cuotas sin pagos */
+    /* no dejar dos cuotas de la misma cuenta en el mismo periodo (ej.: mover la de nov al 3 dic cuando ya existe la de dic) */
+    {const choca=hermanas(ed).filter(o=>claveCuota(o,F.repite)===claveCuota({limite:F.limite},F.repite));
+      if(choca.length&&F.limite!==ed.limite){if(tienePagos(ed))return toast('Ya hay una cuota de '+etqCuota(choca[0])+' en esta cuenta. Elige otra fecha.');
+        if(await confirmar('Ya hay una cuota de '+etqCuota(choca[0]),'Si le pones esa fecha a esta cuota, quedarían dos iguales. ¿Quieres quitar esta cuota ('+etqCuota(ed)+') en vez de cambiarle la fecha?','Quitar esta cuota',{peligro:true}))quitarCuotaYa(ed);
+        return}}
     const sinPagos=o=>!vivos('pagos').some(p=>p.cuentaId===o.id);const repA=repiteDe(antes);
     const eraUltima=!!antes.cuotas&&(+antes.cuota||1)>=antes.cuotas;
     /* solo si TÚ lo cambias ahora: pasar "¿Se repite?" a No, o que esta cuota quede como la última. Cualquier otro cambio, o guardar sin tocar nada, no quita ni frena cuotas */

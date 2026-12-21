@@ -6,6 +6,13 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 10 · 21/12/2026
+- **Arreglo: dos cuotas del mismo mes.** Pasaba al editar una cuota y cambiarle "Pagar hasta" a una fecha que ya tenía otra cuota de la misma cuenta (ej.: la de noviembre movida al 3 dic). Ahora la app no lo deja: avisa "Ya hay una cuota de 3 dic" y ofrece quitar la que estás editando en vez de duplicarla.
+- **Quitar solo esta cuota.** En el detalle, debajo, aparece "Quitar solo esta cuota" cuando la cuota no tiene pagos y la cuenta tiene otras cuotas. Pide confirmar, deja las demás como están, la cuenta se sigue repitiendo y trae Deshacer. Si es compartida, la otra persona recibe un aviso. "Eliminar esta cuenta" sigue borrando la cuenta entera.
+- Si una cuenta ya tiene dos cuotas con la misma fecha, el detalle lo avisa.
+- No sale en la cuota más nueva que la app crea sola (la volvería a crear); para esa está "Terminar".
+- Solo cambia la app; el Cerebro sigue igual.
+
 ## 2.10.0 arreglo 9 · 21/12/2026
 - **Arreglo: "Solo esta" ahora sí manda.** Al abrir Editar en una cuenta vencida, la opción marcada coincide con lo que ya hay (si existe la cuota de noviembre sin pagar, sale marcado "Hace 1 mes"). Si eliges una fecha más reciente, al guardar se quitan las cuotas de antes que no tienen ningún pago, después de confirmarlo. Las que tienen pagos o aportes no se tocan nunca.
 - Si no tocas esa opción, guardar no crea ni quita cuotas.
