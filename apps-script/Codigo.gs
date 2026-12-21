@@ -14,7 +14,7 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.10.1';
+const VERSION = '2.10.2';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
@@ -693,13 +693,22 @@ function ia(q) {
   PROP.setProperty(hoyK, String(usados + 1));
   const prompt = q.tarea === 'recibo' ? PROMPTS.recibo : q.tarea === 'columnas' ? PROMPTS.columnas(q) : q.tarea === 'emparejar' ? PROMPTS.emparejar(q) : q.tarea === 'columnasPagos' ? PROMPTS.columnasPagos(q) : null;
   if (!prompt) throw fallo('tarea');
-  const archivo = q.tarea === 'recibo' ? { mime: String(q.mime || 'image/jpeg'), b64: q.b64 } : null;
+  /* el tipo real sale de los primeros bytes: algunos celulares mandan el PDF sin tipo y antes se iba como foto (Gemini lo rechazaba) */
+  const archivo = q.tarea === 'recibo' ? { mime: tipoDesdeB64(q.b64) || String(q.mime || '') || 'image/jpeg', b64: q.b64 } : null;
   if (archivo && !archivo.b64) throw fallo('archivo');
   const r = rotarIA(prompt, archivo);
   if (!r.datos) { const e = fallo('ia-falla'); e.detalle = r.motivos.join(' · ').slice(0, 200); throw e; }
   return { datos: r.datos };
 }
 
+function tipoDesdeB64(b64) {
+  const s = String(b64 || '').slice(0, 16);
+  if (s.indexOf('JVBERi') === 0) return 'application/pdf';
+  if (s.indexOf('/9j/') === 0) return 'image/jpeg';
+  if (s.indexOf('iVBORw0KGgo') === 0) return 'image/png';
+  if (s.indexOf('UklGR') === 0) return 'image/webp';
+  return '';
+}
 function rotarIA(prompt, archivo) {
   const cache = CacheService.getScriptCache();
   if (cache.get('ia-pausa:Gemini')) return { datos: null, motivos: ['Gemini: en pausa por un error reciente'] };
@@ -709,12 +718,16 @@ function rotarIA(prompt, archivo) {
   } catch (e) {
     const s = String(e.message || e);
     const cupo = /429|quota|rate|exhaust|limit/i.test(s);
-    cache.put('ia-pausa:Gemini', '1', cupo ? 600 : 60); // cupo agotado: 10 min; otro error: 1 min
+    /* pausa solo si Gemini está sin cupo o caído; un archivo que no pudo leer no frena los siguientes */
+    if (cupo || /^5\d\d/.test(s)) cache.put('ia-pausa:Gemini', '1', cupo ? 600 : 60);
     console.warn('IA Gemini: ' + s.slice(0, 300));
     return { datos: null, motivos: ['Gemini: ' + motivoIA(s)] };
   }
 }
-const motivoIA = s => /429|quota|rate|exhaust|limit/i.test(s) ? 'cupo agotado' : /^40[13]/.test(s) ? 'llave no válida' : /^404/.test(s) ? 'ningún modelo de GEMINI_MODELOS existe' : 'error ' + s.slice(0, 3);
+const motivoIA = s => /429|quota|rate|exhaust|limit/i.test(s) ? 'cupo agotado' : /^40[13]/.test(s) ? 'llave no válida' : /^404/.test(s) ? 'ningún modelo de GEMINI_MODELOS existe'
+  : /^sin-contenido/.test(s) ? 'no devolvió datos (' + s.slice(14, 40) + ')'
+  : /^400/.test(s) ? 'no pudo leer el archivo' + (function () { try { const m = JSON.parse(s.slice(4)).error.message; return m ? ': ' + String(m).replace(/\s*Please retry[\s\S]*$/, '').replace(/https?:\/\/\S+/g, '').slice(0, 120) : ''; } catch (e) { const m = /"message":\s*"([^"]{1,120})/.exec(s); return m ? ': ' + m[1] : ''; } })()
+  : /^5\d\d/.test(s) ? 'Gemini está fallando ahora (' + s.slice(0, 3) + ')' : 'error ' + s.slice(0, 40);
 /* qué responde, para el botón "Probar la IA" de la app (no gasta el cupo del día): dice el modelo y cuánto tardó */
 function diagnosticoIA() {
   if (!PROP.getProperty('GEMINI_LLAVE')) return ['Gemini: sin llave'];
@@ -746,7 +759,9 @@ function llamarGemini(prompt, archivo) {
       const j = pedir('https://generativelanguage.googleapis.com/v1beta/models/' + modelos[i].trim() + ':generateContent', { 'x-goog-api-key': key },
         { contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } });
       MODELO_USADO = modelos[i].trim();
-      return ((j.candidates || [])[0] || {}).content.parts.map(p => p.text || '').join('');
+      const c = (j.candidates || [])[0] || {};
+      if (!c.content || !c.content.parts) throw new Error('sin-contenido ' + (c.finishReason || (j.promptFeedback || {}).blockReason || 'vacío'));
+      return c.content.parts.map(p => p.text || '').join('');
     } catch (e) { ultimo = e; if (!/^404|^400/.test(String(e.message))) throw e; } // modelo no disponible: prueba el siguiente
   }
   throw ultimo;

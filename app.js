@@ -951,7 +951,9 @@ ACT.iaRecibo=async()=>{
   if(!enNube())return toast('La IA necesita que la app esté conectada a la nube.');
   const f=await elegirComprobante();if(!f)return;if(f.size>15e6)return toast('El archivo es muy grande (máx. 15 MB).');
   const b=$('#iaBtn');if(b){b.disabled=true;b.innerHTML='<span class="spin"></span> Leyendo el recibo…'}
-  try{const pf=await paraIA(f);const j=await api('ia',{tarea:'recibo',mime:pf.type,b64:await blobToB64(pf)},{timeout:90000});const d=j.datos||{};
+  try{const pf=await paraIA(f);const mime=await tipoReal(pf);
+    if(!/^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/.test(mime)){toast('La IA solo lee fotos (JPG, PNG, WebP, HEIC) o PDF, y este archivo no es ninguno de esos'+(mime?' ('+mime+')':'')+'. Llena la cuenta a mano.',7000);render();return}
+    const j=await api('ia',{tarea:'recibo',mime,b64:await blobToB64(pf)},{timeout:90000});const d=j.datos||{};
     if(d.nombre)F.nombre=String(d.nombre).slice(0,60);if(d.valor)F.valor=String(money(d.valor));
     const fc=fechaDe(d.fechaCorte),fl=fechaDe(d.pagarHasta);if(fc)F.corte=fc;if(fl)F.limite=fl;
     if(d.categoria&&CATS.includes(d.categoria))F.categoria=d.categoria;if(d.paginaPago&&/^https?:\/\//.test(d.paginaPago))F.link=d.paginaPago;
@@ -962,9 +964,16 @@ function iaError(e){const m=e&&e.message;
   if(m==='ia-sin-llave')return'La IA aún no tiene llave en el Cerebro. Llena la cuenta a mano; en Menú › Inteligencia artificial › Probar la IA ves qué falta.';
   if(m==='ia-cupo')return'Ya se usaron los 60 pedidos de IA de hoy. Mañana vuelve; por ahora llénala a mano.';
   if(m==='ia-pdf')return'Para leer un PDF la IA necesita la llave de Gemini. Prueba con una foto del recibo.';
-  if(m==='ia-falla')return'La IA no respondió'+(e.detalle?' ('+e.detalle+')':'')+'. Intenta en un minuto o llénala a mano.';
+  if(m==='ia-falla'){const d=e.detalle||'';if(/no pudo leer el archivo/.test(d))return'La IA no pudo leer este archivo ('+d.replace(/^Gemini:\s*/,'')+'). Prueba con una foto del recibo o llénala a mano.';
+    if(/cupo agotado/.test(d))return'Gemini se quedó sin cupo por ahora. Intenta en unos minutos o llénala a mano.';
+    if(/en pausa/.test(d))return'Gemini tuvo un error hace un momento y está en pausa. Intenta en un minuto.';
+    return'La IA no respondió'+(d?' ('+d+')':'')+'. Intenta en un minuto o llénala a mano.'}
   if(m==='ia-agotada'||m==='tarea'||m==='accion')return'La IA no respondió. Puede que el Cerebro esté desactualizado o sin llave: revisa Menú › Inteligencia artificial › Probar la IA.';
   return errorTexto(e)}
+/* el tipo real del archivo por sus primeros bytes (hay celulares que entregan el PDF sin tipo) */
+async function tipoReal(f){try{const pz=f.slice(0,12);const h=new Uint8Array(await(pz.arrayBuffer?pz.arrayBuffer():new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsArrayBuffer(pz)})));const s=String.fromCharCode.apply(null,h);
+  if(s.indexOf('%PDF')===0)return'application/pdf';if(h[0]===0xFF&&h[1]===0xD8)return'image/jpeg';if(s.indexOf('\x89PNG')===0)return'image/png';
+  if(s.indexOf('RIFF')===0&&s.slice(8,12)==='WEBP')return'image/webp';if(s.slice(4,8)==='ftyp'&&/hei[cfsx]|mif1|msf1/.test(s.slice(8,12)))return'image/heic'}catch(e){}return f.type||''}
 /* la foto va más liviana a la IA (máx. 2000 px): sube más rápido y no se pasa del límite. Los PDF van tal cual. */
 async function paraIA(f){if(!/^image\//.test(f.type||'')||(f.size<1.5e6))return f;
   try{const bmp=await createImageBitmap(f);const k=Math.min(1,2000/Math.max(bmp.width,bmp.height));const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);
