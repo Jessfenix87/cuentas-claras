@@ -647,7 +647,7 @@ function calcPago(){
   if(esUna(c)){tipo='una';sug=x.resta}
   else if(!c.compartida){tipo='individual';sug=x.resta}
   else{const rem=id=>r2(Math.max(0,parte(c,id)-(x.ap[id]||0)));const myRem=rem(q);
-    tipo=F.modo||'aporte';sug=tipo==='aporte'?myRem:x.resta;F._myRem=myRem;F._rems=os.map(id=>[id,rem(id)])}
+    tipo=F.modo||'medias';sug=tipo==='aporte'?myRem:x.resta;F._myRem=myRem;F._rems=os.map(id=>[id,rem(id)])}
   const v=F.valorTocado?money(F.valor):sug;
   if(tipo==='una'){t1=`${T(q)} pagó el recibo de ${nom} por ${fmt(v)}`;t2=v<x.resta?`Faltan ${fmt(x.resta-v)} para completarlo.`:`La paga solo ${T(q)}: ${os.length?listaNombres(os.map(T))+(os.length===1?' no debe':' no deben')+' nada.':'nadie más debe nada.'}`;tag='La paga '+nombreDe(q);tipo='individual'}
   else if(tipo==='individual'){t1=`${T(q)} pagó el recibo de ${nom} por ${fmt(v)}`;t2=v<x.resta?`Faltan ${fmt(x.resta-v)} para completarlo.`:'Es solo '+(q===yo().id?'tuya':'suya')+': queda en el historial.';tag=c.duenio===yo().id?'Solo mía':'Solo de '+nombreDe(c.duenio)}
@@ -667,7 +667,7 @@ function tirasComprobantes(conRecibo){const fs=F.archivos||[];
 function vPagar(id,modo){const compartido=modo===true,subir=modo==='subir',conRecibo=compartido||subir;
   /* entrando desde una cuenta (Registrar pago en su detalle): solo esa cuenta, sin la lista de las demás */
   const cFija=id&&!modo?porId('cuentas',id):null;const fija=!!cFija&&!cFija.borrado&&!calc(cFija).completo;
-  if(F.sel===undefined){F.sel=id||(pendientesPara()[0]||{}).id;F.quien=yo().id;F.modo='aporte';F.archivos=F.archivos||[];if(fija&&!cFija.compartida)F.quien=cFija.duenio}
+  if(F.sel===undefined){F.sel=id||(pendientesPara()[0]||{}).id;F.quien=yo().id;F.modo='medias';F.archivos=F.archivos||[];if(fija&&!cFija.compartida)F.quien=cFija.duenio}
   if(fija)F.sel=cFija.id;
   if(compartido&&!F.cargado){F.cargado=true;cargarCompartidos().then(fs=>{if(fs.length){F.archivos=fs;render()}})}
   const titulo=compartido?'Guardar recibo':subir?'Subir comprobante':'Registrar pago';
@@ -688,7 +688,7 @@ function vPagar(id,modo){const compartido=modo===true,subir=modo==='subir',conRe
    <div class="card">${paso(conRecibo?3:2,'¿Cuánto y cuándo?')}
    ${c&&!esUna(c)&&(c.compartida||SES.local)&&quienesPago(c).length>1?`<span class="l" style="margin:0">¿Quién pagó?</span><div class="pills">${quienesPago(c).map(p=>`<button class="pill ${F.quien===p.id?'on':''}" data-act="pQuien" data-p="${p.id}">${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`).join('')}</div>`:''}
    ${c&&esUna(c)?`<p class="hint">La paga solo ${esc(nombreDe(c.division.quien))}${c.division.quien===yo().id?' (tú)':''}: no hay partes que dividir.</p>`:''}
-   ${c&&c.compartida&&!esUna(c)?`<span class="l" style="margin:0">¿Cómo pagaste?</span>${[['aporte','Aporte parcial','Puse solo mi parte'],['medias','Pago completo a medias',quienesPago(c).length>2?'Pagué todo, los demás me deben su parte':'Pagué todo, la otra persona me debe su parte'],['completo','Pago completo','Pagué todo, nadie debe nada']].map(([k,t,s])=>opt(F.modo===k,'pModo',`data-m="${k}"`,t,s)).join('')}`:''}
+   ${c&&c.compartida&&!esUna(c)?`<span class="l" style="margin:0">¿Cómo pagaste?</span>${[['medias','Pago completo a medias',quienesPago(c).length>2?'Pagué todo, los demás me deben su parte':'Pagué todo, la otra persona me debe su parte'],['completo','Pago completo','Pagué todo, nadie debe nada']].map(([k,t,s])=>opt(F.modo===k,'pModo',`data-m="${k}"`,t,s)).join('')}`:''}
    <div><label class="l" for="pVal">Valor que pagaste</label><input class="in" id="pVal" inputmode="decimal" data-f="valor" data-live="pago" data-money value="${esc(fmtIn(F.valorTocado?F.valor:(r?r.sug:'')))}" style="font-size:1.2rem;font-weight:700"></div>
    <div><label class="l" for="pFecha">Fecha del pago <span class="small">(opcional)</span></label><div style="display:flex;gap:8px;align-items:center"><input class="in" id="pFecha" type="date" max="${hoyISO()}" value="${esc(F.fechaPago||'')}" data-f="fechaPago" data-live="pFecha" style="flex:1">${F.fechaPago?'<button class="btn o sm" data-act="pHoy" style="width:auto">Hoy</button>':''}</div>
     <p class="hint" id="pFechaHint">${F.fechaPago&&F.fechaPago!==hoyISO()?'Se guarda como pagado el '+fLarga(F.fechaPago)+'.':'Si lo dejas vacío, queda pagado hoy, en este momento.'}</p></div></div>

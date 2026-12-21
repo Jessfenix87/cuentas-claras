@@ -8,6 +8,7 @@ Cómo se numeran (lo decide Claude en cada cambio):
 
 ## 2.10.0 arreglo 35 · 21/12/2026
 - **"La paga una persona" vale solo para esa cuota.** La cuota siguiente que crea la app sale "Mitad y mitad", y al editar una cuota esa opción ya no se pasa a las siguientes. En cada cuota se define quién paga o si va mitad y mitad.
+- **"¿Cómo pagaste?" ya no tiene "Aporte parcial".** Quedan "Pago completo a medias" (la otra persona te debe su parte; es la opción que sale marcada) y "Pago completo" (nadie debe nada). Los pagos viejos no se tocan.
 - **Corrección una sola vez:** las cuotas compartidas sin pagos que tenían "La paga una persona" pasan a mitad y mitad (Emcali Apto y Gas Doña Dani de diciembre, Nequi y Addi de enero). Lo ya pagado se queda como está.
 
 ## 2.10.0 arreglo 34 · 21/12/2026
