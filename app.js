@@ -375,7 +375,7 @@ VISTAS.detalle=id=>{
   <main><div class="card"><span class="small">${esc(c.categoria||'')} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}${c.periodo==='quincenal'?' · '+(c.quincena===2?'2.ª':'1.ª')+' quincena':''}${c.cuotas?' · '+cuotaTexto(c):''}</span>
    <div class="line"><h2 style="margin:0;font-size:1.35rem">${iconoDe(c)} ${esc(c.nombre)}</h2>${chip(x.k)}</div>
    <span class="small">${c.corte?'Corte: '+fDia(c.corte)+' · ':''}Pagar hasta: ${fDia(c.limite)}${{mes:' · cada mes',quincena:' · cada quincena'}[repiteDe(c)]||''}</span>
-   <b style="font-size:1.4rem">${fmt(c.valor)}</b>${c.nota?`<p class="hint">${esc(c.nota)}</p>`:''}</div>
+   ${(()=>{const v=x.k==='vencida'?vencInfo(c):null;return v&&v.n>1?`<b style="font-size:1.4rem">${fmt(v.total)}</b><span class="small">Total vencido: ${v.n} cuotas · esta cuota es de ${fmt(c.valor)}</span>`:`<b style="font-size:1.4rem">${fmt(c.valor)}</b>`})()}${c.nota?`<p class="hint">${esc(c.nota)}</p>`:''}</div>
   ${vencidasSerie(c,x)}
   ${aportes}
   ${x.completo?'':`<button class="btn m" data-go="#pagar/${c.id}">Registrar pago</button>`}

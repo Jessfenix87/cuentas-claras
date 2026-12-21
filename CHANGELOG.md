@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 8 · 21/12/2026
+- **El valor grande del detalle muestra el total vencido.** Si una cuenta tiene varias cuotas vencidas sin pagar, arriba sale lo que debes en total (ej.: $ 418.400) y debajo, en pequeño, cuántas cuotas son y cuánto vale la cuota que estás viendo.
+- Con una sola cuota vencida, o si no está vencida, se ve como antes. Los pagos se siguen registrando cuota por cuota.
+- Solo cambia la app; el Cerebro sigue igual.
+
 ## 2.10.0 arreglo 7 · 21/12/2026
 - **"¿Desde cuándo la debes?" también al editar.** Si abres Editar en una cuenta vencida (también las que entraron por Importar), aparece la misma pregunta. Al guardar se crean las cuotas de esos meses que falten (las que ya estén en la app no se repiten) y se ve cuántas debes y cuánto suman.
 - Si es compartida, los demás reciben un aviso: "marcó la cuenta como vencida desde…", con el total.
