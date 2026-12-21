@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=24,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=25,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -225,8 +225,19 @@ function limpiarHuerfanas(){
     if(!bor[c.serie].some(b=>c.limite>b.limite&&(c.creada||0)<=(b.mod||0)))return;
     if(vivos('pagos').some(p=>p.cuentaId===c.id))return;c.borrado=true;c.limpiada=true;guardar('cuentas',c,{silencio:true});n++});
   return n}
+/* cuota "adelantada": la siguiente se creó cuando la anterior estaba pagada, y después ese pago se anuló o se movió.
+   Si la anterior ya no está pagada y su mes (o su fecha, si es cada quincena) aún no pasa, la siguiente sobra:
+   se quita (sin pagos) y vuelve sola, con los datos al día, cuando se pague la anterior.
+   Solo si la anterior tiene algún pago anulado (la señal de que estuvo pagada y dejó de estarlo) */
+function quitarAdelantadas(){if(!DB)return 0;const hoy=hoyISO(),hoyM=ymHoy(),ser={};let n=0;
+  vivos('cuentas').forEach(c=>{if(c.serie&&c.limite)(ser[c.serie]=ser[c.serie]||[]).push(c)});
+  Object.values(ser).forEach(cs=>{cs.sort((a,b)=>a.limite.localeCompare(b.limite));let prev=null;
+    for(const c of cs){const r=prev&&repiteDe(prev);
+      const adel=prev&&r!=='no'&&!prev.fin&&!calc(prev).completo&&(r==='mes'?ym(prev.limite)>=hoyM:prev.limite>=hoy)&&!vivos('pagos').some(p=>p.cuentaId===c.id)&&(DB.pagos||[]).some(p=>p.cuentaId===prev.id&&p.borrado);
+      if(adel){c.borrado=true;c.limpiada=true;c.adelantada=true;guardar('cuentas',c,{silencio:true});n++;continue}prev=c}});
+  return n}
 function asegurarRecurrentes(){
-  if(!DB)return;const lh=limpiarHuerfanas();if(lh)programarSync();const hoy=hoyISO(),hoyM=ymHoy();const series={};
+  if(!DB)return;const lh=limpiarHuerfanas()+quitarAdelantadas();if(lh)programarSync();const hoy=hoyISO(),hoyM=ymHoy();const series={};
   vivos('cuentas').forEach(c=>{if(!c.serie)return;const s=series[c.serie];if(!s||c.limite>s.limite)series[c.serie]=c});
   /* una serie con alguna cuota eliminada después de la última viva no vuelve a crear cuotas */
   const borradas={};(DB.cuentas||[]).forEach(c=>{if(c.borrado&&c.recurrente===false&&c.serie&&(!borradas[c.serie]||c.limite>borradas[c.serie]))borradas[c.serie]=c.limite});
@@ -236,7 +247,8 @@ function asegurarRecurrentes(){
       if(calc(c).completo)return true;return r==='mes'?ym(c.limite)<hoyM:c.limite<hoy};
     while(toca(ult)&&guard++<48){
       const r=repiteDe(ult),sg=siguienteFecha(ult);const id=ult.serie+'-'+(r==='mes'?ym(sg.limite):sg.limite);
-      const ya=porId('cuentas',id);if(ya){if(ya.borrado&&!ult.fin&&(ya.limpiada||(ya.recurrente!==false&&repiteDe(ya)!=='no'))&&!(DB.pagos||[]).some(p=>p.cuentaId===ya.id)){/* la quitó la limpieza (1.2.0 arreglo 1 la quitaba de más): vuelve */ya.borrado=false;ya.limpiada=false;ya.fin=false;guardar('cuentas',ya,{silencio:true});n++}else if(ya.borrado)break;ult=ya;continue}
+      const ya=porId('cuentas',id);if(ya){if(ya.borrado&&!ult.fin&&(ya.limpiada||(ya.recurrente!==false&&repiteDe(ya)!=='no'))&&!(DB.pagos||[]).some(p=>p.cuentaId===ya.id)){/* la quitó la limpieza (1.2.0 arreglo 1 la quitaba de más) o era una cuota adelantada: vuelve, con los datos de la anterior */ya.borrado=false;ya.limpiada=false;ya.fin=false;
+        if(ya.adelantada){['nombre','categoria','valor','compartida','duenio','entre','division','recordar','link','icono','nota','periodo','credito','seguro','tasa','tasaU','cuotas'].forEach(k=>{if(ult[k]===undefined)delete ya[k];else ya[k]=JSON.parse(JSON.stringify(ult[k]))});if(ult.cuotas)ya.cuota=(ult.cuota||1)+1;delete ya.adelantada}guardar('cuentas',ya,{silencio:true});n++}else if(ya.borrado)break;ult=ya;continue}
       const nc=Object.assign({},ult,{id,limite:sg.limite,corte:sg.corte||'',creadoPor:ult.creadoPor,creada:Date.now()});delete nc.borrado;
       if(ult.cuotas)nc.cuota=(ult.cuota||1)+1;
       if(r==='quincena'){nc.diaQ=diaAncla(ult);nc.periodo='quincenal';nc.quincena=pISO(sg.limite).getDate()<=15?1:2}
@@ -288,15 +300,17 @@ const textoPlano=s=>String(s||'').replace(/«([^»]+)»/g,(m,pid)=>nombreDe(pid)
    queda anotado en el comprobante (así el otro celular dice por qué no lo ve) y el último error se ve en Menú › Nube */
 /* identifica este celular (para saber si un comprobante se adjuntó aquí) */
 const DISP=(()=>{try{let d=localStorage.getItem('cc-disp');if(!d){d=uid();localStorage.setItem('cc-disp',d)}return d}catch(e){return''}})();
-async function subirRecibosPendientes(){
+async function subirRecibosPendientes(){let subidos=0;
   for(const r of vivos('recibos').filter(r=>!r.driveId&&r.pid===SES.pid&&r.errSubida!=='grande')){
     const b=await idb.get(r.id).catch(()=>null);if(!b){if(!r.sinArchivo&&DISP&&r.disp===DISP){r.sinArchivo=true;guardar('recibos',r,{silencio:true})}continue}
-    try{const j=await api('subirRecibo',{id:r.id,nombre:r.nombre,mime:r.mime,b64:await blobToB64(b)},{timeout:120000});r.driveId=j.driveId;delete r.sinArchivo;delete r.errSubida;guardar('recibos',r,{silencio:true});if(CFG.errRecibo){CFG.errRecibo=null;saveCfg()}}
+    try{const j=await api('subirRecibo',{id:r.id,nombre:r.nombre,mime:r.mime,b64:await blobToB64(b)},{timeout:120000});r.driveId=j.driveId;delete r.sinArchivo;delete r.errSubida;guardar('recibos',r,{silencio:true});subidos++;if(CFG.errRecibo){CFG.errRecibo=null;saveCfg()}}
     catch(e){CFG.errRecibo={t:Date.now(),m:String(e.detalle||e.message||e).slice(0,160)};saveCfg();if(e.message==='grande'){r.errSubida='grande';guardar('recibos',r,{silencio:true});continue}break}}
+  if(subidos)programarSync();
   if(Object.keys(COLA).length){const res=await api('sync',{desde:CFG.ultimoSync,cambios:colaEnviar()}).catch(()=>null);if(res){COLA={};store.set('cc-cola',COLA);CFG.ultimoSync=res.ahora;saveCfg()}}}
 function colaEnviar(){const e={};Object.keys(COLA).forEach(k=>{const [col,id]=k.split(':');if(col==='hogar'){e.hogar=[DB.hogar];return}const r=porId(col,id);if(r)(e[col]=e[col]||[]).push(r)});return e}
+/* si el comprobante no dice que ya subió, igual se pregunta a la nube: puede que ya esté allá y el aviso de "subido" aún no haya llegado */
 async function archivoDe(r){let b=await idb.get(r.id).catch(()=>null);if(b)return b;
-  if(r.driveId&&enNube()){const j=await api('bajarRecibo',{id:r.id},{timeout:120000});b=b64ToBlob(j.b64,r.mime);await idb.set(r.id,b);return b}
+  if(enNube()){try{const j=await api('bajarRecibo',{id:r.id},{timeout:120000});b=b64ToBlob(j.b64,r.mime);await idb.set(r.id,b);return b}catch(e){if(!r.driveId&&e.message==='no-existe')return null;throw e}}
   return null}
 
 /* ---------- seguridad: contraseña, PIN y huella ---------- */
