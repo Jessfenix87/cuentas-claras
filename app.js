@@ -826,6 +826,7 @@ ACT.nGuardar=async()=>{
     guardar('cuentas',ed);avisarEdicion(antes,ed);if(sigs.length||pasadas)asegurarRecurrentes();
     if(sobran.length&&ed.compartida&&personas().length>1)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:ed.id,para:entreDe(ed),t1:`${T(yo().id)} quitó ${sobran.length===1?'la cuota':sobran.length+' cuotas'} de ${ed.nombre} de ${listaNombres(sobran.map(o=>fDia(o.limite)))}`,t2:`Ahora la deuda va desde el ${fDia(inicioVenc(nE))}`,tag:'Cuenta editada',fecha:Date.now()});
     if(nuevas){asegurarRecurrentes();if(ed.compartida&&personas().length>1)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:ed.id,para:entreDe(ed),t1:`${T(yo().id)} marcó ${ed.nombre} como vencida desde el ${fDia(prevE.desde)}`,t2:`Se deben ${prevE.N} cuotas: ${fmt(prevE.total)} en total`,tag:'Cuenta editada',fecha:Date.now()})}
+    if(ed.link&&ed.link!==antes.link)await ofrecerLink(ed);
     const qt=sobran.length+sigs.length;toast('Cambios guardados'+(nuevas?' · '+prevE.N+' cuotas vencidas':'')+(qt?' · se '+(qt===1?'quitó 1 cuota':'quitaron '+qt+' cuotas'):'')+(movidas.length?' · '+(movidas.length===1?'la siguiente cuota pasa al '+fDia(movidas[0][1].limite):movidas.length+' cuotas siguientes cambian de fecha'):'')+(pasadas?' · también en '+(pasadas===1?'1 cuota más':pasadas+' cuotas más'):''),movidas.length?6000:undefined);history.length>1?history.back():ir('#detalle/'+ed.id);return}
   const serie=uid();const idDe=l=>serie+'-'+(F.repite==='quincena'?l:ym(l));
   /* "vencida desde hace…": primero las cuotas de antes (cada una aparte, sin pagar) */
@@ -836,7 +837,24 @@ ACT.nGuardar=async()=>{
   const nVenc=atras.length?planVencida({limite:F.limite,corte:F.corte,repite:F.repite,cuota:cuota||1,cuotas},nV).vencidas.length:0;
   const c=Object.assign({id:idDe(F.limite),serie,creadoPor:yo().id,creada:Date.now()},base);if(anQ&&atras.length)c.diaQ=anQ;if(saldoBanco)fijarSaldo(c,saldoBanco);guardar('cuentas',c);
   if(c.compartida)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:c.id,para:entreDe(c),t1:`${T(yo().id)} creó la cuenta ${c.nombre} por ${fmt(valor)}`,t2:`Pagar hasta ${fDia(c.limite)} · ${esUna(c)?(()=>{const ots=entreDe(c).filter(id=>id!==c.division.quien);return'La paga solo '+T(c.division.quien)+(ots.length?'; '+listaNombres(ots.map(T))+(ots.length===1?' solo la ve.':' solo la ven.'):'.')})():entreDe(c).map(id=>T(id)+': '+fmt(parte(c,id))).join(' · ')}${nVenc?` · Vencida desde el ${fDia(atras[0].limite)}: ${nVenc} cuotas, ${fmt(nVenc*valor)} en total`:''}`,tag:'Cuenta nueva',fecha:Date.now()});
+  if(c.link)await ofrecerLink(c);
   asegurarRecurrentes();toast(nVenc?'Cuenta guardada · '+nVenc+' cuotas vencidas':'Cuenta guardada');ir('#inicio')};
+/* link de pago: al ponerlo en una cuenta, ofrece ponerlo en las otras cuentas de la misma empresa.
+   La empresa se reconoce por una palabra en común del nombre (sin mayúsculas ni tildes), sin contar palabras generales */
+const PAL_GENERALES=new Set('de del la las el los y e en a al con por para mi mis tu su sus internet gas agua luz energia electrica telefono celular movil plan hogar casa pago pagos factura facturas recibo cuenta cuentas servicio servicios credito cuota mensual quincenal tarjeta seguro arriendo administracion mercado tv television fibra hogares'.split(' '));
+function palabrasEmpresa(n){return[...new Set(norm(n).replace(/[^a-z0-9ñ ]/g,' ').split(' ').filter(w=>w.length>=3&&!PAL_GENERALES.has(w)&&!/^\d+$/.test(w)))]}
+const hostDe=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
+function mismaEmpresa(c){const ps=palabrasEmpresa(c.nombre);if(!ps.length)return[];const por={};
+  visibles().filter(o=>(o.serie||o.id)!==(c.serie||c.id)).forEach(o=>{if(!palabrasEmpresa(o.nombre).some(w=>ps.includes(w)))return;const k=o.serie||o.id;if(!por[k]||o.limite>por[k].limite)por[k]=o});
+  return Object.values(por).filter(o=>o.link!==c.link).sort((a,b)=>a.nombre.localeCompare(b.nombre))}
+function ofrecerLink(c){const os=mismaEmpresa(c);if(!os.length)return Promise.resolve(0);
+  return new Promise(ok=>{const s=hoja(`<h3>¿Poner este link en las otras cuentas de la misma empresa?</h3><p class="hint" style="font-size:.9rem">${esc(hostDe(c.link))} · elige en cuáles:</p>
+    ${os.map((o,i)=>`<label class="check"><input type="checkbox" data-lk="${i}" ${o.link?'':'checked'}><span style="flex:1"><b>${esc(o.nombre)}</b>${o.link?`<br><span class="small">Ya tiene otro link (${esc(hostDe(o.link))}): si la marcas, se cambia.</span>`:''}</span></label>`).join('')}
+    <button class="btn p" id="hSi">Poner el link</button><button class="btn o" id="hNo">No, gracias</button>`);
+    s.querySelector('#hNo').onclick=()=>{cerrarHoja();ok(0)};
+    s.querySelector('#hSi').onclick=()=>{let n=0;s.querySelectorAll('[data-lk]').forEach(cb=>{if(!cb.checked)return;const o=os[+cb.dataset.lk];
+        vivos('cuentas').filter(x=>(x.serie||x.id)===(o.serie||o.id)).forEach(x=>{x.link=c.link;guardar('cuentas',x,{silencio:true})});n++});
+      programarSync();cerrarHoja();if(n)toast('Link puesto en '+(n===1?'1 cuenta más':n+' cuentas más'));ok(n)}})}
 function fijarSaldo(c,v){c.saldo=v;c.saldoFecha=Date.now();c.saldoK=null;const ya=c.serie&&vivos('cuentas').some(o=>o.id===c.id);
   const ser=c.serie?vivos('cuentas').filter(o=>o.serie===c.serie&&o.id!==c.id).concat(c):[c];const prim=ser.reduce((m,o)=>(+o.cuota||1)<(+m.cuota||1)?o:m,ser[0]);
   const pag=Math.max(0,(+prim.cuota||1)-1)+ser.filter(o=>(ya||o.id!==c.id)&&calc(o).completo).length;
