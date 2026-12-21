@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=20,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=21,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -284,10 +284,15 @@ async function sincronizar({forzar}={}){
   catch(e){if(e.code==='sesion'){toast('Tu sesión venció: vuelve a iniciar sesión.');cerrarSesion(true)}return false}
   finally{syncando=false}}
 const textoPlano=s=>String(s||'').replace(/«([^»]+)»/g,(m,pid)=>nombreDe(pid));
+/* sube a la nube los comprobantes propios que aún no están. Si el archivo no quedó guardado en este celular, o la nube lo rechaza,
+   queda anotado en el comprobante (así el otro celular dice por qué no lo ve) y el último error se ve en Menú › Nube */
+/* identifica este celular (para saber si un comprobante se adjuntó aquí) */
+const DISP=(()=>{try{let d=localStorage.getItem('cc-disp');if(!d){d=uid();localStorage.setItem('cc-disp',d)}return d}catch(e){return''}})();
 async function subirRecibosPendientes(){
-  for(const r of vivos('recibos').filter(r=>!r.driveId&&r.pid===SES.pid)){
-    const b=await idb.get(r.id).catch(()=>null);if(!b)continue;
-    try{const j=await api('subirRecibo',{id:r.id,nombre:r.nombre,mime:r.mime,b64:await blobToB64(b)},{timeout:120000});r.driveId=j.driveId;guardar('recibos',r,{silencio:true})}catch(e){break}}
+  for(const r of vivos('recibos').filter(r=>!r.driveId&&r.pid===SES.pid&&r.errSubida!=='grande')){
+    const b=await idb.get(r.id).catch(()=>null);if(!b){if(!r.sinArchivo&&DISP&&r.disp===DISP){r.sinArchivo=true;guardar('recibos',r,{silencio:true})}continue}
+    try{const j=await api('subirRecibo',{id:r.id,nombre:r.nombre,mime:r.mime,b64:await blobToB64(b)},{timeout:120000});r.driveId=j.driveId;delete r.sinArchivo;delete r.errSubida;guardar('recibos',r,{silencio:true});if(CFG.errRecibo){CFG.errRecibo=null;saveCfg()}}
+    catch(e){CFG.errRecibo={t:Date.now(),m:String(e.detalle||e.message||e).slice(0,160)};saveCfg();if(e.message==='grande'){r.errSubida='grande';guardar('recibos',r,{silencio:true});continue}break}}
   if(Object.keys(COLA).length){const res=await api('sync',{desde:CFG.ultimoSync,cambios:colaEnviar()}).catch(()=>null);if(res){COLA={};store.set('cc-cola',COLA);CFG.ultimoSync=res.ahora;saveCfg()}}}
 function colaEnviar(){const e={};Object.keys(COLA).forEach(k=>{const [col,id]=k.split(':');if(col==='hogar'){e.hogar=[DB.hogar];return}const r=porId(col,id);if(r)(e[col]=e[col]||[]).push(r)});return e}
 async function archivoDe(r){let b=await idb.get(r.id).catch(()=>null);if(b)return b;

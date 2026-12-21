@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 21 · 21/12/2026
+- **Comprobante que no se ve: ahora dice por qué.** En vez de "El archivo no está disponible", el comprobante dice el caso: "Aún no se ha subido desde el celular de Vanessa. Se verá aquí cuando Vanessa abra Cuentas Claras con internet", "El archivo no quedó guardado en el celular de Vanessa: tiene que volver a adjuntarlo", que pesa más de 20 MB, o que falló la descarga. Descargar y Compartir dicen lo mismo.
+- En tu propio comprobante sin subir hay un botón **Subir ahora**. Si la nube rechaza un comprobante, Menú › Nube dice cuándo y por qué. Uno que pesa más de 20 MB ya no frena la subida de los demás, y uno cuyo archivo se perdió en el celular ya no se queda para siempre "por subir" ni impide cerrar sesión.
+- El Cerebro sigue igual.
+
 ## 2.10.0 arreglo 20 · 21/12/2026
 - **"Otra fecha" para la factura vencida.** En "¿Debes facturas anteriores?" y en "¿Desde cuándo la debes?" hay una opción más, "Otra fecha", sin quitar las que ya estaban: eliges el día en que venció la factura más vieja (ej.: 26 nov) y las cuotas atrasadas se crean con ese día (26 oct, 26 nov…) hasta la actual. Tiene que ser antes de la cuota actual (y de hoy) y de un mes (o quincena) anterior; si no, la app lo dice y no guarda.
 - **Mover un pago a otra cuota.** En el Historial de una cuota, cada pago tiene "Mover a otra cuota": eliges la cuota (salen primero las vencidas más viejas), confirmas, y el pago pasa con su comprobante (y lo que se devolvió de él). La cuota de origen vuelve a pendiente o vencida; si al pagarla se había creado la siguiente y esa no tiene pagos, se quita, como al anular. Avisa a la otra persona y tiene Deshacer.

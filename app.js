@@ -614,7 +614,7 @@ ACT.adjPago=async a=>{const f=await elegirComprobante();if(!f)return;await guard
 function elegirComprobante(){return new Promise(ok=>{const s=hoja(`<h3>Agregar comprobante</h3><button class="btn p" data-k="f">Tomar foto</button><button class="btn o" data-k="g">Elegir de la galería</button><button class="btn o" data-k="p">Elegir PDF</button><button class="btn o" data-k="x">Cancelar</button>`);
   s.onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;cerrarHoja();if(k==='x')return ok(null);ok(await pedirArchivo(k==='p'?'application/pdf':'image/*',k==='f'))}})}
 async function guardarRecibo(file,cuentaId,pagoId,fecha){const id=uid();await idb.set(id,file);const ext=(file.name&&file.name.includes('.'))?'':(/pdf/.test(file.type)?'.pdf':'.jpg');
-  return guardar('recibos',{id,cuentaId,pagoId,pid:yo().id,nombre:(file.name||'comprobante')+ext,mime:file.type||'application/octet-stream',tam:file.size,fecha:fecha||hoyISO(),vistoPor:[yo().id]})}
+  return guardar('recibos',{id,cuentaId,pagoId,pid:yo().id,disp:DISP,nombre:(file.name||'comprobante')+ext,mime:file.type||'application/octet-stream',tam:file.size,fecha:fecha||hoyISO(),vistoPor:[yo().id]})}
 
 /* =================== REGISTRAR PAGO (y "Guardar recibo" desde Compartir) =================== */
 function pendientesPara(sel){const hoyM=ymHoy();return visibles().filter(c=>c.id===sel||(!calc(c).completo&&ym(c.limite)<=ymAdd(hoyM,1))).sort((a,b)=>String(a.limite).localeCompare(b.limite))}
@@ -1109,7 +1109,7 @@ VISTAS.recibo=id=>{const r=porId('recibos',id);if(!r||!pagoVisible(r))return bar
 let zoom=1;
 POST.recibo=async id=>{const r=porId('recibos',id);if(!r)return;zoom=1;
   if(!(r.vistoPor||[]).includes(yo().id)){r.vistoPor=(r.vistoPor||[]).concat(yo().id);guardar('recibos',r)}
-  try{const b=await archivoDe(r);const vw=$('#vw');if(!vw)return;if(!b){vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc">El archivo aún no está en este celular. Se descargará cuando haya conexión con la nube.</div>';return}
+  try{const b=await archivoDe(r);const vw=$('#vw');if(!vw)return;if(!b){const mio=r.pid===yo().id;vw.innerHTML=`<div class="empty" style="margin:auto;color:#ccc;padding:0 16px">${esc(porQueSinArchivo(r))}${mio&&!r.driveId&&!r.sinArchivo&&r.errSubida!=='grande'?'<br><button class="btn o sm" style="margin-top:12px" data-act="subirRecYa">Subir ahora</button>':''}</div>`;return}
     const u=URL.createObjectURL(b);
     if(/pdf/.test(r.mime)){vw.classList.add('pdf');vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span> Cargando PDF…</div>';
       try{const doc=await abrirPdf(b);const W=vw.clientWidth;const ancho=Math.min(2600,Math.round(W*Math.max(2,devicePixelRatio||1)*1.5));const cont=document.createElement('div');cont.id='vPdf';cont.style.width=W+'px';
@@ -1118,7 +1118,17 @@ POST.recibo=async id=>{const r=porId('recibos',id);if(!r)return;zoom=1;
       catch(e){vw.innerHTML=`<iframe src="${u}" title="Comprobante PDF"></iframe>`}
       vw.insertAdjacentHTML('afterend','<button class="btn o sm" data-act="recAbrir" data-id="'+r.id+'">Abrir PDF en pantalla completa</button>')}
     else{let uu=u;try{uu=URL.createObjectURL(await conMarca(b,r))}catch(e){}vw.innerHTML=`<img id="vImg" src="${uu}" alt="Comprobante de ${esc(nombreDe(r.pid))}">`;$('#zoomBar').hidden=false;const img=$('#vImg');img.onload=()=>{img.style.width=vw.clientWidth+'px'}}}
-  catch(e){const vw=$('#vw');if(vw)vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc">No se pudo cargar el archivo.</div>'}};
+  catch(e){const vw=$('#vw');if(vw)vw.innerHTML=`<div class="empty" style="margin:auto;color:#ccc;padding:0 16px">${esc(porQueSinArchivo(r,e))}</div>`}};
+/* por qué no se ve un comprobante, en palabras claras: no se ha subido desde el otro celular, no quedó guardado allá, pesa mucho o falló la descarga */
+function porQueSinArchivo(r,e){const mio=r.pid===yo().id,de=mio?'':nombreDe(r.pid);
+  if(r.sinArchivo)return mio?'El archivo de este comprobante no quedó guardado en este celular, así que no se pudo subir. Vuelve a adjuntarlo en este pago (Historial › Adjuntar comprobante).':`El archivo no quedó guardado en el celular de ${de}, así que no se pudo subir. ${de} tiene que volver a adjuntarlo en este pago.`;
+  if(r.errSubida==='grande')return'El archivo pesa más de 20 MB y la nube no lo recibe. '+(mio?'Adjunta una foto o un PDF más liviano.':de+' tiene que adjuntar uno más liviano.');
+  if(!r.driveId)return mio?'Este comprobante aún no se ha subido desde este celular. Se sube solo cuando hay internet.'+(CFG.errRecibo?' Último intento: '+CFG.errRecibo.m+'.':''):`Este comprobante aún no se ha subido desde el celular de ${de}. Se verá aquí cuando ${de} abra Cuentas Claras con internet.`;
+  if(!enNube())return'Este celular no está conectado a la nube, por eso no puede bajar el archivo.';
+  if(e&&e.message==='no-existe')return'La nube no encuentra este archivo. '+(mio?'Vuelve a adjuntarlo en este pago.':de+' tiene que volver a adjuntarlo en este pago.');
+  return'No se pudo bajar el archivo de la nube ahora. Revisa tu internet e intenta otra vez.'}
+ACT.subirRecYa=async a=>{a.disabled=true;a.textContent='Subiendo…';if(navigator.onLine)await subirRecibosPendientes();const r=porId('recibos',rutaActual().arg);
+  if(r&&r.driveId){toast('Comprobante subido a la nube');render()}else{a.disabled=false;a.textContent='Subir ahora';toast(r?porQueSinArchivo(r):'No se pudo subir',6000)}};
 /* marca de agua: dice a qué cuenta y pago pertenece la foto (el archivo guardado queda original) */
 function textoMarca(r){const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};const p=r.pagoId&&porId('pagos',r.pagoId);const d=pISO(p&&p.fecha||r.fecha);
   return{t1:'Comprobante · '+c.nombre,t2:[p?(p.tipo==='aporte'?'Aporte de ':'Pago de ')+fmt(p.valor):'',d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear(),nombreDe(r.pid)].filter(Boolean).join(' · '),mini:'Cuentas Claras · '+c.nombre}}
@@ -1132,10 +1142,10 @@ async function conMarca(blob,r){if(!/^image\//.test(blob.type||r.mime||''))retur
   const tipo=/png/.test(blob.type)?'image/png':'image/jpeg';return await new Promise(ok=>cv.toBlob(b=>ok(b||blob),tipo,.95))}
 function nombreConMarca(r){return r.nombre.replace(/(\.[a-z0-9]{2,4})?$/i,m=>' (Cuentas Claras)'+(/png/.test(r.mime)?'.png':'.jpg'))}
 ACT.zoom=a=>{const img=$('#vImg')||$('#vPdf');if(!img)return;zoom=Math.max(1,Math.min(5,zoom+(+a.dataset.d)*.5));img.style.width=($('#vw').clientWidth*zoom)+'px'};
-ACT.recBajar=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
+ACT.recBajar=async a=>{const r=porId('recibos',a.dataset.id);let er=null;const b=await archivoDe(r).catch(e=>{er=e;return null});if(!b)return toast(porQueSinArchivo(r,er),7000);
   if(/^image\//.test(r.mime)&&!a.dataset.orig){descargar(await conMarca(b,r).catch(()=>b),nombreConMarca(r));toast('Comprobante descargado con su marca')}else{descargar(b,r.nombre);toast('Comprobante descargado')}};
 /* visor de PDF a pantalla completa dentro de la app (window.open no hace nada en el APK) */
-ACT.recAbrir=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
+ACT.recAbrir=async a=>{const r=porId('recibos',a.dataset.id);let er=null;const b=await archivoDe(r).catch(e=>{er=e;return null});if(!b)return toast(porQueSinArchivo(r,er),7000);
   cerrarPdfFull();const ov=document.createElement('div');ov.id='pdfFull';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Comprobante en pantalla completa');
   ov.innerHTML=`<div class="pfBar"><button class="cerrar" data-act="pdfCerrar" aria-label="Cerrar">✕</button><span id="pfPag">Cargando…</span><button data-act="pdfZoom" data-d="-1" aria-label="Alejar">−</button><button data-act="pdfZoom" data-d="1" aria-label="Acercar">＋</button></div><div class="pfArea" id="pfArea"><div id="pfHojas"><div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span></div></div></div>`;
   document.body.appendChild(ov);pfZoom=1;
@@ -1157,7 +1167,7 @@ function pinchPdf(area){let d0=0,z0=1;const dist=t=>Math.hypot(t[0].clientX-t[1]
   area.addEventListener('touchend',e=>{if(e.touches.length<2)d0=0},{passive:true});
   area.addEventListener('dblclick',e=>{const r=area.getBoundingClientRect();pdfEscala(pfZoom>1?1:2.5,e.clientX-r.left,e.clientY-r.top)})}
 addEventListener('hashchange',cerrarPdfFull);
-ACT.recCompartir=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
+ACT.recCompartir=async a=>{const r=porId('recibos',a.dataset.id);let er=null;const b=await archivoDe(r).catch(e=>{er=e;return null});if(!b)return toast(porQueSinArchivo(r,er),7000);
   const img=/^image\//.test(r.mime);const bb=img?await conMarca(b,r).catch(()=>b):b;const f=new File([bb],img?nombreConMarca(r):r.nombre,{type:bb.type||r.mime});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Comprobante'})}catch(e){}}else{descargar(bb,f.name);toast('Este navegador no permite compartir archivos: se descargó.')}};
 
 /* =================== ARCHIVO DE CUENTAS PAGADAS =================== */
@@ -1320,7 +1330,7 @@ function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16
    ${window.estadoAvisosApk?`<div class="card" style="box-shadow:none;border:1px solid var(--line)" id="cerrada"><b>Con la app cerrada</b><div id="cerradaEst"><span class="spin"></span></div>
     <button class="btn o sm" data-act="pushPrueba">Probar aviso con la app cerrada</button><p class="hint expl">Te manda un aviso de prueba por internet. Toca y sal de la app: debe llegar en unos segundos.</p></div>`:'<p class="hint">Con la app web, los recordatorios salen al abrirla (desde la hora elegida). En la app de Android llegan aunque esté cerrada.</p>'}</div>
   <p class="sec" id="s-nube">Nube y sin conexión</p><div class="card">
-   ${enNube()?`<b>${cola?'⏳ '+cola+' cambio(s) por subir':'✓ Todo guardado en la nube'}</b><span class="small">Última sincronización: ${CFG.ultimoSync?new Date(CFG.ultimoSync).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'aún no'}</span>
+   ${enNube()?`<b>${cola?'⏳ '+cola+' cambio(s) por subir':'✓ Todo guardado en la nube'}</b><span class="small">Última sincronización: ${CFG.ultimoSync?new Date(CFG.ultimoSync).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'aún no'}</span>${CFG.errRecibo&&vivos('recibos').some(r=>!r.driveId&&r.pid===SES.pid)?`<span class="small" style="color:var(--danger,#c0392b)">No se pudo subir un comprobante (${new Date(CFG.errRecibo.t).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'})}): ${esc(CFG.errRecibo.m)}</span>`:''}
    <p class="hint">Sin internet puedes seguir usando la app: los cambios se guardan en el celular y se suben solos cuando vuelve la conexión.</p><button class="btn o sm" data-act="syncYa">Sincronizar ahora</button><p class="hint expl">Sube tus cambios y trae los de la otra persona ya, sin esperar.</p>`
    :`<b>Solo en este celular</b><p class="hint">Tus cuentas se guardan en este celular. Para compartir con la otra persona y tener copia en la nube, conecta la nube.</p>`}
    ${verAvanzada()?`<details class="feat"><summary>Conexión avanzada</summary><p class="hint">Dirección de la nube (la entrega quien instala la app).</p><input class="in" id="nubeUrl" type="url" value="${esc(CFG.nubeUrl||'')}" placeholder="${esc(NUBE_URL0||'https://script.google.com/macros/s/…/exec')}"><button class="btn o sm" data-act="guardarNube" style="margin-top:8px">Guardar y probar</button>${SES.local&&nubeUrl()?'<p class="hint" style="margin-top:8px">Para pasar tus cuentas de este celular a la nube: cierra sesión, crea tu cuenta en la nube e importa la copia de seguridad.</p>':''}</details>`:''}</div>
@@ -1411,7 +1421,7 @@ ACT.guardarNube=async()=>{const u=$('#nubeUrl').value.trim();if(u&&!/^https:\/\/
   if(!u)return toast('Dirección borrada');try{await api('estado');toast('Conexión con la nube ✓')}catch(e){toast(errorTexto(e))}render()};
 /* Cerrar sesión: si hay cambios o comprobantes sin subir, primero los sube ("Subiendo cambios…") y cierra solo si lo logra.
    Sin internet o si falla: avisa que se perderían y deja reintentar o cerrar igual, a propósito. */
-const porSubir=()=>enNube()?Object.keys(COLA).length+vivos('recibos').filter(r=>!r.driveId&&r.pid===SES.pid).length:0;
+const porSubir=()=>enNube()?Object.keys(COLA).length+vivos('recibos').filter(r=>!r.driveId&&r.pid===SES.pid&&!r.sinArchivo&&r.errSubida!=='grande').length:0;
 async function subirTodo(){for(let i=0;i<150&&syncando;i++)await new Promise(r=>setTimeout(r,200));await sincronizar({forzar:true});return porSubir()===0}
 ACT.salir=async()=>{
   if(!(await confirmar('¿Cerrar sesión?',SES.local?'Tus datos quedan guardados en este celular. Para volver, entra con tu correo y contraseña.':'Tus datos quedan en la nube. Para volver, entra con tu correo y contraseña.','Cerrar sesión')))return;
@@ -1436,7 +1446,7 @@ ACT.salirHogar=async a=>{if(!enNube())return;const me=yo().id;const {debe,leDebe
   if(!(await confirmar('¿Salir de este hogar?',txt,'Salir del hogar',{peligro:true})))return;
   if(a){a.disabled=true;a.innerHTML='<span class="spin"></span>'}
   try{await sincronizar({forzar:true});
-    if(Object.keys(COLA).length||vivos('recibos').some(r=>!r.driveId&&r.pid===SES.pid))return toast('Primero hay que subir tus cambios y comprobantes a la nube. Revisa tu internet e intenta otra vez.',7000);
+    if(Object.keys(COLA).length||vivos('recibos').some(r=>!r.driveId&&r.pid===SES.pid&&!r.sinArchivo&&r.errSubida!=='grande'))return toast('Primero hay que subir tus cambios y comprobantes a la nube. Revisa tu internet e intenta otra vez.',7000);
     const j=await api('salirHogar',{},{timeout:120000});
     SES.token=j.token;if(j.nombre)SES.nombre=j.nombre;store.set('cc-ses',SES);
     DB=nuevoDB(j.hogar.personas);DB.hogar=j.hogar;COLA={};store.set('cc-cola',COLA);CFG.ultimoSync=0;CFG.ultimoSyncPrevio=0;saveCfg();saveDB();
