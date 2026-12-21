@@ -47,7 +47,7 @@ async function unzip(buf){
 const xmlEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const unEsc=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,d)=>String.fromCharCode(+d)).replace(/&amp;/g,'&');
 function colIdx(ref){const m=/^([A-Z]+)/.exec(ref);let n=0;for(const ch of m[1])n=n*26+ch.charCodeAt(0)-64;return n-1}
-async function readXlsx(buf){
+async function readBook(buf){
   const z=await unzip(buf);const txt=async n=>z[n]?dec.decode(await z[n].get()):'';
   const ss=[];const sx=await txt('xl/sharedStrings.xml');
   for(const m of sx.matchAll(/<si>([\s\S]*?)<\/si>/g)){let s='';for(const t of m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g))s+=t[1];ss.push(unEsc(s))}
@@ -55,15 +55,20 @@ async function readXlsx(buf){
   const st=await txt('xl/styles.xml');const dateFmt=new Set([14,15,16,17,22,27,30,36,45,46,47,50,57]);
   for(const m of st.matchAll(/<numFmt [^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g)){if(/[dmy]/i.test(m[2].replace(/\[[^\]]*\]|"[^"]*"/g,'')))dateFmt.add(+m[1])}
   const xfs=[];const cx=/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(st);if(cx)for(const m of cx[1].matchAll(/<xf [^>]*?numFmtId="(\d+)"/g))xfs.push(dateFmt.has(+m[1]));
-  /* primera hoja */
-  let sheet='xl/worksheets/sheet1.xml';
+  /* hojas en orden (las ocultas no) */
   const wb=await txt('xl/workbook.xml'),rel=await txt('xl/_rels/workbook.xml.rels');
-  const first=/<sheet [^>]*r:id="([^"]+)"/.exec(wb);
-  if(first){const r=new RegExp('<Relationship [^>]*Id="'+first[1]+'"[^>]*Target="([^"]+)"').exec(rel)||new RegExp('<Relationship [^>]*Target="([^"]+)"[^>]*Id="'+first[1]+'"').exec(rel);if(r)sheet='xl/'+r[1].replace(/^\/?xl\//,'').replace(/^\//,'')}
-  const sh=await txt(sheet);const rows=[];
-  for(const rm of sh.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)){
+  const hojas=[];
+  for(const m of wb.matchAll(/<sheet ([^>]*?)\/?>/g)){const at=m[1];if(/state="(hidden|veryHidden)"/.test(at))continue;
+    const name=unEsc((/name="([^"]*)"/.exec(at)||[])[1]||'Hoja '+(hojas.length+1));const rid=(/r:id="([^"]+)"/.exec(at)||[])[1];let path='';
+    if(rid){const r=new RegExp('<Relationship [^>]*Id="'+rid+'"[^>]*Target="([^"]+)"').exec(rel)||new RegExp('<Relationship [^>]*Target="([^"]+)"[^>]*Id="'+rid+'"').exec(rel);if(r)path='xl/'+r[1].replace(/^\/?xl\//,'').replace(/^\//,'')}
+    hojas.push({name,path})}
+  if(!hojas.length)hojas.push({name:'Hoja 1',path:'xl/worksheets/sheet1.xml'});
+  const leer=async path=>{const sh=await txt(path);const rows=[];
+  for(const rm of sh.matchAll(/<row([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)){
+    /* respeta el número de fila (r="5"): las filas vacías también cuentan, como en Excel */
+    const rn=+((/\br="(\d+)"/.exec(rm[1])||[])[1]||0);if(rn)while(rows.length<rn-1)rows.push([]);
     const row=[];
-    for(const cm of rm[1].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+    for(const cm of (rm[2]||'').matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
       const at=cm[1],body=cm[2]||'';const ref=/r="([A-Z]+\d+)"/.exec(at);const t=(/t="(\w+)"/.exec(at)||[])[1];const s=+((/s="(\d+)"/.exec(at)||[])[1]||0);
       const v=(/<v>([\s\S]*?)<\/v>/.exec(body)||[])[1];let val='';
       if(t==='s')val=ss[+v]??'';else if(t==='inlineStr'){val='';for(const x of body.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g))val+=unEsc(x[1])}
@@ -73,8 +78,12 @@ async function readXlsx(buf){
     }
     rows.push(Array.from(row,x=>x===undefined?'':x));
   }
-  return rows;
+  return rows};
+  const out=[];for(const h of hojas)out.push({name:h.name,rows:await leer(h.path)});
+  return out;
 }
+/* primera hoja (como antes) */
+async function readXlsx(buf){return(await readBook(buf))[0].rows}
 function serialToISO(n){const ms=Math.round((n-25569)*864e5);const d=new Date(ms);return d.toISOString().slice(0,10)}
 function readCsv(text){
   const first=text.split(/\r?\n/)[0]||'';const sep=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',';
@@ -90,6 +99,13 @@ async function readFile(file){
   if(name.endsWith('.csv')||file.type==='text/csv')return readCsv(await file.text());
   if(name.endsWith('.xls')&&!name.endsWith('.xlsx'))throw new Error('xls');
   return readXlsx(await file.arrayBuffer());
+}
+/* todas las hojas: [{name, rows}] (un .csv es una sola hoja) */
+async function readBookFile(file){
+  const name=(file.name||'').toLowerCase();
+  if(name.endsWith('.csv')||file.type==='text/csv')return[{name:(file.name||'CSV').replace(/\.csv$/i,''),rows:readCsv(await file.text())}];
+  if(name.endsWith('.xls')&&!name.endsWith('.xlsx'))throw new Error('xls');
+  return readBook(await file.arrayBuffer());
 }
 /* ---------- XLSX (crear) ---------- */
 function colName(i){let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
@@ -116,5 +132,5 @@ function writeXlsx(sheets){
   });
   return new Blob([zip(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-window.Excel={readFile,readXlsx,readCsv,writeXlsx,zip,unzip,crc32};
+window.Excel={readFile,readBookFile,readBook,readXlsx,readCsv,writeXlsx,zip,unzip,crc32};
 })();

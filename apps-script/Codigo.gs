@@ -1,7 +1,9 @@
 /**
  * Cuentas Claras · Cerebro en la nube (Google Apps Script)
- * Versión 2.9.0 (salir del hogar, eliminar la cuenta, unirse a otro hogar con una cuenta que ya existe,
- *                y se actualiza solo desde GitHub: ver activarAutoActualizacion)
+ * Versión 2.10.0 (la IA empareja los nombres de un Excel con las cuentas de la app, para importar pagos;
+ *                y se pone al día solo más rápido: cada 5 minutos, o al minuto si la app ya es más nueva)
+ * Desde 2.9.0: salir del hogar, eliminar la cuenta, unirse a otro hogar con una cuenta que ya existe,
+ *                y se actualiza solo desde GitHub: ver activarAutoActualizacion
  *
  * Guarda las cuentas en Google Sheets, los recibos en Google Drive
  * y llama a la IA (las llaves viven SOLO aquí, nunca en la app).
@@ -12,13 +14,13 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.9.0';
+const VERSION = '2.10.0';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
 
-/* ====================== SE ACTUALIZA SOLO (desde 2.9.0) ======================
- * Una vez al día (4 a. m.) el Cerebro mira el Codigo.gs de GitHub (repo público Jessfenix87/cuentas-claras, rama main).
+/* ====================== SE ACTUALIZA SOLO (desde 2.9.0; cada 5 minutos desde 2.10.0) ======================
+ * Cada 5 minutos (hasta 2.9.0 era una vez al día, 4 a. m.) el Cerebro mira el Codigo.gs de GitHub (repo público Jessfenix87/cuentas-claras, rama main).
  * Si trae una versión más nueva: guarda una copia de sí mismo en Drive › Respaldos, se reemplaza con el código nuevo,
  * crea una versión y la pone en la implementación que ya existe (la misma dirección; nunca una implementación nueva).
  * Usa la API de Google Apps Script con tu propia cuenta (ScriptApp.getOAuthToken): no guarda contraseñas ni llaves.
@@ -34,8 +36,48 @@ function activarAutoActualizacion() {
   ScriptApp.newTrigger('actualizarSolo').timeBased().everyDays(1).atHour(4).inTimezone('America/Bogota').create();
   Logger.log('Listo: el Cerebro ' + VERSION + ' se revisa solo cada día a las 4 a. m. ' + r);
 }
-function actualizarSolo() { revisarActualizacion({}); }
-/* para no esperar al día siguiente: ejecútala desde el editor */
+/* desde 2.10.0: revisa cada CADA_MIN minutos (antes una vez al día) y la app puede pedir una revisión (ver pedirRevision).
+   La primera vez que corre esta versión cambia el activador diario por el nuevo; no pide permisos nuevos.
+   Cada revisión es liviana: le pregunta a GitHub con la "huella" (ETag) de la última vez y, si no cambió, termina ahí
+   (unos 0,2 s). GitHub guarda sus archivos en caché hasta 5 minutos, así que revisar más seguido no lo haría más rápido. */
+const CADA_MIN = 5; // Apps Script acepta 1, 5, 10, 15 o 30
+function actualizarSolo() {
+  try { asegurarFrecuencia(); } catch (e) { console.warn('Activador: ' + (e.message || e)); }
+  const pid = PROP.getProperty('AUTO_PEDIDO_ID');
+  if (pid) { ScriptApp.getProjectTriggers().filter(t => t.getUniqueId() === pid).forEach(t => ScriptApp.deleteTrigger(t)); PROP.deleteProperty('AUTO_PEDIDO_ID'); }
+  const r = revisarActualizacion({});
+  /* una versión de la app se da por revisada solo si ya pasaron 6 minutos desde que la pidió (la caché de GitHub ya venció) */
+  const app = PROP.getProperty('AUTO_PEDIDO_APP');
+  if (app) { if (Date.now() - (+PROP.getProperty('AUTO_PRIMER_' + app) || Date.now()) > 6 * 60e3) PROP.setProperty('AUTO_VISTO_APP', app); PROP.deleteProperty('AUTO_PEDIDO_APP'); }
+  return r;
+}
+function asegurarFrecuencia() {
+  if (PROP.getProperty('AUTO_CADA') === String(CADA_MIN)) return;
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'actualizarSolo' && t.getUniqueId() !== PROP.getProperty('AUTO_PEDIDO_ID')).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('actualizarSolo').timeBased().everyMinutes(CADA_MIN).create();
+  PROP.setProperty('AUTO_CADA', String(CADA_MIN));
+}
+/* La app manda su versión en cada pedido. Si es más nueva que este Cerebro (o aún no revisa cada hora),
+   se programa una revisión para dentro de 1 minuto. Como mucho una cada 10 minutos, y una sola vez por versión de la app.
+   Nunca hace fallar el pedido de la app. */
+function pedirRevision(q) {
+  try {
+    if (!PROP.getProperty('AUTO_ESTADO')) return; // la auto-actualización nunca se activó en este Cerebro
+    const vApp = String(q.version || '');
+    const appNueva = /^\d+\.\d+\.\d+$/.test(vApp) && masNueva(vApp, VERSION) && PROP.getProperty('AUTO_VISTO_APP') !== vApp;
+    if (!appNueva && PROP.getProperty('AUTO_CADA') === String(CADA_MIN)) return;
+    const cache = CacheService.getScriptCache(); if (cache.get('auto-pedido')) return; cache.put('auto-pedido', '1', 600);
+    const viejo = PROP.getProperty('AUTO_PEDIDO_ID');
+    if (viejo) { // uno ya programado: se espera, salvo que lleve más de 15 minutos sin correr
+      if (Date.now() - (+PROP.getProperty('AUTO_PEDIDO_EN') || 0) < 15 * 60e3) return;
+      ScriptApp.getProjectTriggers().filter(x => x.getUniqueId() === viejo).forEach(x => ScriptApp.deleteTrigger(x));
+    }
+    const t = ScriptApp.newTrigger('actualizarSolo').timeBased().after(60 * 1000).create();
+    PROP.setProperties({ AUTO_PEDIDO_ID: t.getUniqueId(), AUTO_PEDIDO_EN: String(Date.now()), AUTO_PEDIDO_APP: appNueva ? vApp : '' });
+    if (appNueva && !PROP.getProperty('AUTO_PRIMER_' + vApp)) PROP.setProperty('AUTO_PRIMER_' + vApp, String(Date.now()));
+  } catch (e) { console.warn('pedirRevision: ' + (e.message || e)); }
+}
+/* para no esperar: ejecútala desde el editor */
 function actualizarYa() { Logger.log(revisarActualizacion({})); }
 function apiScript(metodo, ruta, cuerpo) {
   const r = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + ruta, {
@@ -69,15 +111,26 @@ function implementacionApp() {
 function revisarActualizacion({ soloProbar }) {
   const anotar = t => { PROP.setProperty('AUTO_ESTADO', new Date().toISOString() + ' · ' + t); return t; };
   try {
-    const nuevo = bajarDeGitHub('Codigo.gs'), vNueva = versionDe(nuevo);
+    let nuevo, etag = '';
+    if (soloProbar) nuevo = bajarDeGitHub('Codigo.gs');
+    else { // liviana: si GitHub dice que no cambió desde la última vez (304), no hay nada que hacer
+      const r = UrlFetchApp.fetch(REPO_RAW + 'Codigo.gs', { muteHttpExceptions: true, headers: PROP.getProperty('AUTO_ETAG') ? { 'If-None-Match': PROP.getProperty('AUTO_ETAG') } : {} });
+      if (r.getResponseCode() === 304) return 'Al día (' + VERSION + '), sin cambios en GitHub.';
+      if (r.getResponseCode() !== 200) throw new Error('GitHub respondió ' + r.getResponseCode() + ' al pedir Codigo.gs');
+      nuevo = r.getContentText(); etag = String(r.getHeaders()['ETag'] || r.getHeaders()['Etag'] || r.getHeaders()['etag'] || '');
+    }
+    const vNueva = versionDe(nuevo);
+    /* la huella se guarda solo cuando la revisión termina sin error (si falla, la próxima vuelve a bajar el archivo) */
+    const listo = t => { if (etag) PROP.setProperty('AUTO_ETAG', etag); return anotar(t); };
     if (!vNueva || nuevo.indexOf('function doPost') < 0 || nuevo.indexOf('function revisarActualizacion') < 0) return anotar('El Codigo.gs de GitHub no parece el Cerebro: no hice nada.');
+    if (!soloProbar && !masNueva(vNueva, VERSION)) return listo('Al día (' + VERSION + ').'); // si no hay nada nuevo, ni toca la API
     const actual = apiScript('get', '/content'), impl = implementacionApp(); // también prueba que la API y los permisos funcionan
     if (soloProbar) return anotar('Prueba bien: la API responde, la implementación de la app es la ' + impl.deploymentId.slice(0, 12) + '… (versión ' + impl.deploymentConfig.versionNumber + ') y GitHub tiene la ' + vNueva + '.');
     if (!masNueva(vNueva, VERSION)) return anotar('Al día (' + VERSION + ').');
-    if (PROP.getProperty('AUTO_PAUSA') === vNueva) return anotar('La ' + vNueva + ' se deshizo con volverVersionAnterior: no la vuelvo a instalar sola.');
+    if (PROP.getProperty('AUTO_PAUSA') === vNueva) return listo('La ' + vNueva + ' se deshizo con volverVersionAnterior: no la vuelvo a instalar sola.');
     const manifiesto = JSON.parse(bajarDeGitHub('appsscript.json'));
     const manActual = JSON.parse((actual.files.filter(f => f.type === 'JSON' && f.name === 'appsscript')[0] || {}).source || '{}');
-    if (ordenScopes(manifiesto) !== ordenScopes(manActual)) return anotar('La ' + vNueva + ' pide permisos nuevos: hay que pegarla a mano esta vez (ver la guía).');
+    if (ordenScopes(manifiesto) !== ordenScopes(manActual)) return listo('La ' + vNueva + ' pide permisos nuevos: hay que pegarla a mano esta vez (ver la guía).');
     // copia de seguridad de todo el proyecto antes de cambiar nada
     const copia = DriveApp.getFolderById(PROP.getProperty('RESPALDOS_ID')).createFile('Cerebro ' + VERSION + ' (respaldo antes de ' + vNueva + ', automático).json', JSON.stringify(actual.files), 'application/json');
     let reemplazado = false;
@@ -91,7 +144,7 @@ function revisarActualizacion({ soloProbar }) {
     const ver = apiScript('post', '/versions', { description: vNueva + ' (automática)' });
     PROP.setProperties({ AUTO_ANTES_VERSION: String(impl.deploymentConfig.versionNumber), AUTO_ANTES_COPIA: copia.getId(), AUTO_ANTES_NOMBRE: VERSION, AUTO_NUEVA: vNueva });
     apiScript('put', '/deployments/' + impl.deploymentId, { deploymentConfig: { scriptId: ScriptApp.getScriptId(), versionNumber: ver.versionNumber, manifestFileName: 'appsscript', description: vNueva } });
-    return anotar('Actualizado de ' + VERSION + ' a ' + vNueva + ' (versión ' + ver.versionNumber + '). Copia: ' + copia.getName());
+    return listo('Actualizado de ' + VERSION + ' a ' + vNueva + ' (versión ' + ver.versionNumber + '). Copia: ' + copia.getName());
   } catch (e) { return anotar('Error: ' + (e.message || e)); }
 }
 /* deshace la última actualización automática: devuelve el código y la implementación a como estaban */
@@ -181,6 +234,7 @@ function doPost(e) {
     const q = JSON.parse(e.postData.contents);
     const fn = ACCIONES[q.accion];
     if (!fn) throw fallo('accion');
+    if (q.accion === 'sync' || q.accion === 'estado') pedirRevision(q);
     return salida(Object.assign({ ok: true }, fn(q) || {}));
   } catch (err) {
     return salida({ ok: false, error: err.codigo || 'error', detalle: err.codigo ? err.detalle : String(err.message || err), codigo: err.codigo === 'sesion' ? 'sesion' : undefined });
@@ -606,6 +660,25 @@ const PROMPTS = {
       '. Responde SOLO un objeto JSON que diga en qué índice de columna está cada dato, o -1 si no está: ' +
       '{"nombre":, "categoria":, "valor":, "corte":, "limite":, "compartida":, "parte":, "link":, "periodo":, "quincena":, "repite":, "nota":}. ' +
       '"limite" es la fecha límite de pago; "corte" la fecha de corte; "parte" cómo se divide entre dos personas; "periodo" si es mensual o quincenal. No inventes.';
+  },
+  /* 2.10.0: hoja de pagos con un pago por fila y títulos que la app no reconoce: en qué columna está cada dato */
+  columnasPagos: function (q) {
+    return 'Tengo una tabla de pagos ya hechos (una fila por pago). Encabezados (con su índice desde 0): ' +
+      JSON.stringify((q.encabezados || []).slice(0, 40).map((h, i) => i + ': ' + String(h).slice(0, 40))) + '. Primeras filas: ' + JSON.stringify((q.muestra || []).slice(0, 5)) +
+      '. Responde SOLO un objeto JSON que diga en qué índice de columna está cada dato, o -1 si no está: ' +
+      '{"cuenta":, "valor":, "fecha":, "quien":}. "cuenta" es el nombre de la cuenta, servicio o concepto pagado; "valor" lo que se pagó; ' +
+      '"fecha" la fecha en que se pagó (no la fecha límite ni la de corte); "quien" la persona que pagó. No inventes.';
+  },
+  /* 2.10.0: para importar pagos desde Excel, une cada nombre del Excel con una cuenta de la app */
+  emparejar: function (q) {
+    const filas = (q.filas || []).slice(0, 60).map(s => String(s).slice(0, 60));
+    const cuentas = (q.cuentas || []).slice(0, 120).map(s => String(s).slice(0, 60));
+    return 'Empareja nombres de cuentas por pagar de un Excel con las cuentas de una app (en Colombia). ' +
+      'Filas del Excel (índice desde 0): ' + JSON.stringify(filas.map((h, i) => i + ': ' + h)) + '. ' +
+      'Cuentas de la app (índice desde 0): ' + JSON.stringify(cuentas.map((h, i) => i + ': ' + h)) + '. ' +
+      'Para cada fila del Excel di el índice de la cuenta de la app que es la misma (mismo servicio, banco o empresa; ' +
+      'ej. "AV Villas - Tarjeta" y "Tarjeta AV Villas"), o -1 si ninguna lo es. No uses la misma cuenta para dos filas. ' +
+      'Responde SOLO un objeto JSON con una llave por fila: {"0": índice, "1": índice, ...}. Si dudas, -1.';
   }
 };
 
@@ -618,7 +691,7 @@ function ia(q) {
   const hoyK = 'ia:' + u.hogar + ':' + Utilities.formatDate(new Date(), 'America/Bogota', 'yyyyMMdd');
   const usados = +(PROP.getProperty(hoyK) || 0); if (usados >= IA_POR_DIA) throw fallo('ia-cupo');
   PROP.setProperty(hoyK, String(usados + 1));
-  const prompt = q.tarea === 'recibo' ? PROMPTS.recibo : q.tarea === 'columnas' ? PROMPTS.columnas(q) : null;
+  const prompt = q.tarea === 'recibo' ? PROMPTS.recibo : q.tarea === 'columnas' ? PROMPTS.columnas(q) : q.tarea === 'emparejar' ? PROMPTS.emparejar(q) : q.tarea === 'columnasPagos' ? PROMPTS.columnasPagos(q) : null;
   if (!prompt) throw fallo('tarea');
   const archivo = q.tarea === 'recibo' ? { mime: String(q.mime || 'image/jpeg'), b64: q.b64 } : null;
   if (archivo && !archivo.b64) throw fallo('archivo');
