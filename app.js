@@ -951,7 +951,9 @@ ACT.iaRecibo=async()=>{
   if(!enNube())return toast('La IA necesita que la app esté conectada a la nube.');
   const f=await elegirComprobante();if(!f)return;if(f.size>15e6)return toast('El archivo es muy grande (máx. 15 MB).');
   const b=$('#iaBtn');if(b){b.disabled=true;b.innerHTML='<span class="spin"></span> Leyendo el recibo…'}
-  try{const pf=await paraIA(f);const j=await api('ia',{tarea:'recibo',mime:pf.type,b64:await blobToB64(pf)},{timeout:90000});const d=j.datos||{};
+  try{const pf=await paraIA(f);const mime=await tipoReal(pf);
+    if(!/^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/.test(mime)){toast('La IA solo lee fotos (JPG, PNG, WebP, HEIC) o PDF, y este archivo no es ninguno de esos'+(mime?' ('+mime+')':'')+'. Llena la cuenta a mano.',7000);render();return}
+    const j=await api('ia',{tarea:'recibo',mime,b64:await blobToB64(pf)},{timeout:90000});const d=j.datos||{};
     if(d.nombre)F.nombre=String(d.nombre).slice(0,60);if(d.valor)F.valor=String(money(d.valor));
     const fc=fechaDe(d.fechaCorte),fl=fechaDe(d.pagarHasta);if(fc)F.corte=fc;if(fl)F.limite=fl;
     if(d.categoria&&CATS.includes(d.categoria))F.categoria=d.categoria;if(d.paginaPago&&/^https?:\/\//.test(d.paginaPago))F.link=d.paginaPago;
@@ -962,9 +964,16 @@ function iaError(e){const m=e&&e.message;
   if(m==='ia-sin-llave')return'La IA aún no tiene llave en el Cerebro. Llena la cuenta a mano; en Menú › Inteligencia artificial › Probar la IA ves qué falta.';
   if(m==='ia-cupo')return'Ya se usaron los 60 pedidos de IA de hoy. Mañana vuelve; por ahora llénala a mano.';
   if(m==='ia-pdf')return'Para leer un PDF la IA necesita la llave de Gemini. Prueba con una foto del recibo.';
-  if(m==='ia-falla')return'La IA no respondió'+(e.detalle?' ('+e.detalle+')':'')+'. Intenta en un minuto o llénala a mano.';
+  if(m==='ia-falla'){const d=e.detalle||'';if(/no pudo leer el archivo/.test(d))return'La IA no pudo leer este archivo ('+d.replace(/^Gemini:\s*/,'')+'). Prueba con una foto del recibo o llénala a mano.';
+    if(/cupo agotado/.test(d))return'Gemini se quedó sin cupo por ahora. Intenta en unos minutos o llénala a mano.';
+    if(/en pausa/.test(d))return'Gemini tuvo un error hace un momento y está en pausa. Intenta en un minuto.';
+    return'La IA no respondió'+(d?' ('+d+')':'')+'. Intenta en un minuto o llénala a mano.'}
   if(m==='ia-agotada'||m==='tarea'||m==='accion')return'La IA no respondió. Puede que el Cerebro esté desactualizado o sin llave: revisa Menú › Inteligencia artificial › Probar la IA.';
   return errorTexto(e)}
+/* el tipo real del archivo por sus primeros bytes (hay celulares que entregan el PDF sin tipo) */
+async function tipoReal(f){try{const pz=f.slice(0,12);const h=new Uint8Array(await(pz.arrayBuffer?pz.arrayBuffer():new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsArrayBuffer(pz)})));const s=String.fromCharCode.apply(null,h);
+  if(s.indexOf('%PDF')===0)return'application/pdf';if(h[0]===0xFF&&h[1]===0xD8)return'image/jpeg';if(s.indexOf('\x89PNG')===0)return'image/png';
+  if(s.indexOf('RIFF')===0&&s.slice(8,12)==='WEBP')return'image/webp';if(s.slice(4,8)==='ftyp'&&/hei[cfsx]|mif1|msf1/.test(s.slice(8,12)))return'image/heic'}catch(e){}return f.type||''}
 /* la foto va más liviana a la IA (máx. 2000 px): sube más rápido y no se pasa del límite. Los PDF van tal cual. */
 async function paraIA(f){if(!/^image\//.test(f.type||'')||(f.size<1.5e6))return f;
   try{const bmp=await createImageBitmap(f);const k=Math.min(1,2000/Math.max(bmp.width,bmp.height));const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);
@@ -1330,7 +1339,7 @@ function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16
    ${window.estadoAvisosApk?`<div class="card" style="box-shadow:none;border:1px solid var(--line)" id="cerrada"><b>Con la app cerrada</b><div id="cerradaEst"><span class="spin"></span></div>
     <button class="btn o sm" data-act="pushPrueba">Probar aviso con la app cerrada</button><p class="hint expl">Te manda un aviso de prueba por internet. Toca y sal de la app: debe llegar en unos segundos.</p></div>`:'<p class="hint">Con la app web, los recordatorios salen al abrirla (desde la hora elegida). En la app de Android llegan aunque esté cerrada.</p>'}</div>
   <p class="sec" id="s-nube">Nube y sin conexión</p><div class="card">
-   ${enNube()?`<b>${cola?'⏳ '+cola+' cambio(s) por subir':'✓ Todo guardado en la nube'}</b><span class="small">Última sincronización: ${CFG.ultimoSync?new Date(CFG.ultimoSync).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'aún no'}</span>${CFG.errRecibo&&vivos('recibos').some(r=>!r.driveId&&r.pid===SES.pid)?`<span class="small" style="color:var(--danger,#c0392b)">No se pudo subir un comprobante (${new Date(CFG.errRecibo.t).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'})}): ${esc(CFG.errRecibo.m)}</span>`:''}
+   ${enNube()?`<b>${cola?'⏳ '+cola+' cambio(s) por subir':'✓ Todo guardado en la nube'}</b><span class="small">Última sincronización: ${CFG.ultimoSync?new Date(CFG.ultimoSync).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'aún no'}</span>${CFG.errRecibo&&vivos('recibos').some(r=>!r.driveId&&r.pid===SES.pid)?`<span class="small" style="color:var(--danger,#c0392b)">No se pudo subir un comprobante (${new Date(CFG.errRecibo.t).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'})}): ${esc(CFG.errRecibo.m)}</span>`:''}<button class="lnk" style="align-self:flex-start;min-height:32px" data-act="verCerebro">Ver estado del Cerebro</button>
    <p class="hint">Sin internet puedes seguir usando la app: los cambios se guardan en el celular y se suben solos cuando vuelve la conexión.</p><button class="btn o sm" data-act="syncYa">Sincronizar ahora</button><p class="hint expl">Sube tus cambios y trae los de la otra persona ya, sin esperar.</p>`
    :`<b>Solo en este celular</b><p class="hint">Tus cuentas se guardan en este celular. Para compartir con la otra persona y tener copia en la nube, conecta la nube.</p>`}
    ${verAvanzada()?`<details class="feat"><summary>Conexión avanzada</summary><p class="hint">Dirección de la nube (la entrega quien instala la app).</p><input class="in" id="nubeUrl" type="url" value="${esc(CFG.nubeUrl||'')}" placeholder="${esc(NUBE_URL0||'https://script.google.com/macros/s/…/exec')}"><button class="btn o sm" data-act="guardarNube" style="margin-top:8px">Guardar y probar</button>${SES.local&&nubeUrl()?'<p class="hint" style="margin-top:8px">Para pasar tus cuentas de este celular a la nube: cierra sesión, crea tu cuenta en la nube e importa la copia de seguridad.</p>':''}</details>`:''}</div>
@@ -1366,6 +1375,13 @@ async function pintarCerrada(){const el=$('#cerradaEst');if(!el||!window.estadoA
   if(e.push&&e.cerebro!==true&&!CEREBRO.revisando&&Date.now()-CEREBRO.t>60e3)revisarCerebro()}
 /* pregunta al Cerebro su versión y vuelve a registrar el celular, para que el ✓/✗ sea de ahora y no de hace horas */
 const CEREBRO={v:'',t:0,revisando:false};
+/* Menú › Nube › Ver estado del Cerebro: qué versión tiene y qué dijo su última revisión automática (sirve para saber si se está actualizando) */
+ACT.verCerebro=async a=>{if(!enNube())return toast('Este celular no está conectado a la nube.');a.disabled=true;
+  try{const j=await api('estado',{},{timeout:20000});const au=String(j.auto||'');const m=/^(\S+)\s*·\s*([\s\S]*)$/.exec(au);
+    hoja(`<h3>Estado del Cerebro</h3><div class="line"><span>Versión</span><b>${esc(j.version||'?')}</b></div>
+      <p class="hint" style="font-size:.9rem"><b>Última revisión automática:</b> ${au?esc((m?new Date(m[1]).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'})+' · ':'')+(m?m[2]:au)):'la auto-actualización no está activada en este Cerebro.'}</p>
+      <button class="btn o" data-act="cerrarHoja">Cerrar</button>`)}
+  catch(e){toast('No se pudo preguntar al Cerebro: '+errorTexto(e),6000)}finally{a.disabled=false}};
 const vMenor=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let k=0;k<3;k++){if((x[k]||0)!==(y[k]||0))return (x[k]||0)<(y[k]||0)}return false};
 async function revisarCerebro(){if(CEREBRO.revisando)return;CEREBRO.revisando=true;CEREBRO.t=Date.now();
   try{const j=await api('estado',{},{timeout:20000});CEREBRO.v=j.version||''}catch(e){}

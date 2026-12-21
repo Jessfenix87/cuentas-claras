@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 23 · 21/12/2026 (Cerebro 2.10.2)
+- **La IA lee las facturas en PDF aunque el celular no diga qué tipo de archivo es.** Algunos celulares entregan el PDF sin tipo y la app lo mandaba como foto; Gemini lo rechazaba y salía "La IA no respondió". Ahora la app y el Cerebro miran los primeros bytes del archivo para saber si es PDF, JPG, PNG, WebP o HEIC. Si no es ninguno, la app lo dice antes de gastar un pedido de IA.
+- **El error dice la causa real:** "no pudo leer este archivo (y el motivo que da Gemini)", "Gemini se quedó sin cupo", "Gemini está fallando ahora" o "en pausa por un error reciente". Un archivo que Gemini no pudo leer ya no deja la IA en pausa para los siguientes (antes la pausaba un minuto, aunque "Probar la IA" dijera que funciona).
+- **Menú › Nube › Ver estado del Cerebro:** muestra qué versión tiene el Cerebro y qué dijo su última revisión automática (si se actualizó o por qué no). Sirve para saber por qué no suben los comprobantes.
+- El Cerebro sube a 2.10.2 y se actualiza solo desde GitHub en unos minutos; no hay que pegar nada.
+
 ## 2.10.0 arreglo 22 · 21/12/2026
 - **La nota se ve con sus párrafos.** Lo que escribes en Notas con saltos de línea (por ejemplo, "• Número de contrato…" en un renglón y "• Se puede pagar…" en otro) ahora se ve igual en el detalle de la cuenta y en el Archivo, en vez de todo seguido en un solo renglón. El texto se muestra tal cual, sin formato raro. El Cerebro sigue igual.
 
