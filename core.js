@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=17,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=18,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -124,7 +124,8 @@ function calc(c){
   const pagos=ps.filter(p=>p.tipo!=='devolucion');
   const ap={};personas().forEach(p=>ap[p.id]=0);pagos.forEach(p=>ap[p.pid]=r2((ap[p.pid]||0)+(+p.valor||0)));
   const total=r2(pagos.reduce((t,p)=>t+(+p.valor||0),0));
-  const completo=pagos.some(p=>p.tipo==='medias'||p.tipo==='completo')||total>=r2(c.valor)-0.005;
+  /* pagada si se pagó completo, o si lo pagado no se queda corto ni en un peso (centavos de diferencia no la vuelven vencida) */
+  const completo=pagos.some(p=>p.tipo==='medias'||p.tipo==='completo')||total>=r2(c.valor)-0.005||(total>0&&r2(c.valor-total)<1);
   const falta={};personas().forEach(p=>falta[p.id]=completo?0:r2(Math.max(0,parte(c,p.id)-(ap[p.id]||0))));
   /* deudas de pagos "completo a medias", menos lo que ya se devolvió */
   const deudas=[];
@@ -134,7 +135,7 @@ function calc(c){
   const hoy=hoyISO();let k;
   if(completo)k='pagado';else if(c.limite&&c.limite<hoy)k='vencida';else if(c.limite&&dias(hoy,c.limite)<=ACERCA_DIAS)k='acerca';else k='pendiente';
   const ult=pagos.map(p=>p.fecha).sort().pop();
-  return{pagos:ps,ap,total,completo,falta,deudas,k,ult,resta:r2(Math.max(0,c.valor-total))}}
+  return{pagos:ps,ap,total,completo,falta,deudas,k,ult,resta:completo?0:r2(Math.max(0,c.valor-total))}}
 /* cuánto lleva vencida una cuenta: desde la cuota más vieja sin pagar de esa misma cuenta (si se repite, cuenta todas sus cuotas) */
 function llevaTexto(desde){const a=pISO(desde),b=pISO(hoyISO());let m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();if(b.getDate()<a.getDate())m--;
   if(m>=12){const y=Math.floor(m/12),r=m%12;return(y===1?'1 año':y+' años')+(r?' y '+(r===1?'1 mes':r+' meses'):'')}

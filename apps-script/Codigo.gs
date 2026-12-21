@@ -14,7 +14,7 @@
  * Llaves: Configuración del proyecto → Propiedades del script (ver la guía).
  */
 
-const VERSION = '2.10.0';
+const VERSION = '2.10.1';
 const PROP = PropertiesService.getScriptProperties();
 const COLECCIONES = ['cuentas', 'pagos', 'recibos', 'avisos'];
 const IA_POR_DIA = 60; // usos de IA por hogar al día (protege los cupos gratis)
@@ -649,7 +649,7 @@ function respaldoNocturno() {
 const PROMPTS = {
   recibo: 'Lee este recibo o factura colombiana y responde SOLO un objeto JSON con estas llaves: ' +
     '"nombre" (servicio o empresa en pocas palabras, ej. "Energía", "Internet Claro"), "empresa", ' +
-    '"valor" (número entero en pesos, el total a pagar, sin puntos ni signos), ' +
+    '"valor" (número en pesos, el total a pagar, sin puntos de miles ni signos; si el total trae centavos, inclúyelos con punto decimal, ej. 81453.62), ' +
     '"fechaCorte" (AAAA-MM-DD o null), "pagarHasta" (fecha límite de pago AAAA-MM-DD o null), ' +
     '"referencia" (número de referencia o contrato, o null), ' +
     '"categoria" (una de: Hogar, Servicios, Créditos, Celular, Otros), "paginaPago" (URL de pago si aparece, o null). ' +

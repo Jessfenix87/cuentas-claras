@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 18 · 21/12/2026 (Cerebro 2.10.1)
+- **Una cuota pagada no se vuelve a abrir por centavos.** Si lo pagado se queda corto en menos de $ 1 (por ejemplo, pagaste $ 81.453 y la cuota ahora dice $ 81.453,62), sigue saliendo como Pagada, sin "Faltan $ 0,62". La cuota de diciembre de Nequi vuelve a Pagado sola al actualizar.
+- **Cambiar el valor de una cuota ya pagada pregunta primero** cuando la diferencia es de $ 1 o más: "Solo las cuotas siguientes" (esa cuota queda como se pagó y el valor nuevo va a las que siguen), "También esta" (queda faltando la diferencia) o Cancelar.
+- **Centavos automáticos al leer un recibo.** El Cerebro le pide a Gemini el total con centavos cuando el recibo los trae. Al registrar un pago, el valor sugerido ya trae los centavos exactos de lo que falta.
+- El Cerebro sube a 2.10.1 (solo cambia esa instrucción a Gemini) y se actualiza solo desde GitHub en unos minutos; no hay que pegar nada.
+
 ## 2.10.0 arreglo 17 · 21/12/2026
 - **Valores con centavos.** En el valor de una cuenta, un pago, la parte fija, el crédito o el seguro puedes poner centavos después de una coma: "$ 54.876,33" (punto de miles, coma de decimales). Si el teclado del celular trae punto en vez de coma, el punto al final se vuelve coma. Los centavos son opcionales: $ 54.876 se ve y se guarda igual que antes. El teclado de esos campos ahora trae la tecla de decimales.
 - Lo pegado se entiende en los dos formatos: "54.876,33" y "54,876.33".
