@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 25 · 21/12/2026
+- **Ya no sale la cuota del mes siguiente "Pendiente" cuando la anterior quedó vencida.** Si la cuota siguiente se creó mientras la anterior estaba pagada y después ese pago se anuló (ej.: Gas, enero se creó con un pago de diciembre que luego se eliminó), la app la quita sola (solo si no tiene pagos). Cuando pagues la anterior, vuelve sola con el valor y la división al día.
+- **El comprobante de otra persona se busca en la nube aunque su celular aún no haya avisado que lo subió.** Antes salía "aún no se sube" hasta que ese celular sincronizara; ahora tu app lo pide al Cerebro directamente. Y quien sube un comprobante avisa enseguida a los demás. El Cerebro sigue igual.
+
 ## 2.10.0 arreglo 24 · 21/12/2026
 - **"¿Debes facturas anteriores?" también cuando la cuota que editas ya está pagada.** Antes, si la cuota (ej.: la de 29 dic) ya tenía su pago completo, Editar no mostraba la pregunta y no había forma de agregar la factura vencida de antes (ej.: la de 26 nov). Ahora sale, con "Otra fecha" incluida: se crea la cuota de 26 nov vencida, aparte, y la de diciembre queda pagada como estaba, con sus pagos.
 - El aviso al guardar dice "se agregó 1 cuota vencida". El Cerebro sigue igual.
