@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 7 · 21/12/2026
+- **"¿Desde cuándo la debes?" también al editar.** Si abres Editar en una cuenta vencida (también las que entraron por Importar), aparece la misma pregunta. Al guardar se crean las cuotas de esos meses que falten (las que ya estén en la app no se repiten) y se ve cuántas debes y cuánto suman.
+- Si es compartida, los demás reciben un aviso: "marcó la cuenta como vencida desde…", con el total.
+- Solo cambia la app; el Cerebro sigue igual.
+
 ## 2.10.0 arreglo 6 · 21/12/2026
 - **Cuánto lleva vencida.** Toda cuenta vencida dice cuánto tiempo lleva así, contando desde la cuota más vieja sin pagar: "lleva 16 días vencida", "lleva 2 meses vencida". Si debes varias cuotas de la misma cuenta, también cuántas y cuánto suman.
 - Sale en la lista de Inicio, en Próximos a vencer, en el detalle de la cuenta (con tu parte si es compartida) y en el recordatorio del celular.
