@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 19 · 21/12/2026
+- **"¿Debes facturas anteriores?" aunque la cuota actual no haya vencido.** En Nueva cuenta y Editar, si la cuenta se repite y "Pagar hasta" todavía no llega (ej.: 25 dic), sale la pregunta "¿Debes facturas anteriores a la de 25 dic?" con No / 1 · 25 nov / 2 · desde 25 oct / 3 y "Más atrás". Crea esas cuotas como vencidas, una por mes (o quincena), con el mismo valor; la actual sigue pendiente.
+- Funciona igual que "¿Desde cuándo la debes?": muestra cuántas debes y el total, no repite las que ya están, al editar marca lo que ya hay, y si eliges menos, quita (con confirmación) las de antes que no tienen pagos. Solo sale si la cuota anterior ya venció. El Cerebro sigue igual.
+
 ## 2.10.0 arreglo 18 · 21/12/2026 (Cerebro 2.10.1)
 - **Una cuota pagada no se vuelve a abrir por centavos.** Si lo pagado se queda corto en menos de $ 1 (por ejemplo, pagaste $ 81.453 y la cuota ahora dice $ 81.453,62), sigue saliendo como Pagada, sin "Faltan $ 0,62". La cuota de diciembre de Nequi vuelve a Pagado sola al actualizar.
 - **Cambiar el valor de una cuota ya pagada pregunta primero** cuando la diferencia es de $ 1 o más: "Solo las cuotas siguientes" (esa cuota queda como se pagó y el valor nuevo va a las que siguen), "También esta" (queda faltando la diferencia) o Cancelar.
