@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=35,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=36,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Al día, vence pronto" (antes "Se acerca") = faltan 5 días o menos para la fecha límite */
@@ -236,13 +236,15 @@ function quitarAdelantadas(){if(!DB)return 0;const hoy=hoyISO(),hoyM=ymHoy(),ser
       const adel=prev&&r!=='no'&&!prev.fin&&!calc(prev).completo&&(r==='mes'?ym(prev.limite)>=hoyM:prev.limite>=hoy)&&!vivos('pagos').some(p=>p.cuentaId===c.id)&&(DB.pagos||[]).some(p=>p.cuentaId===prev.id&&p.borrado);
       if(adel){c.borrado=true;c.limpiada=true;c.adelantada=true;guardar('cuentas',c,{silencio:true});n++;continue}prev=c}});
   return n}
-/* una sola vez (arreglo 35): las cuotas compartidas SIN pagos que tenían "La paga una persona" (heredado de la cuota anterior)
+/* una sola vez (arreglos 35 y 36): las cuotas compartidas que tenían "La paga una persona" (heredado de la cuota anterior)
    pasan a mitad y mitad; las pagadas se quedan como están. Solo toca cuotas guardadas antes del corte, así no deshace
    una elección que alguien haga después a propósito, aunque otro celular corra esto más tarde */
-let CORTE_UNA=Date.parse('2026-12-21T18:15:00Z');
+let CORTE_UNA=Date.parse('2026-12-21T18:45:00Z');
+/* arreglo 36: también las cuotas YA PAGADAS pasan a mitad y mitad. El pago no se toca: sigue siendo de quien lo hizo
+   y cuenta como que lo asumió todo (solo "Pago completo a medias" crea deudas), así que no aparece ninguna deuda nueva */
 function unaAMitad(){if(!DB)return 0;let n=0;
   vivos('cuentas').forEach(c=>{if(!c.compartida||!c.division||c.division.tipo!=='una'||(c.mod||0)>=CORTE_UNA)return;
-    if(vivos('pagos').some(p=>p.cuentaId===c.id))return;c.division={tipo:'mitad'};guardar('cuentas',c,{silencio:true});n++});
+    c.division={tipo:'mitad'};guardar('cuentas',c,{silencio:true});n++});
   return n}
 function asegurarRecurrentes(){
   if(!DB)return;const lh=limpiarHuerfanas()+quitarAdelantadas()+unaAMitad();if(lh)programarSync();const hoy=hoyISO(),hoyM=ymHoy();const series={};
