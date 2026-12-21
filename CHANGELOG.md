@@ -6,6 +6,14 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 26 · 21/12/2026
+- **Se quitó "Mover a otra cuota" del historial de pagos.** Ya no hace falta: si un pago quedó en la cuota equivocada, se anula y se registra en la correcta, y la app ordena las cuotas sola (arreglo 25). "Anular este pago" sigue igual.
+- **Comprobantes: el "desliza para eliminar" ahora se nota.** Cada comprobante tiene un borde rojo a la izquierda y una etiqueta roja "⬅ Desliza para eliminar 🗑" con la flecha moviéndose.
+- **Botón azul "📎 Agregar comprobante" en Recibos adjuntos.** Agrega uno más, nunca quita ni reemplaza los que ya están. Va al pago más reciente de esa cuota que aún no tenga comprobante (si todos tienen, al más reciente). En el Historial, un pago que ya tiene comprobante ahora dice "📎 Agregar otro comprobante".
+- **"🔍 Vista previa" en el comprobante.** Abre una ventana encima del visor con el comprobante completo, a lo ancho de la pantalla. Tocarlo lo pasa a tamaño real (y otra vez lo vuelve a ajustar); se puede pellizcar para zoom. Se cierra con "✕ Cerrar" o con el botón atrás del celular. También funciona con PDF.
+- **La quincena se sigue viendo aunque la cuenta suba por vencida.** En la vista Mensual, cada cuenta de quincena muestra su etiqueta "1.ª quincena" o "2.ª quincena"; la cuenta no pierde su quincena (en "Por quincena" sigue en su grupo).
+- **"Otra fecha" se puede anular.** En "¿Debes facturas anteriores?" o "¿Desde cuándo la debes?", toca otra vez "Otra fecha" o "✕ Quitar otra fecha" y vuelve a lo que tenías elegido antes, sin fecha.
+
 ## 2.10.0 arreglo 25 · 21/12/2026
 - **Ya no sale la cuota del mes siguiente "Pendiente" cuando la anterior quedó vencida.** Si la cuota siguiente se creó mientras la anterior estaba pagada y después ese pago se anuló (ej.: Gas, enero se creó con un pago de diciembre que luego se eliminó), la app la quita sola (solo si no tiene pagos). Cuando pagues la anterior, vuelve sola con el valor y la división al día.
 - **El comprobante de otra persona se busca en la nube aunque su celular aún no haya avisado que lo subió.** Antes salía "aún no se sube" hasta que ese celular sincronizara; ahora tu app lo pide al Cerebro directamente. Y quien sube un comprobante avisa enseguida a los demás. El Cerebro sigue igual.
