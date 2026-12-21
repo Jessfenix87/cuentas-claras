@@ -6,6 +6,18 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 9 · 21/12/2026
+- **Arreglo: "Solo esta" ahora sí manda.** Al abrir Editar en una cuenta vencida, la opción marcada coincide con lo que ya hay (si existe la cuota de noviembre sin pagar, sale marcado "Hace 1 mes"). Si eliges una fecha más reciente, al guardar se quitan las cuotas de antes que no tienen ningún pago, después de confirmarlo. Las que tienen pagos o aportes no se tocan nunca.
+- Si no tocas esa opción, guardar no crea ni quita cuotas.
+- Si es compartida, la otra persona recibe un aviso de qué cuota se quitó.
+- **Revisado en toda la app, el mismo tipo de error en Editar cuenta:**
+  - Si cambias "¿Se repite?" a **No**, o la cuota pasa a ser la **última** (al cambiar el número de cuotas), la cuota siguiente que ya estaba creada y no tiene pagos se quita (antes quedaba y seguía creando más).
+  - Si cambias **cada mes ↔ cada quincena**, la siguiente sin pagos se quita y la app crea la que sigue con la frecuencia nueva.
+  - Lo que cambias en una cuota (nombre, compartida o solo mía, con quién, cómo se divide, recordatorios, mensual/quincenal) pasa también a las otras cuotas de esa cuenta que no tienen pagos; el valor nuevo pasa a las siguientes. Antes se cambiaba solo en la que abrías.
+  - Siempre pide confirmar antes de quitar, y nunca toca cuotas con pagos.
+- Revisados sin error: Nueva cuenta, Importar cuentas y pagos (lo que ya existe sale sin marcar), Registrar y anular pago.
+- Solo cambia la app; el Cerebro sigue igual.
+
 ## 2.10.0 arreglo 8 · 21/12/2026
 - **El valor grande del detalle muestra el total vencido.** Si una cuenta tiene varias cuotas vencidas sin pagar, arriba sale lo que debes en total (ej.: $ 418.400) y debajo, en pequeño, cuántas cuotas son y cuánto vale la cuota que estás viendo.
 - Con una sola cuota vencida, o si no está vencida, se ve como antes. Los pagos se siguen registrando cuota por cuota.
