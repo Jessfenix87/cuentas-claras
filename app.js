@@ -156,8 +156,16 @@ document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){e.preventDefault();if(g.dataset.swipe&&swipeHecho)return;ir(g.dataset.go)}});
 document.addEventListener('input',e=>{const el=e.target.closest('[data-f]');if(!el)return;
   /* campos de plata: $ y puntos de miles mientras se escribe */
-  if(el.dataset.money!==undefined){const d=el.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'');el.value=d?fmt(+d):'';try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}}F[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;if(el.dataset.live&&LIVE[el.dataset.live])LIVE[el.dataset.live](el)});
+  if(el.dataset.money!==undefined){plataEscrita(el,e);try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}}F[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;if(el.dataset.live&&LIVE[el.dataset.live])LIVE[el.dataset.live](el)});
 const LIVE={};
+/* campo de plata mientras se escribe: "$ 54.876" y, si escribes coma (o punto al final, según el teclado), hasta 2 centavos: "$ 54.876,33".
+   Lo pegado se lee entero: "54.876,33" o "54,876.33" */
+function plataEscrita(el,e){let v=el.value;
+  if(e&&e.inputType==='insertFromPaste'){const n=money(v);el.value=n?fmt(n):'';return}
+  v=v.replace(/\.$/,',');const i=v.indexOf(',');
+  const ent=(i<0?v:v.slice(0,i)).replace(/\D/g,'').replace(/^0+(?=\d)/,''),dec=i<0?null:v.slice(i+1).replace(/\D/g,'').slice(0,2);
+  if(!ent&&dec===null){el.value='';return}
+  el.value='$ '+(ent||'0').replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(dec===null?'':','+dec)}
 
 const VISTAS={},POST={};
 
@@ -596,14 +604,14 @@ function calcPago(){
   const nom=c.nombre;let tipo,sug,deudas=[],t1,t2,tag;
   if(esUna(c)){tipo='una';sug=x.resta}
   else if(!c.compartida){tipo='individual';sug=x.resta}
-  else{const rem=id=>Math.max(0,parte(c,id)-(x.ap[id]||0));const myRem=rem(q);
+  else{const rem=id=>r2(Math.max(0,parte(c,id)-(x.ap[id]||0)));const myRem=rem(q);
     tipo=F.modo||'aporte';sug=tipo==='aporte'?myRem:x.resta;F._myRem=myRem;F._rems=os.map(id=>[id,rem(id)])}
   const v=F.valorTocado?money(F.valor):sug;
   if(tipo==='una'){t1=`${T(q)} pagó el recibo de ${nom} por ${fmt(v)}`;t2=v<x.resta?`Faltan ${fmt(x.resta-v)} para completarlo.`:`La paga solo ${T(q)}: ${os.length?listaNombres(os.map(T))+(os.length===1?' no debe':' no deben')+' nada.':'nadie más debe nada.'}`;tag='La paga '+nombreDe(q);tipo='individual'}
   else if(tipo==='individual'){t1=`${T(q)} pagó el recibo de ${nom} por ${fmt(v)}`;t2=v<x.resta?`Faltan ${fmt(x.resta-v)} para completarlo.`:'Es solo '+(q===yo().id?'tuya':'suya')+': queda en el historial.';tag=c.duenio===yo().id?'Solo mía':'Solo de '+nombreDe(c.duenio)}
-  else if(tipo==='aporte'){const ft={};personas().forEach(p=>ft[p.id]=Math.max(0,parte(c,p.id)-(x.ap[p.id]||0)-(p.id===q?v:0)));if(v>=x.resta)personas().forEach(p=>ft[p.id]=0);t1=`${T(q)} aportó ${fmt(v)} al recibo de ${nom}`;t2=faltasTexto(c,ft);tag='Aporte parcial'}
+  else if(tipo==='aporte'){const ft={};personas().forEach(p=>ft[p.id]=r2(Math.max(0,parte(c,p.id)-(x.ap[p.id]||0)-(p.id===q?v:0))));if(v>=x.resta)personas().forEach(p=>ft[p.id]=0);t1=`${T(q)} aportó ${fmt(v)} al recibo de ${nom}`;t2=faltasTexto(c,ft);tag='Aporte parcial'}
   else if(tipo==='medias'){/* lo que pagó de más quien pagó todo se reparte como deuda de cada uno de los demás, hasta su parte */
-    let resto=Math.max(0,v-F._myRem);F._rems.forEach(([id,r])=>{const d=Math.min(r,resto);resto-=d;if(d>0)deudas.push({de:id,para:q,valor:d})});
+    let resto=r2(Math.max(0,v-F._myRem));F._rems.forEach(([id,r])=>{const d=r2(Math.min(r,resto));resto=r2(resto-d);if(d>0)deudas.push({de:id,para:q,valor:d})});
     t1=`${T(q)} pagó completo el recibo de ${nom} por ${fmt(v)}`;
     t2=deudas.length===1?`Era a medias: ${T(deudas[0].de)} le debe a ${T(q)} su parte, ${fmt(deudas[0].valor)}.`:deudas.length?`Era a medias: a ${T(q)} le deben su parte ${listaNombres(deudas.map(d=>T(d.de)+' ('+fmt(d.valor)+')'))}.`:`${os.length===1?T(os[0])+' ya había puesto su parte':'Los demás ya habían puesto su parte'}: nadie debe nada.`;tag='Pago completo a medias'}
   else{t1=`${T(q)} pagó completo el recibo de ${nom} por ${fmt(v)}`;t2=`${T(q)} lo asumió todo: nadie debe nada.`;tag='Pago completo'}
@@ -638,7 +646,7 @@ function vPagar(id,modo){const compartido=modo===true,subir=modo==='subir',conRe
    ${c&&!esUna(c)&&(c.compartida||SES.local)&&quienesPago(c).length>1?`<span class="l" style="margin:0">¿Quién pagó?</span><div class="pills">${quienesPago(c).map(p=>`<button class="pill ${F.quien===p.id?'on':''}" data-act="pQuien" data-p="${p.id}">${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`).join('')}</div>`:''}
    ${c&&esUna(c)?`<p class="hint">La paga solo ${esc(nombreDe(c.division.quien))}${c.division.quien===yo().id?' (tú)':''}: no hay partes que dividir.</p>`:''}
    ${c&&c.compartida&&!esUna(c)?`<span class="l" style="margin:0">¿Cómo pagaste?</span>${[['aporte','Aporte parcial','Puse solo mi parte'],['medias','Pago completo a medias',quienesPago(c).length>2?'Pagué todo, los demás me deben su parte':'Pagué todo, la otra persona me debe su parte'],['completo','Pago completo','Pagué todo, nadie debe nada']].map(([k,t,s])=>opt(F.modo===k,'pModo',`data-m="${k}"`,t,s)).join('')}`:''}
-   <div><label class="l" for="pVal">Valor que pagaste</label><input class="in" id="pVal" inputmode="numeric" data-f="valor" data-live="pago" data-money value="${esc(fmtIn(F.valorTocado?F.valor:(r?r.sug:'')))}" style="font-size:1.2rem;font-weight:700"></div>
+   <div><label class="l" for="pVal">Valor que pagaste</label><input class="in" id="pVal" inputmode="decimal" data-f="valor" data-live="pago" data-money value="${esc(fmtIn(F.valorTocado?F.valor:(r?r.sug:'')))}" style="font-size:1.2rem;font-weight:700"></div>
    <div><label class="l" for="pFecha">Fecha del pago <span class="small">(opcional)</span></label><div style="display:flex;gap:8px;align-items:center"><input class="in" id="pFecha" type="date" max="${hoyISO()}" value="${esc(F.fechaPago||'')}" data-f="fechaPago" data-live="pFecha" style="flex:1">${F.fechaPago?'<button class="btn o sm" data-act="pHoy" style="width:auto">Hoy</button>':''}</div>
     <p class="hint" id="pFechaHint">${F.fechaPago&&F.fechaPago!==hoyISO()?'Se guarda como pagado el '+fLarga(F.fechaPago)+'.':'Si lo dejas vacío, queda pagado hoy, en este momento.'}</p></div></div>
    ${conRecibo?'':bloqueRec}
@@ -695,7 +703,7 @@ VISTAS.nueva=id=>{
   <div class="card ico-card"><div class="line"><span class="ini ico big" id="nIco">${F.icono||iconoAuto({nombre:F.nombre,categoria:F.categoria})}</span><span style="flex:1"><b>Ícono</b><br><span class="small" id="nIcoTxt">${F.icono?'Elegido por ti':'Automático: según el nombre o la categoría'}</span></span><button type="button" class="btn o sm" data-act="nIcoVer">${F.verIco?'Listo':'Cambiar'}</button></div>
    ${F.verIco?`<div class="ico-grid"><button type="button" class="pill ${!F.icono?'on':''}" data-act="nIco" data-v="">Automático</button>${ICONOS_ELEGIR.map(e=>`<button type="button" class="ico-op ${F.icono===e?'on':''}" data-act="nIco" data-v="${e}" aria-label="Ícono ${e}">${e}</button>`).join('')}</div>`:''}</div>
   <div><span class="l">Categoría</span><div class="pills">${CATS.map(k=>`<button type="button" class="pill ${F.categoria===k?'on':''}" data-act="nCat" data-v="${k}">${k}</button>`).join('')}</div></div>
-  <div><label class="l" for="nVal">Valor</label><input class="in" id="nVal" data-f="valor" data-live="parts" data-money inputmode="numeric" value="${esc(fmtIn(F.valor))}" placeholder="$ 0"></div>
+  <div><label class="l" for="nVal">Valor</label><input class="in" id="nVal" data-f="valor" data-live="parts" data-money inputmode="decimal" value="${esc(fmtIn(F.valor))}" placeholder="$ 0"></div>
   <div class="row2"><div><label class="l" for="nCor">Fecha de corte <span class="small">(opcional)</span></label><input class="in" id="nCor" type="date" data-f="corte" value="${esc(F.corte)}"></div><div><label class="l" for="nLim">Pagar hasta <span class="small">(obligatoria)</span></label><input class="in" id="nLim" type="date" data-f="limite" data-live="lim" value="${esc(F.limite)}"></div></div>
   <p class="hint"><b>Pagar hasta</b> es el último día para pagar sin que se venza. <b>Fecha de corte</b> es el día en que cierran la factura (sale en recibos de tarjetas de crédito y algunos servicios); solo la ves en el detalle y en el Calendario. Si no la sabes o no aplica, déjala vacía.</p>${ed&&calc(ed).completo?'':'<div id="nVenc"></div>'}
   <div><span class="l">¿Cómo la quieres organizar?</span><div class="segc">${seg(F.periodo==='mensual','nPer','mensual','Mensual')}${seg(F.periodo==='quincenal','nPer','quincenal','Quincenal')}</div></div>
@@ -705,7 +713,7 @@ VISTAS.nueva=id=>{
    ${ps.length>2?`<span class="l" style="margin:0">¿Con quién se comparte?</span><div class="pills">${ps.map(p=>{const on=ms.includes(p.id),fijo=p.id===yo().id&&!SES.local;return`<button type="button" class="pill ${on?'on':''}" data-act="nEntre" data-v="${p.id}" aria-pressed="${on}" ${fijo?'disabled':''}>${on?'✓ ':''}${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`}).join('')}</div><p class="hint" style="margin:0">Solo quienes marques ven esta cuenta, ponen su parte y reciben sus avisos.</p>`:''}
    <span class="l" style="margin:0">¿Cómo se divide?</span><div class="pills">${Object.keys(DIV).filter(k=>k!=='fijo'||F.div==='fijo').map(k=>`<button type="button" class="pill ${F.div===k?'on':''}" data-act="nDiv" data-v="${k}">${divNombre(k,ms.length)}</button>`).join('')}</div>
    ${F.div==='porc'?ms.slice(0,-1).map((id,i)=>`<div><label class="l" for="nP${i}">Porcentaje de ${esc(nombreDe(id))} (%)</label><input class="in" id="nP${i}" inputmode="decimal" data-f="por:${id}" data-live="parts" value="${esc(F['por:'+id]??'')}"></div>`).join('')+(ms.length?`<p class="hint" style="margin:0">${esc(nombreDe(ms[ms.length-1]))} pone el resto, para completar 100 %.</p>`:''):''}
-   ${F.div==='fijo'?`<div><label class="l" for="nA">Valor que pone ${esc(nombreDe(ms[0]))}</label><input class="in" id="nA" inputmode="numeric" data-f="a" data-live="parts" data-money value="${esc(fmtIn(F.a))}"></div>`:''}
+   ${F.div==='fijo'?`<div><label class="l" for="nA">Valor que pone ${esc(nombreDe(ms[0]))}</label><input class="in" id="nA" inputmode="decimal" data-f="a" data-live="parts" data-money value="${esc(fmtIn(F.a))}"></div>`:''}
    ${F.div==='una'?`<div><span class="l">¿Quién la paga?</span><div class="pills">${ms.map(id=>`<button type="button" class="pill ${F.quienPaga===id?'on':''}" data-act="nQuienPaga" data-v="${id}">${esc(nombreDe(id))}${id===yo().id?' (tú)':''}</button>`).join('')}</div><p class="hint" style="margin-top:6px">${ots.length===1?esc(nombreDe(ots[0]))+' la ve y recibe los avisos de pago, pero no aporta ni queda debiendo nada.':ots.length?esc(listaNombres(ots.map(nombreDe)))+' la ven y reciben los avisos de pago, pero no aportan ni quedan debiendo nada.':'Nadie más la ve.'}</p></div>`:'<div id="nParts"></div>'}${avs.length?`<p class="hint">${esc(listaNombres(avs))} ${avs.length===1?'recibirá':'recibirán'} un aviso de que creaste esta cuenta.</p>`:''}</div>`})():''}
   <div class="card"><b>¿Se repite?</b><div class="pills">${[['no','No'],['mes','Cada mes'],['quincena','Cada quincena']].map(([k,l])=>`<button type="button" class="pill ${F.repite===k?'on':''}" data-act="nRep" data-v="${k}" aria-pressed="${F.repite===k}">${l}</button>`).join('')}</div>
    ${F.repite==='no'?'<p class="hint">Se paga una sola vez.</p>':`<p class="hint">Al pagarla, la app crea sola la siguiente con la próxima fecha${F.repite==='quincena'?' (15 días después)':' (el mes siguiente)'}.</p>
@@ -1535,7 +1543,7 @@ function diaDe(v){if(typeof v==='number')return v>=1&&v<=31?Math.round(v):0;cons
   if((m=/^\d{4}-\d{2}-(\d{2})$/.exec(s)))return+m[1];if((m=/^(\d{1,2})$/.exec(s)))return+m[1]<=31?+m[1]:0;
   if((m=/^(\d{1,2})[\/\-.]\d{1,2}([\/\-.]\d{2,4})?$/.exec(s)))return+m[1]<=31?+m[1]:0;return 0}
 /* lo pagado en una celda de mes: vacío, 0, "---" o texto = nada */
-function pagadoDe(v){if(vacia(v)||typeof v==='boolean')return 0;if(typeof v==='number')return v>0?Math.round(v):0;const s=String(v).trim();
+function pagadoDe(v){if(vacia(v)||typeof v==='boolean')return 0;if(typeof v==='number')return v>0?r2(v):0;const s=String(v).trim();
   if(/^\d{4}-\d{2}-\d{2}$/.test(s)||!/\d/.test(s))return 0;const n=money(s);return n>0?n:0}
 /* la hoja que se abre primero: la del año más reciente (si el nombre lo dice); si no, la primera que se entienda */
 function hojaInicial(libro){let best=-1,by=-1;libro.forEach((h,i)=>{const y=+((/(19|20)\d{2}/.exec(h.name)||[])[0]||0);if(y>by&&analizarHoja(h.rows)){by=y;best=i}});
@@ -1691,7 +1699,7 @@ function leerPagosHoja(h0){const anio=+F.anio||new Date().getFullYear();const h=
   if(!(cN>=0&&cV>=0&&cF>=0))return out;
   out.modo='lista';out.cN=cN;
   const filas=[];for(let r=hi+1;r<R.length;r++){const n=String(R[r][cN]??'').trim();if(!n||/^(sub\s*)?total(es)?(\s|:|$)/.test(norm(n)))continue;if(cT>=0&&/devol/.test(norm(R[r][cT])))continue;filas.push(r)}
-  const num=v=>typeof v==='number'?Math.round(v):(/\d/.test(String(v))&&!/^\d{4}-\d{2}-\d{2}/.test(String(v).trim())?money(v):0);
+  const num=v=>typeof v==='number'?r2(v):(/\d/.test(String(v))&&!/^\d{4}-\d{2}-\d{2}/.test(String(v).trim())?money(v):0);
   const nums=filas.map(r=>num(R[r][cV])).filter(Boolean);const neg=nums.length&&nums.filter(n=>n<0).length>=nums.length*0.6; /* extracto: los pagos salen en negativo */
   for(const r of filas){let v=num(R[r][cV]);v=neg?(v<0?-v:0):(v>0?v:0);if(!v)continue;const f=fechaCompleta(R[r][cF]);if(!f)continue;
     const p=per({key:'L'+f.slice(0,7),m:+f.slice(5,7)-1,y:+f.slice(0,4),q:0});p.n++;
@@ -1726,7 +1734,7 @@ function planPagos(){const h=F.libro&&F.libro[F.hoja];if(!h)return null;const L=
      o el Valor de la fila del Excel, o el de la cuenta en la app */
   items.forEach(e=>{if(!e.parcial)return;const x=L.ent.find(z=>z.r===e.r&&z.pk===e.p.key);
     e.total=e.inst?+e.inst.valor||0:(+((F.tot||{})[e.key])||(x&&x.total>e.valor?x.total:0)||(e.t?+e.t.c.valor||0:0));
-    const ya=e.inst?calc(e.inst).total:0;const saldo=Math.max(0,e.total-ya-e.valor);
+    const ya=e.inst?calc(e.inst).total:0;const saldo=r2(Math.max(0,e.total-ya-e.valor));
     e.notas.push(saldo>0?'Queda debiendo '+fmt(saldo)+' de '+fmt(e.total):'Con este abono la cuota de '+fmt(e.total)+' queda completa')});
   return{L,pers:L.pers,sel,items,series,anioFijo:L.anioFijo}}
 function emparejarHoja(){const h=F.libro[F.hoja];const L=leerPagosHoja(h);F.per={};F.chk={};F.emp={};F.empIA={};F.empMano={};F.parc={};F.tot={};
@@ -1843,8 +1851,8 @@ ACT.ipGuardar=async a=>{const pl=planPagos();if(!pl||!pl.items)return;const es=p
     const qq=e.pid||quien;const pid=!c.compartida?c.duenio:una?c.division.quien:en.includes(qq)?qq:en.includes(yo().id)?yo().id:en[0]||yo().id;
     /* compartido = "Pago completo a medias": lo que puso de más quien pagó queda como deuda de cada uno de los demás, hasta su parte */
     const medias=comp&&!e.parcial&&e.modo==='medias'&&en.length>1;let deudas=[];
-    if(medias){const x=calc(c);const rem=id=>Math.max(0,parte(c,id)-(x.ap[id]||0));let resto=Math.max(0,e.valor-rem(pid));
-      en.filter(id=>id!==pid).forEach(id=>{const d=Math.min(rem(id),resto);resto-=d;if(d>0)deudas.push({de:id,para:pid,valor:d})});nm++}
+    if(medias){const x=calc(c);const rem=id=>r2(Math.max(0,parte(c,id)-(x.ap[id]||0)));let resto=r2(Math.max(0,e.valor-rem(pid)));
+      en.filter(id=>id!==pid).forEach(id=>{const d=r2(Math.min(rem(id),resto));resto=r2(resto-d);if(d>0)deudas.push({de:id,para:pid,valor:d})});nm++}
     guardar('pagos',{id:uid(),cuentaId:c.id,pid,tipo:e.parcial?(comp?'aporte':'individual'):medias?'medias':(comp?'completo':'individual'),valor:e.valor,fecha:e.fecha,deuda:deudas[0]||null,deudas:deudas.length?deudas:undefined,creadoPor:yo().id,creada:Date.now(),importado:true},{silencio:true});n++;meses.add(perNombre(e.p).replace(/ · .*/,'').toLowerCase())}
   if(n&&enNube())guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:'',t1:`${T(yo().id)} importó ${n} pago${n===1?'':'s'} desde Excel`,t2:'De '+listaNombres([...meses])+'. '+(nm?(nm===n?'Todos son compartidos':nm+' son compartidos')+': cada uno debe su parte. ':'')+'Quedan en el historial de cada cuenta.',tag:'Pagos importados',fecha:Date.now()},{silencio:true});
   programarSync();asegurarRecurrentes();toast(n+' pago'+(n===1?'':'s')+' guardado'+(n===1?'':'s'));ir('#inicio')};
