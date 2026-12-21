@@ -10,6 +10,7 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Se quitó "Mover a otra cuota" del historial de pagos.** Ya no hace falta: si un pago quedó en la cuota equivocada, se anula y se registra en la correcta, y la app ordena las cuotas sola (arreglo 25). "Anular este pago" sigue igual.
 - **Comprobantes: el "desliza para eliminar" ahora se nota.** Cada comprobante tiene un borde rojo a la izquierda y una etiqueta roja "⬅ Desliza para eliminar 🗑" con la flecha moviéndose.
 - **Botón azul "📎 Agregar comprobante" en Recibos adjuntos.** Agrega uno más, nunca quita ni reemplaza los que ya están. Va al pago más reciente de esa cuota que aún no tenga comprobante (si todos tienen, al más reciente). En el Historial, un pago que ya tiene comprobante ahora dice "📎 Agregar otro comprobante".
+- **"🔍 Vista previa" en el comprobante.** Abre una ventana encima del visor con el comprobante completo, a lo ancho de la pantalla. Tocarlo lo pasa a tamaño real (y otra vez lo vuelve a ajustar); se puede pellizcar para zoom. Se cierra con "✕ Cerrar" o con el botón atrás del celular. También funciona con PDF.
 - **La quincena se sigue viendo aunque la cuenta suba por vencida.** En la vista Mensual, cada cuenta de quincena muestra su etiqueta "1.ª quincena" o "2.ª quincena"; la cuenta no pierde su quincena (en "Por quincena" sigue en su grupo).
 - **"Otra fecha" se puede anular.** En "¿Debes facturas anteriores?" o "¿Desde cuándo la debes?", toca otra vez "Otra fecha" o "✕ Quitar otra fecha" y vuelve a lo que tenías elegido antes, sin fecha.
 

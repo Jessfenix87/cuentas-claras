@@ -1122,8 +1122,8 @@ VISTAS.recibo=id=>{const r=porId('recibos',id);if(!r||!pagoVisible(r))return bar
    <span class="small">${esc(c.nombre)} · ${fDia(r.fecha)}${p?' · '+(p.tipo==='aporte'?'aporte':'pago')+' '+fmt(p.valor):''}</span>
    <span class="chip k-pagado" style="align-self:flex-start">Calidad original</span>
    <div class="viewer" id="vw"><div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span></div></div>
-   <div class="row2" id="zoomBar" hidden><button class="btn o sm" data-act="zoom" data-d="1">＋ Acercar</button><button class="btn o sm" data-act="zoom" data-d="-1">− Alejar</button></div>
-   <p class="hint">Pellizca para hacer zoom. Se muestra el archivo original, sin comprimir${/^image\//.test(r.mime)?', con una marca que dice a qué cuenta y pago pertenece':''}.</p>
+   <div class="row2" id="zoomBar" hidden><button class="btn o sm" data-act="zoom" data-d="1">＋ Acercar</button><button class="btn o sm" data-act="zoom" data-d="-1">− Alejar</button></div><button class="btn rc" id="vpBtn" data-act="vistaPrevia" hidden>🔍 Vista previa (ver completo)</button>
+   <p class="hint">Pellizca para hacer zoom. "Vista previa" lo abre en una ventana encima, completo y a lo ancho de la pantalla. Se muestra el archivo original, sin comprimir${/^image\//.test(r.mime)?', con una marca que dice a qué cuenta y pago pertenece':''}.</p>
    <div class="row2"><button class="btn p" data-act="recBajar" data-id="${r.id}">${I.save} Descargar</button><button class="btn o" data-act="recCompartir" data-id="${r.id}">Compartir</button></div>${/^image\//.test(r.mime)?`<button class="btn o sm" style="align-self:center" data-act="recBajar" data-orig="1" data-id="${r.id}">Descargar original (sin marca)</button>`:''}</main>`};
 let zoom=1;
 POST.recibo=async id=>{const r=porId('recibos',id);if(!r)return;zoom=1;
@@ -1133,10 +1133,10 @@ POST.recibo=async id=>{const r=porId('recibos',id);if(!r)return;zoom=1;
     if(/pdf/.test(r.mime)){vw.classList.add('pdf');vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span> Cargando PDF…</div>';
       try{const doc=await abrirPdf(b);const W=vw.clientWidth;const ancho=Math.min(2600,Math.round(W*Math.max(2,devicePixelRatio||1)*1.5));const cont=document.createElement('div');cont.id='vPdf';cont.style.width=W+'px';
         const n=Math.min(doc.numPages,15);for(let i=1;i<=n;i++){const cv=await pintarPagina(doc,i,ancho);cv.setAttribute('aria-label','Página '+i+' de '+doc.numPages);cont.appendChild(cv);if(i===1){vw.innerHTML='';vw.appendChild(cont)}}
-        if(doc.numPages>n)cont.insertAdjacentHTML('beforeend',`<p class="small" style="color:#ccc;text-align:center">Se muestran ${n} de ${doc.numPages} páginas. Descárgalo para verlo completo.</p>`);$('#zoomBar').hidden=false}
+        if(doc.numPages>n)cont.insertAdjacentHTML('beforeend',`<p class="small" style="color:#ccc;text-align:center">Se muestran ${n} de ${doc.numPages} páginas. Descárgalo para verlo completo.</p>`);$('#zoomBar').hidden=false;$('#vpBtn').hidden=false}
       catch(e){vw.innerHTML=`<iframe src="${u}" title="Comprobante PDF"></iframe>`}
       vw.insertAdjacentHTML('afterend','<button class="btn o sm" data-act="recAbrir" data-id="'+r.id+'">Abrir PDF en pantalla completa</button>')}
-    else{let uu=u;try{uu=URL.createObjectURL(await conMarca(b,r))}catch(e){}vw.innerHTML=`<img id="vImg" src="${uu}" alt="Comprobante de ${esc(nombreDe(r.pid))}">`;$('#zoomBar').hidden=false;const img=$('#vImg');img.onload=()=>{img.style.width=vw.clientWidth+'px'}}}
+    else{let uu=u;try{uu=URL.createObjectURL(await conMarca(b,r))}catch(e){}vw.innerHTML=`<img id="vImg" src="${uu}" alt="Comprobante de ${esc(nombreDe(r.pid))}">`;$('#zoomBar').hidden=false;$('#vpBtn').hidden=false;const img=$('#vImg');img.onload=()=>{img.style.width=vw.clientWidth+'px'}}}
   catch(e){const vw=$('#vw');if(vw)vw.innerHTML=`<div class="empty" style="margin:auto;color:#ccc;padding:0 16px">${esc(porQueSinArchivo(r,e))}</div>`}};
 /* por qué no se ve un comprobante, en palabras claras: no se ha subido desde el otro celular, no quedó guardado allá, pesa mucho o falló la descarga */
 function porQueSinArchivo(r,e){const mio=r.pid===yo().id,de=mio?'':nombreDe(r.pid);
@@ -1160,6 +1160,17 @@ async function conMarca(blob,r){if(!/^image\//.test(blob.type||r.mime||''))retur
   x.fillStyle='#fff';x.textAlign='left';x.font=`700 ${u*1.15}px Inter,system-ui,sans-serif`;x.fillText(m.t1,u,H-bh+u*1.55,W-u*2);x.font=`500 ${u*.95}px Inter,system-ui,sans-serif`;x.fillStyle='#e6f2ec';x.fillText(m.t2,u,H-bh+u*2.95,W-u*2);
   const tipo=/png/.test(blob.type)?'image/png':'image/jpeg';return await new Promise(ok=>cv.toBlob(b=>ok(b||blob),tipo,.95))}
 function nombreConMarca(r){return r.nombre.replace(/(\.[a-z0-9]{2,4})?$/i,m=>' (Cuentas Claras)'+(/png/.test(r.mime)?'.png':'.jpg'))}
+/* vista previa: ventana encima del visor con el comprobante completo (cabe en la pantalla); tocarlo lo pasa a tamaño real y vuelve */
+ACT.vistaPrevia=()=>{const img=$('#vImg'),pdf=$('#vPdf');if(!img&&!pdf)return;cerrarVP();
+  const ov=document.createElement('div');ov.id='vprev';ov.className='vprev';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Vista previa del comprobante');
+  ov.innerHTML='<div class="vpbar"><span class="small" id="vpTip">Toca el comprobante para verlo en tamaño real · pellizca para zoom</span><button class="btn p sm cerrar" data-act="cerrarVP">✕ Cerrar</button></div><div class="vpin" id="vpIn"></div>';
+  const inn=ov.querySelector('#vpIn');
+  if(img){const im=document.createElement('img');im.src=img.src;im.alt=img.alt;im.id='vpImg';inn.appendChild(im);im.onclick=()=>{const real=inn.classList.toggle('real');$('#vpTip').textContent=real?'Tamaño real: desliza para recorrerlo · toca para verlo completo':'Toca el comprobante para verlo en tamaño real · pellizca para zoom'}}
+  else{inn.classList.add('pdf');pdf.querySelectorAll('canvas').forEach(c=>{const n=document.createElement('canvas');n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(c,0,0);inn.appendChild(n)})}
+  document.body.appendChild(ov);document.body.classList.add('sinScroll');ov.querySelector('[data-act="cerrarVP"]').focus()};
+function cerrarVP(){const o=$('#vprev');if(o){o.remove();document.body.classList.remove('sinScroll')}}
+ACT.cerrarVP=()=>cerrarVP();
+addEventListener('hashchange',cerrarVP);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#vprev'))cerrarVP()});
 ACT.zoom=a=>{const img=$('#vImg')||$('#vPdf');if(!img)return;zoom=Math.max(1,Math.min(5,zoom+(+a.dataset.d)*.5));img.style.width=($('#vw').clientWidth*zoom)+'px'};
 ACT.recBajar=async a=>{const r=porId('recibos',a.dataset.id);let er=null;const b=await archivoDe(r).catch(e=>{er=e;return null});if(!b)return toast(porQueSinArchivo(r,er),7000);
   if(/^image\//.test(r.mime)&&!a.dataset.orig){descargar(await conMarca(b,r).catch(()=>b),nombreConMarca(r));toast('Comprobante descargado con su marca')}else{descargar(b,r.nombre);toast('Comprobante descargado')}};
