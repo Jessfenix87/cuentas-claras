@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 20 · 21/12/2026
+- **"Otra fecha" para la factura vencida.** En "¿Debes facturas anteriores?" y en "¿Desde cuándo la debes?" hay una opción más, "Otra fecha", sin quitar las que ya estaban: eliges el día en que venció la factura más vieja (ej.: 26 nov) y las cuotas atrasadas se crean con ese día (26 oct, 26 nov…) hasta la actual. Tiene que ser antes de la cuota actual (y de hoy) y de un mes (o quincena) anterior; si no, la app lo dice y no guarda.
+- **Mover un pago a otra cuota.** En el Historial de una cuota, cada pago tiene "Mover a otra cuota": eliges la cuota (salen primero las vencidas más viejas), confirmas, y el pago pasa con su comprobante (y lo que se devolvió de él). La cuota de origen vuelve a pendiente o vencida; si al pagarla se había creado la siguiente y esa no tiene pagos, se quita, como al anular. Avisa a la otra persona y tiene Deshacer.
+- **Registrar pago sugiere la cuota más vieja.** Si pagas una cuota y hay otra de la misma cuenta más vieja sin pagar, sale "Aplicar este pago a la de 26 nov".
+- El Cerebro sigue igual.
+
 ## 2.10.0 arreglo 19 · 21/12/2026
 - **"¿Debes facturas anteriores?" aunque la cuota actual no haya vencido.** En Nueva cuenta y Editar, si la cuenta se repite y "Pagar hasta" todavía no llega (ej.: 25 dic), sale la pregunta "¿Debes facturas anteriores a la de 25 dic?" con No / 1 · 25 nov / 2 · desde 25 oct / 3 y "Más atrás". Crea esas cuotas como vencidas, una por mes (o quincena), con el mismo valor; la actual sigue pendiente.
 - Funciona igual que "¿Desde cuándo la debes?": muestra cuántas debes y el total, no repite las que ya están, al editar marca lo que ya hay, y si eliges menos, quita (con confirmación) las de antes que no tienen pagos. Solo sale si la cuota anterior ya venció. El Cerebro sigue igual.
