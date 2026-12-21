@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 2 · 21/12/2026
+- **Buscar actualización** (Menú › Acerca de): revisa ya mismo si hay versión nueva, sin esperar los 5 minutos. Si la hay, aparece arriba **Actualizar ya**; si no, dice "Estás al día" con tu versión.
+- Si GitHub ya tiene la versión nueva pero su página todavía no la sirve (tarda unos minutos), lo dice y sigue buscando sola cada 30 segundos hasta que la pueda bajar.
+- Solo cambia la app; el Cerebro sigue igual y no hay APK nuevo.
+
 ## 2.10.0 arreglo 1 · 21/12/2026
 - **Importar pagos: compartido o solo de quien pagó.** Arriba eliges cómo quedan todos ("Solo de quien pagó" o "Compartidos") y en la revisión lo cambias pago por pago. Compartido es como "Pago completo a medias": quien pagó puso todo y los demás de esa cuenta le deben su parte (se ve en la cuenta y en lo que se deben). Solo de quien pagó es como "Pago completo": nadie debe nada.
 - Las cuentas "Solo mía" (y las que paga siempre una sola persona) quedan solo de su dueño, sin la opción. Los abonos siguen siendo abonos.
