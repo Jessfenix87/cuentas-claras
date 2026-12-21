@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 29 · 21/12/2026
+- **"Lo que pagó cada uno" y Resumen: lo aportado cuenta los pagos hechos en el mes**, aunque sean de una factura de otro mes. Antes, pagar en diciembre la factura de noviembre (ej.: Emcali Apto y Gas Doña Dani) no sumaba; ahora Vanessa aparece con $ 789.680 en diciembre.
+- **"Le falta a…" ahora lista cada cuota con su fecha y valor** (ej.: "Gas Doña Dani (vence el 31 dic): $ 232.221"), para que se vea que es la cuota de diciembre y no la de noviembre que ya se pagó.
+- **"solo suya" en el historial ya no sale en cuentas compartidas.** En una cuenta que "La paga una persona" dice "le toca a Vanessa" (o "te toca a ti"); "solo suya/tuya" queda solo para cuentas personales.
+
 ## 2.10.0 arreglo 28 · 21/12/2026
 - **"📎 Agregar comprobante" sale solo si la cuota tiene algún pago registrado.** En una cuota al día y sin pagos ya no aparece; en su lugar dice "Registra el pago para adjuntar su comprobante".
 
