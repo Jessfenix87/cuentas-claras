@@ -1110,30 +1110,43 @@ ACT.expMes=()=>exportarExcel(F.mes||ymHoy());
 
 /* =================== LO QUE PAGÓ CADA UNO =================== */
 VISTAS.persona=pid=>{
-  const ps=personas();const p=ps.find(x=>x.id===pid)||ps[0];const mes=ymHoy();const d=datosMes(mes);
-  /* lo aportado en el mes: los pagos HECHOS este mes a cuentas compartidas (aunque sean de una cuota de otro mes),
-     igual que el historial de abajo; así pagar en diciembre la factura de noviembre sí suma */
-  const ap=aportesMes(mes);
-  const sumAp=Object.values(ap).reduce((a,b)=>a+b,0);
-  /* gastos compartidos del mes: lo pagado entre todos (pagos hechos este mes) + lo que falta de las cuotas compartidas de este mes */
-  const faltaTodos=r2(d.cs.filter(c=>c.compartida).reduce((t,c)=>t+calc(c).resta,0)),totalMes=r2(sumAp+faltaTodos),nomMes=MESES[+mes.slice(5)-1];
-  const faltas=d.cs.filter(c=>c.compartida).map(c=>({c,f:calc(c).falta[p.id]||0})).filter(o=>o.f>0).sort((a,b)=>a.c.limite.localeCompare(b.c.limite));
+  const ps=personas();const p=ps.find(x=>x.id===pid)||ps[0];const mes=ymHoy();const nomMes=MESES[+mes.slice(5)-1];
+  /* se lee por cuota y por estado (solo cuentas compartidas; las "Solo mía" no entran):
+     · Pagado: los pagos HECHOS este mes, con la cuota a la que fueron (pagar en diciembre la de noviembre la deja Pagada)
+     · Vencido: cuotas de cualquier mes ya vencidas y sin pagar (esto sí se debe ya)
+     · Al día: cuotas de este mes que aún no vencen (por pagar, sin alarma) */
+  const ap=aportesMes(mes);const sumAp=Object.values(ap).reduce((a,b)=>a+b,0);
+  const comp=visibles().filter(c=>c.compartida&&c.limite);
+  const venc=comp.map(c=>[c,calc(c)]).filter(([c,x])=>x.k==='vencida').sort((a,b)=>a[0].limite.localeCompare(b[0].limite));
+  const aldia=comp.filter(c=>ym(c.limite)===mes).map(c=>[c,calc(c)]).filter(([c,x])=>!x.completo&&x.k!=='vencida').sort((a,b)=>a[0].limite.localeCompare(b[0].limite));
+  const sumR=l=>r2(l.reduce((t,[c,x])=>t+x.resta,0)),sumP=(l,id)=>r2(l.reduce((t,[c,x])=>t+(x.falta[id]||0),0));
+  const vencT=sumR(venc),aldiaT=sumR(aldia),totalMes=r2(sumAp+vencT+aldiaT);
+  /* por quincena (la de la cuota, como en Inicio "Por quincena"); las tres filas suman exacto el mes */
+  const qcfg=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16},QN={q1:'1.ª quincena',q2:'2.ª quincena',mes:'Mensuales'},qt={q1:{p:0,f:0},q2:{p:0,f:0},mes:{p:0,f:0}};
+  vivos('pagos').forEach(x=>{if(x.tipo==='devolucion'||!x.fecha||ym(x.fecha)!==mes)return;const c=porId('cuentas',x.cuentaId);if(!c||c.borrado||!c.compartida||!pagoVisible(x))return;const q=quincenaDe(c);qt[q].p=r2(qt[q].p+(+x.valor||0))});
+  venc.concat(aldia).forEach(([c,x])=>{const q=quincenaDe(c);qt[q].f=r2(qt[q].f+x.resta)});
+  const qFilas=['q1','q2','mes'].filter(q=>qt[q].p||qt[q].f||q!=='mes');
+  const vencMio=venc.filter(([c,x])=>(x.falta[p.id]||0)>0),aldiaMio=aldia.filter(([c,x])=>(x.falta[p.id]||0)>0);
+  const linea=([c,x])=>`<div class="line" style="padding:3px 0"><span>${esc(c.nombre)} <span class="small">· cuota del ${fDia(c.limite)}</span></span><span style="text-align:right"><b>${fmt(x.falta[p.id]||0)}</b> ${chip(x.k)}</span></div>`;
   const debe=visibles().flatMap(c=>calc(c).deudas.filter(x=>x.de===p.id&&x.pendiente>0).map(x=>({c,x})));
   const esYo=p.id===yo().id,pf=perfilDe(p.id);const pagos=vivos('pagos').filter(x=>x.pid===p.id&&(x.creada||x.mod||0)>pf.hist&&pagoVisible(x)).sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).slice(0,60);
   const tipoTxt=(x,c)=>({aporte:x.valor>=parte(c,x.pid)?'Aporte (su parte completa)':'Aporte parcial',medias:'Pago completo a medias',completo:'Pago completo',individual:c.compartida?(c.division&&c.division.tipo==='una'&&c.division.quien===x.pid?'Pago · '+(x.pid===yo().id?'te toca a ti':'le toca a '+nombreDe(x.pid)):'Pago'):'Pago · solo '+(x.pid===yo().id?'tuya':'suya'),devolucion:'Devolución a '+nombreDe(x.para)})[x.tipo];
   return`${bar('Lo que pagó cada uno')}<main><div class="segc">${ps.map(q=>`<button class="${q.id===p.id?'on':''}" data-go="#persona/${q.id}">${esc(q.nombre)}</button>`).join('')}</div>
-  <div class="card totmes"><span class="small">Cuentas compartidas de ${nomMes}</span>
-   <div class="line"><span>Pagado entre ${ps.length>2?'todos':'los dos'}</span><b>${fmt(sumAp)}</b></div>
-   <div class="line"><span>Falta por pagar</span><b>${fmt(faltaTodos)}</b></div>
+  <div class="card totmes"><span class="small">Cuentas compartidas · ${nomMes}</span>
+   <div class="line"><span>Pagado este mes</span><b>${fmt(sumAp)}</b></div>
+   <div class="line"><span>Vencido (se debe ya)</span><b>${fmt(vencT)}</b></div>
+   <div class="line"><span>Al día (por pagar este mes)</span><b>${fmt(aldiaT)}</b></div>
    <div class="line" style="border-top:1px solid var(--line);padding-top:6px"><span><b>Total de gastos del mes</b></span><b style="font-size:1.2rem">${fmt(totalMes)}</b></div>
-   <span class="small">Es lo que se necesita este mes para las cuentas que comparten. Las cuentas "Solo mía" no entran: cada uno ve solo las suyas.</span></div>
+   <table class="qtab"><thead><tr><th></th><th>Pagado</th><th>Falta</th><th>Total</th></tr></thead><tbody>${qFilas.map(q=>`<tr><th>${QN[q]}${q==='q1'?` <span class="small">(${qcfg.q1d}–${qcfg.q1h})</span>`:q==='q2'?` <span class="small">(${qcfg.q2d}–fin)</span>`:''}</th><td>${fmt(qt[q].p)}</td><td>${fmt(qt[q].f)}</td><td>${fmt(r2(qt[q].p+qt[q].f))}</td></tr>`).join('')}<tr class="tot"><th>Mes</th><td>${fmt(sumAp)}</td><td>${fmt(r2(vencT+aldiaT))}</td><td>${fmt(totalMes)}</td></tr></tbody></table>
+   <span class="small">Pagado + vencido + al día. "Falta" junta lo vencido y lo que está al día. Cada cuenta va en la quincena de su cuota. Es lo que se necesita este mes para las cuentas que comparten; las "Solo mía" no entran.</span></div>
   ${esYo?`<div class="card perfil"><button class="avbtn" data-act="fotoPerfil" aria-label="Cambiar mi foto">${avatar(p.id,'grande')}<span class="cam">${I.cam}</span></button><span style="flex:1"><b>${esc(p.nombre)} (tú)</b><br><span class="small">Toca tu círculo para ${pf.foto?'cambiar tu foto':'poner tu foto'}</span>${pf.foto?'<br><button class="lnk" data-act="quitarFoto">Quitar foto</button>':''}</span></div>`:''}
-  <div class="card"><div style="display:flex;gap:10px;align-items:center">${avatar(p.id)}<span class="small">${esc(p.nombre)} aportó a cuentas compartidas en ${MESES[+mes.slice(5)-1]}</span></div><b style="font-size:1.6rem">${fmt(ap[p.id]||0)}</b><span class="small">${sumAp?Math.round((ap[p.id]||0)/sumAp*100):0} % de lo pagado entre ${ps.length>2?'todos':'los dos'} en ${MESES[+mes.slice(5)-1]}. Cuenta los pagos hechos este mes, aunque sean de una factura de otro mes.</span></div>
-  ${faltas.length?`<div class="msg w"><span>Le falta a ${esc(p.nombre)} de las cuotas de ${MESES[+mes.slice(5)-1]}:</span><b style="font-size:1.2rem">${fmt(faltas.reduce((t,o)=>t+o.f,0))}</b><span class="faltas">${faltas.map(o=>`${esc(o.c.nombre)} (${calc(o.c).k==='vencida'?'venció':'vence'} el ${fDia(o.c.limite)}): ${fmt(o.f)}`).join('<br>')}</span><span class="small">Son las cuotas de este mes que aún no están pagadas. Lo que se pagó de meses anteriores no se cuenta aquí.</span></div>`:''}
+  <div class="card"><div style="display:flex;gap:10px;align-items:center">${avatar(p.id)}<span class="small">${esc(p.nombre)} pagó en ${nomMes}</span></div><b style="font-size:1.6rem">${fmt(ap[p.id]||0)}</b><span class="small">${sumAp?Math.round((ap[p.id]||0)/sumAp*100):0} % de lo pagado entre ${ps.length>2?'todos':'los dos'} este mes. Abajo, en el historial, ves a qué cuota fue cada pago.</span></div>
+  ${vencMio.length?`<div class="msg w"><span>Vencido: le toca a ${esc(p.nombre)}</span><b style="font-size:1.2rem">${fmt(sumP(vencMio,p.id))}</b><div style="width:100%">${vencMio.map(linea).join('')}</div></div>`:`<div class="msg ok"><span>${esc(p.nombre)} no tiene nada vencido en las cuentas compartidas.</span></div>`}
+  ${aldiaMio.length?`<div class="card"><span class="small">Al día: por pagar en ${nomMes} (aún no vence)</span><b style="font-size:1.2rem">${fmt(sumP(aldiaMio,p.id))}</b>${aldiaMio.map(linea).join('')}</div>`:''}
   ${debe.map(o=>`<div class="msg w"><span>${esc(p.nombre)} le debe a ${esc(nombreDe(o.x.para))} <b>${fmt(o.x.pendiente)}</b> de ${esc(o.c.nombre)} (pago completo a medias).</span></div>`).join('')}
   <div class="sech"><p class="sec">Historial de ${esc(p.nombre)}</p>${esYo&&pagos.length?'<button class="lnk d" data-act="borrarHist">Borrar mi historial</button>':''}</div>
   ${pf.hist?`<p class="hint">Historial borrado el ${new Date(pf.hist).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'})}. Solo se ven los pagos de ahí en adelante.</p>`:''}
-  ${pagos.map(x=>{const c=porId('cuentas',x.cuentaId);if(!c)return'';return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${fDia(x.fecha)} · ${esc(tipoTxt(x,c))}</span></span><b style="font-size:.9rem">${fmt(x.valor)}</b></button>`}).join('')||'<div class="empty">Aún no hay pagos.</div>'}
+  ${pagos.map(x=>{const c=porId('cuentas',x.cuentaId);if(!c)return'';return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${c.limite?'Cuota del '+fDia(c.limite)+' · ':''}${esc(ESTADO[calc(c).k]==='Pagado'?'Pagada':ESTADO[calc(c).k])}</span><span class="small">Pagó el ${fDia(x.fecha)} · ${esc(tipoTxt(x,c))}</span></span><b style="font-size:.9rem">${fmt(x.valor)}</b></button>`}).join('')||'<div class="empty">Aún no hay pagos.</div>'}
   </main>`};
 async function fotoCuadrada(file,lado=192){const bmp=await createImageBitmap(file);const m=Math.min(bmp.width,bmp.height);const cv=document.createElement('canvas');cv.width=cv.height=lado;
   const x=cv.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(bmp,(bmp.width-m)/2,(bmp.height-m)/2,m,m,0,0,lado,lado);return cv.toDataURL('image/jpeg',.82)}
