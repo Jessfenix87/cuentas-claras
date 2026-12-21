@@ -27,6 +27,7 @@ function toast(t,ms=3200,accion){document.querySelectorAll('.toast').forEach(x=>
   if(accion){const b=document.createElement('button');b.className='tbtn';b.textContent=accion.texto;b.onclick=()=>{d.remove();accion.fn()};d.appendChild(b);ms=Math.max(ms,6000)}
   document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
 function hoja(html){cerrarHoja();const s=document.createElement('div');s.className='sheet';s.id='hoja';s.innerHTML=`<div class="box" role="dialog" aria-modal="true">${html}</div>`;s.addEventListener('click',e=>{if(e.target===s)cerrarHoja()});document.body.appendChild(s);const f=s.querySelector('input,button');if(f)f.focus();return s}
+addEventListener('hashchange',()=>{const h=$('#hoja');if(h&&h.dataset.cerrarAlSalir)cerrarHoja()});
 function cerrarHoja(){if(typeof pararEscaneo==='function')pararEscaneo();const s=$('#hoja');if(s)s.remove()}
 function confirmar(titulo,texto,si,{peligro}={}){return new Promise(ok=>{const s=hoja(`<h3>${esc(titulo)}</h3><p class="hint" style="font-size:.9rem">${texto}</p><button class="btn ${peligro?'d':'p'}" id="hSi">${esc(si)}</button><button class="btn o" id="hNo">Cancelar</button>`);s.querySelector('#hSi').onclick=()=>{cerrarHoja();ok(true)};s.querySelector('#hNo').onclick=()=>{cerrarHoja();ok(false)}})}
 function bar(titulo,atras='#inicio',extra=''){return`<div class="bar"><a class="ib" href="${atras}" data-back aria-label="Volver">${I.back}</a><h1>${esc(titulo)}</h1>${extra}</div>`}
@@ -68,8 +69,15 @@ function guardarPerfil(cambio){const p=yo();const ant=perfilDe(p.id);const n=Obj
 const avIn=pid=>{const f=perfilDe(pid).foto;return f&&/^data:image\/(jpeg|png|webp);base64,/.test(f)?`<img src="${f}" alt="">`:esc(iniDe(pid))};
 const avatar=(pid,cls='')=>`<span class="av ${dotCls(pid)} ${cls}">${avIn(pid)}</span>`;
 function descargar(blob,nombre){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
-function pedirArchivos(accept,capture){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept=accept;if(capture)i.capture='environment';else i.multiple=true;i.onchange=()=>ok([...(i.files||[])]);i.click()})}
-function pedirArchivo(accept,capture){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept=accept;if(capture)i.capture='environment';i.onchange=()=>ok(i.files&&i.files[0]);i.click()})}
+/* elegir archivo: mientras está abierta la cámara o la galería la app queda en segundo plano;
+   ccEligiendo evita que una actualización se instale justo ahí y se pierda el archivo elegido */
+function inputArchivo(accept,capture,multi,fin){const i=document.createElement('input');i.type='file';i.accept=accept;if(capture)i.capture='environment';else if(multi)i.multiple=true;
+  i.style.cssText='position:fixed;left:-9999px;width:1px;height:1px;opacity:0';document.body.appendChild(i);window.ccEligiendo=Date.now();
+  const listo=()=>{window.ccEligiendo=0;removeEventListener('focus',alVolver);setTimeout(()=>i.remove(),0)};
+  const alVolver=()=>setTimeout(()=>{if(!(i.files&&i.files.length))listo()},1500);addEventListener('focus',alVolver);
+  i.onchange=()=>{const fs=[...(i.files||[])];listo();fin(fs)};i.click()}
+function pedirArchivos(accept,capture){return new Promise(ok=>inputArchivo(accept,capture,true,ok))}
+function pedirArchivo(accept,capture){return new Promise(ok=>inputArchivo(accept,capture,false,fs=>ok(fs[0])))}
 /* privacidad: una cuenta "Solo mía" de otra persona, o una compartida en la que no estás, no se ve aquí (ni ella, ni sus pagos, recibos o avisos) */
 const puedoVer=c=>!!c&&(esDeCuenta(c,yo().id)||!!SES.local);
 const pagoVisible=p=>{const c=porId('cuentas',p.cuentaId);return!c||puedoVer(c)};
@@ -616,8 +624,10 @@ function pagoParaRecibo(c){const ps=vivos('pagos').filter(p=>p.cuentaId===c.id&&
 ACT.agrRec=async a=>{const c=porId('cuentas',a.dataset.c);if(!c)return;const p=pagoParaRecibo(c);if(!p)return toast('Registra el pago para adjuntar su comprobante.');const f=await elegirComprobante();if(!f)return;
   await guardarRecibo(f,c.id,p.id);toast('Comprobante guardado en el pago de '+fmt(p.valor)+' del '+fDia(p.fecha));render()};
 ACT.adjPago=async a=>{const f=await elegirComprobante();if(!f)return;await guardarRecibo(f,a.dataset.c,a.dataset.p);toast('Comprobante agregado a ese pago');render()};
-function elegirComprobante(){return new Promise(ok=>{const s=hoja(`<h3>Agregar comprobante</h3><button class="btn p" data-k="f">Tomar foto</button><button class="btn o" data-k="g">Elegir de la galería</button><button class="btn o" data-k="p">Elegir PDF</button><button class="btn o" data-k="x">Cancelar</button>`);
-  s.onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;cerrarHoja();if(k==='x')return ok(null);ok(await pedirArchivo(k==='p'?'application/pdf':'image/*',k==='f'))}})}
+/* la hoja se cierra al elegir, al cancelar, con el botón atrás del celular (busca data-k="no") o si sales de la pantalla */
+function elegirComprobante(){return new Promise(ok=>{const s=hoja(`<h3>Agregar comprobante</h3><button class="btn p" data-k="f">Tomar foto</button><button class="btn o" data-k="g">Elegir de la galería</button><button class="btn o" data-k="p">Elegir PDF</button><button class="btn o" data-k="no">Cancelar</button>`);
+  s.dataset.cerrarAlSalir='1';
+  s.onclick=async e=>{if(e.target===s)return ok(null);const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;cerrarHoja();if(k==='no')return ok(null);ok(await pedirArchivo(k==='p'?'application/pdf':'image/*',k==='f'))}})}
 async function guardarRecibo(file,cuentaId,pagoId,fecha){const id=uid();await idb.set(id,file);const ext=(file.name&&file.name.includes('.'))?'':(/pdf/.test(file.type)?'.pdf':'.jpg');
   return guardar('recibos',{id,cuentaId,pagoId,pid:yo().id,disp:DISP,nombre:(file.name||'comprobante')+ext,mime:file.type||'application/octet-stream',tam:file.size,fecha:fecha||hoyISO(),vistoPor:[yo().id]})}
 
@@ -1157,11 +1167,12 @@ ACT.subirRecYa=async a=>{a.disabled=true;a.textContent='Subiendo…';if(navigato
 /* marca de agua: dice a qué cuenta y pago pertenece la foto (el archivo guardado queda original) */
 function textoMarca(r){const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};const p=r.pagoId&&porId('pagos',r.pagoId);const d=pISO(p&&p.fecha||r.fecha);
   return{t1:'Comprobante · '+c.nombre,t2:[p?(p.tipo==='aporte'?'Aporte de ':'Pago de ')+fmt(p.valor):'',d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear(),nombreDe(r.pid)].filter(Boolean).join(' · '),mini:'Cuentas Claras · '+c.nombre}}
-async function conMarca(blob,r){if(!/^image\//.test(blob.type||r.mime||''))return blob;
+async function conMarca(blob,r,op){op=op||{};if(!/^image\//.test(blob.type||r.mime||''))return blob;
   const bmp=await createImageBitmap(blob);const W=bmp.width,H=bmp.height;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.drawImage(bmp,0,0);
   const m=textoMarca(r);const u=Math.max(12,Math.round(Math.min(W,H)/26));
   x.save();x.translate(W/2,H/2);x.rotate(-Math.PI/7);x.font=`700 ${u*1.3}px Inter,system-ui,sans-serif`;x.fillStyle='rgba(23,96,74,.16)';x.textAlign='center';
   const paso=u*7;for(let yy=-H;yy<H;yy+=paso)for(let xx=-W;xx<W;xx+=x.measureText(m.mini).width+u*4)x.fillText(m.mini,xx,yy);x.restore();
+  if(op.franja===false){const tipo0=/png/.test(blob.type)?'image/png':'image/jpeg';return await new Promise(ok=>cv.toBlob(b=>ok(b||blob),tipo0,.95))}
   const bh=u*3.6;x.fillStyle='rgba(23,96,74,.86)';x.fillRect(0,H-bh,W,bh);x.fillStyle='#E7B53C';x.fillRect(0,H-bh,W,Math.max(2,u/5));
   x.fillStyle='#fff';x.textAlign='left';x.font=`700 ${u*1.15}px Inter,system-ui,sans-serif`;x.fillText(m.t1,u,H-bh+u*1.55,W-u*2);x.font=`500 ${u*.95}px Inter,system-ui,sans-serif`;x.fillStyle='#e6f2ec';x.fillText(m.t2,u,H-bh+u*2.95,W-u*2);
   const tipo=/png/.test(blob.type)?'image/png':'image/jpeg';return await new Promise(ok=>cv.toBlob(b=>ok(b||blob),tipo,.95))}
@@ -1171,7 +1182,9 @@ ACT.vistaPrevia=()=>{const img=$('#vImg'),pdf=$('#vPdf');if(!img&&!pdf)return;ce
   const ov=document.createElement('div');ov.id='vprev';ov.className='vprev';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Vista previa del comprobante');
   ov.innerHTML='<div class="vpbar"><span class="small" id="vpTip">Toca el comprobante para verlo en tamaño real · pellizca para zoom</span><button class="btn p sm cerrar" data-act="cerrarVP">✕ Cerrar</button></div><div class="vpin" id="vpIn"></div>';
   const inn=ov.querySelector('#vpIn');
-  if(img){const im=document.createElement('img');im.src=img.src;im.alt=img.alt;im.id='vpImg';inn.appendChild(im);im.onclick=()=>{const real=inn.classList.toggle('real');$('#vpTip').textContent=real?'Tamaño real: desliza para recorrerlo · toca para verlo completo':'Toca el comprobante para verlo en tamaño real · pellizca para zoom'}}
+  if(img){const im=document.createElement('img');im.src=img.src;im.alt=img.alt;im.id='vpImg';inn.appendChild(im);
+    /* como al descargar: sin la franja de abajo, solo la marca de fondo que se repite */
+    const r=porId('recibos',rutaActual().arg);if(r)archivoDe(r).then(b=>b&&conMarca(b,r,{franja:false})).then(b=>{if(b&&document.contains(im))im.src=URL.createObjectURL(b)}).catch(()=>{});im.onclick=()=>{const real=inn.classList.toggle('real');$('#vpTip').textContent=real?'Tamaño real: desliza para recorrerlo · toca para verlo completo':'Toca el comprobante para verlo en tamaño real · pellizca para zoom'}}
   else{inn.classList.add('pdf');pdf.querySelectorAll('canvas').forEach(c=>{const n=document.createElement('canvas');n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(c,0,0);inn.appendChild(n)})}
   document.body.appendChild(ov);document.body.classList.add('sinScroll');ov.querySelector('[data-act="cerrarVP"]').focus()};
 function cerrarVP(){const o=$('#vprev');if(o){o.remove();document.body.classList.remove('sinScroll')}}

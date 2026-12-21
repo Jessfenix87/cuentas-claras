@@ -217,7 +217,8 @@ let aplicando=false;
 /* sin formularios a medio llenar, hojas abiertas ni la guía: se puede recargar sin que pierdas nada */
 const pantallaTranquila=()=>!document.querySelector('.sheet,#pdfFull,.guia,#lock:not([hidden]),#splash')&&/^(#(inicio|calendario|resumen|avisos|menu)?)?$/.test(location.hash.split('/')[0]);
 /* devuelve false si no se pudo porque tienes algo abierto (el botón Actualizar ya te lo dice) */
-function aplicarActualizacion(fuera,forzar){const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');if(aplicando||!(sc>ACTUAL&&p))return true;const oculto=fuera||document.hidden||forzar;
+function aplicarActualizacion(fuera,forzar){const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');if(aplicando||!(sc>ACTUAL&&p))return true;
+  if(window.ccEligiendo&&Date.now()-window.ccEligiendo<10*60e3&&!forzar)return true; /* estás en la cámara o la galería: no recargar, se perdería el archivo */const oculto=fuera||document.hidden||forzar;
   if(document.querySelector('.sheet,#pdfFull,.guia')&&!oculto)return false; /* no interrumpir algo abierto: espera a que salgas */
   if(/^#(nueva|pagar|elegir|subir|importar)/.test(location.hash)&&!oculto)return false; /* un formulario a medio llenar no se pierde: espera */
   aplicando=true;if(oculto)try{sessionStorage.setItem('cc-oculto',String(Date.now()))}catch(e){}

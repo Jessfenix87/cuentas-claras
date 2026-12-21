@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 30 · 21/12/2026
+- **La hoja "Agregar comprobante" ya no se queda abierta.** Se cierra al elegir, con Cancelar, tocando afuera, con el botón atrás del celular o si sales de la pantalla.
+- **El comprobante elegido sí queda guardado.** Mientras estás en la cámara o la galería la app ya no se actualiza sola (antes podía recargarse justo ahí y perder el archivo); se actualiza cuando vuelves y no estás haciendo nada.
+- **Vista previa sin la franja de abajo.** Se ve como al descargar, solo con la marca de agua de fondo que se repite. El visor normal y Descargar siguen igual.
+
 ## 2.10.0 arreglo 29 · 21/12/2026
 - **"Lo que pagó cada uno" y Resumen: lo aportado cuenta los pagos hechos en el mes**, aunque sean de una factura de otro mes. Antes, pagar en diciembre la factura de noviembre (ej.: Emcali Apto y Gas Doña Dani) no sumaba; ahora Vanessa aparece con $ 789.680 en diciembre.
 - **"Le falta a…" ahora lista cada cuota con su fecha y valor** (ej.: "Gas Doña Dani (vence el 31 dic): $ 232.221"), para que se vea que es la cuota de diciembre y no la de noviembre que ya se pagó.
