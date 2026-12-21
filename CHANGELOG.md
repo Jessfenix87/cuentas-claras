@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 5 · 21/12/2026
+- **Nueva cuenta: ¿desde cuándo está vencida?** Si "Pagar hasta" ya pasó, aparece la pregunta con opciones: *Solo esta*, *Hace 1 mes*, *2*, *3* (o "Más atrás", hasta 12 meses o 24 quincenas). Al guardar, la app crea las cuotas de esos meses (cada una aparte, sin pagar) y antes de guardar te dice cuántas debes y cuánto suman.
+- En el detalle de una cuenta con varias cuotas vencidas sale el total que debes (y tu parte si es compartida).
+- Si la cuenta se paga una sola vez, el valor no cambia: la app te sugiere elegir "Cada mes".
+- Solo cambia la app; el Cerebro sigue igual.
+
 ## 2.10.0 arreglo 4 · 21/12/2026
 - **Importar cuentas: con quién, cuenta por cuenta.** Si el hogar tiene 3 o más personas, debajo de cada cuenta compartida aparecen los nombres: tocas para sacar o meter a alguien solo en esa cuenta (tú siempre vas). Ej.: Claro Vane solo con Vane y el resto con todos, en una sola pasada.
 - Lo de arriba ("¿Con quién se comparten?") sigue poniéndolas todas igual; si lo tocas, deshace lo que cambiaste cuenta por cuenta.

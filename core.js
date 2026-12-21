@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=4,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=5,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -185,6 +185,22 @@ function siguienteFecha(c){const r=repiteDe(c);if(r==='mes')return{limite:addMon
   else t=new Date(d.getFullYear(),d.getMonth()+1,an);
   const limite=isoOf(t);let corte=c.corte;if(corte){const x=pISO(corte);x.setDate(x.getDate()+dias(c.limite,limite));corte=isoOf(x)}
   return{limite,corte}}
+/* al revés de siguienteFecha: la cuota de antes (para "vencida desde hace…") */
+function anteriorFecha(c){const r=repiteDe(c);if(r==='mes')return{limite:addMonthsISO(c.limite,-1),corte:addMonthsISO(c.corte,-1)};
+  const d=pISO(c.limite),an=diaAncla(c);let t;
+  if(d.getDate()<=15){const last=new Date(d.getFullYear(),d.getMonth(),0).getDate();t=new Date(d.getFullYear(),d.getMonth()-1,Math.min(an+15,last))}
+  else t=new Date(d.getFullYear(),d.getMonth(),an);
+  const limite=isoOf(t);let corte=c.corte;if(corte){const x=pISO(corte);x.setDate(x.getDate()+dias(c.limite,limite));corte=isoOf(x)}
+  return{limite,corte}}
+/* cuenta nueva que ya está vencida: si en verdad se debe desde n cuotas antes, las fechas de esas cuotas
+   (de la más vieja a la que escribiste) y cuántas quedan vencidas en total (contando las que la app crea sola hasta hoy) */
+function planVencida(o,n){const rep=o.repite||'no';if(rep==='no'||!o.limite)return{atras:[],vencidas:o.limite&&o.limite<hoyISO()?[o.limite]:[]};
+  const an=diaAncla({limite:o.limite});const base={limite:o.limite,corte:o.corte||'',repite:rep,diaQ:rep==='quincena'?an:undefined};
+  const atras=[];let u=base;for(let i=0;i<n;i++){const a=anteriorFecha(u);u=Object.assign({},base,a);atras.unshift(a)}
+  const hoy=hoyISO(),hoyM=ymHoy();const todas=atras.map(a=>a.limite).concat(o.limite);
+  /* hacia adelante, igual que asegurarRecurrentes: cada mes hasta el mes actual; cada quincena hasta que la fecha no haya pasado */
+  let c=base,cu=(+o.cuota||1),g=0;while(g++<48&&!(o.cuotas&&cu>=o.cuotas)&&(rep==='mes'?ym(c.limite)<hoyM:c.limite<hoy)){c=Object.assign({},base,siguienteFecha(c));cu++;todas.push(c.limite)}
+  return{atras,vencidas:todas.filter(l=>l<hoy)}}
 function siguienteDe(c){if(!c.serie)return null;return vivos('cuentas').filter(o=>o.serie===c.serie&&o.limite>c.limite).sort((a,b)=>a.limite.localeCompare(b.limite))[0]||null}
 /* limpieza: si una cuota de una cuenta que se repite fue eliminada, las cuotas de esa misma cuenta
    con fecha posterior y sin ningún pago son sobrantes (versiones anteriores solo borraban una) */
