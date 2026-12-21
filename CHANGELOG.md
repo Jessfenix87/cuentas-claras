@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 24 · 21/12/2026
+- **"¿Debes facturas anteriores?" también cuando la cuota que editas ya está pagada.** Antes, si la cuota (ej.: la de 29 dic) ya tenía su pago completo, Editar no mostraba la pregunta y no había forma de agregar la factura vencida de antes (ej.: la de 26 nov). Ahora sale, con "Otra fecha" incluida: se crea la cuota de 26 nov vencida, aparte, y la de diciembre queda pagada como estaba, con sus pagos.
+- El aviso al guardar dice "se agregó 1 cuota vencida". El Cerebro sigue igual.
+
 ## 2.10.0 arreglo 23 · 21/12/2026 (Cerebro 2.10.2)
 - **La IA lee las facturas en PDF aunque el celular no diga qué tipo de archivo es.** Algunos celulares entregan el PDF sin tipo y la app lo mandaba como foto; Gemini lo rechazaba y salía "La IA no respondió". Ahora la app y el Cerebro miran los primeros bytes del archivo para saber si es PDF, JPG, PNG, WebP o HEIC. Si no es ninguno, la app lo dice antes de gastar un pedido de IA.
 - **El error dice la causa real:** "no pudo leer este archivo (y el motivo que da Gemini)", "Gemini se quedó sin cupo", "Gemini está fallando ahora" o "en pausa por un error reciente". Un archivo que Gemini no pudo leer ya no deja la IA en pausa para los siguientes (antes la pausaba un minuto, aunque "Probar la IA" dijera que funciona).
