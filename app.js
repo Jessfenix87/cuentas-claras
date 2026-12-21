@@ -641,7 +641,7 @@ VISTAS.nueva=id=>{
   <div><span class="l">Categoría</span><div class="pills">${CATS.map(k=>`<button type="button" class="pill ${F.categoria===k?'on':''}" data-act="nCat" data-v="${k}">${k}</button>`).join('')}</div></div>
   <div><label class="l" for="nVal">Valor</label><input class="in" id="nVal" data-f="valor" data-live="parts" data-money inputmode="numeric" value="${esc(fmtIn(F.valor))}" placeholder="$ 0"></div>
   <div class="row2"><div><label class="l" for="nCor">Fecha de corte</label><input class="in" id="nCor" type="date" data-f="corte" value="${esc(F.corte)}"></div><div><label class="l" for="nLim">Pagar hasta</label><input class="in" id="nLim" type="date" data-f="limite" data-live="lim" value="${esc(F.limite)}"></div></div>
-  <p class="hint">El corte es cuando cierra el periodo; "pagar hasta" es la fecha límite.</p>${ed?'':'<div id="nVenc"></div>'}
+  <p class="hint">El corte es cuando cierra el periodo; "pagar hasta" es la fecha límite.</p>${ed&&calc(ed).completo?'':'<div id="nVenc"></div>'}
   <div><span class="l">¿Cómo la quieres organizar?</span><div class="segc">${seg(F.periodo==='mensual','nPer','mensual','Mensual')}${seg(F.periodo==='quincenal','nPer','quincenal','Quincenal')}</div></div>
   ${F.periodo==='quincenal'?`<div><span class="l">¿En qué quincena entra?</span><div class="row2"><button type="button" class="pill ${F.quincena===1?'on':''}" data-act="nQ" data-v="1" style="min-height:44px">1.ª · del ${qc.q1d} al ${qc.q1h}</button><button type="button" class="pill ${F.quincena===2?'on':''}" data-act="nQ" data-v="2" style="min-height:44px">2.ª · del ${qc.q2d} a fin de mes</button></div></div>`:''}
   <div><span class="l">¿De quién es esta cuenta?</span><div class="segc">${seg(F.compartida,'nComp','1','Compartida')}${seg(!F.compartida,'nComp','0','Solo mía')}</div></div>
@@ -697,7 +697,13 @@ LIVE.cuotas=()=>{['#nCuotaW','#nCredW'].forEach(k=>{const w=$(k);if(w)w.hidden=!
 /* cuenta nueva con "Pagar hasta" ya pasado: ¿desde cuándo la debes? (cada mes o quincena vencida queda como cuota aparte) */
 function vencMax(){const rep=F.repite||'no',cuotas=money(F.cuotas)>1?money(F.cuotas):0,cuota=cuotas?Math.max(1,Math.min(cuotas,money(F.cuota)||1)):1;
   return{rep,cuotas,cuota,max:rep==='no'?0:Math.min(rep==='quincena'?24:12,cuotas?cuota-1:99)}}
-LIVE.venc=()=>{const el=$('#nVenc');if(!el)return;if(!F.limite||F.limite>=hoyISO()){el.innerHTML='';return}
+/* lo que quedaría debiendo: las cuotas vencidas sin pagar que ya existen en esa cuenta + las que se crearían (sin repetir mes) */
+function vencPreview(ed,n){const {rep,cuotas,cuota}=vencMax(),v=money(F.valor),hoy=hoyISO();const key=l=>rep==='quincena'?l:ym(l);
+  const p=planVencida({limite:F.limite,corte:F.corte,repite:rep,cuota,cuotas},n);const otras=ed&&ed.serie?vivos('cuentas').filter(o=>o.serie===ed.serie&&o.id!==ed.id):[];const m=new Map();
+  otras.forEach(o=>{if(!o.limite||o.limite>=hoy)return;const y=calc(o);if(!y.completo)m.set(key(o.limite),{l:o.limite,v:y.resta})});
+  p.vencidas.forEach(l=>{const k=key(l);if(m.has(k)||otras.some(o=>key(o.limite)===k))return;m.set(k,{l,v:ed&&k===key(F.limite)?Math.max(0,v-calc(ed).total):v})});
+  const a=[...m.values()].sort((x,y)=>x.l.localeCompare(y.l));return{N:a.length,total:a.reduce((t,x)=>t+x.v,0),desde:a.length?a[0].l:F.limite}}
+LIVE.venc=()=>{const el=$('#nVenc');if(!el)return;if(!F.limite||F.limite>=hoyISO()){el.innerHTML='';return}const edV=(()=>{const {arg}=rutaActual();return arg?porId('cuentas',arg):null})();
   const {rep,cuotas,cuota,max}=vencMax(),v=money(F.valor);
   if(rep==='no'){el.innerHTML=`<div class="msg w"><span>⚠️ Con esta fecha queda <b>vencida</b> desde el ${fDia(F.limite)}.</span><span>Como se paga una sola vez, el valor no cambia. Si es de todos los meses y debes varios, elige <b>Cada mes</b> en "¿Se repite?" y aquí podrás decir desde cuándo la debes.</span></div>`;return}
   const n=Math.min(+F.vencN||0,max);F.vencN=n;
@@ -706,9 +712,9 @@ LIVE.venc=()=>{const el=$('#nVenc');if(!el)return;if(!F.limite||F.limite>=hoyISO
   const pill=k=>`<button type="button" class="pill ${n===k?'on':''}" data-act="nVenc" data-v="${k}" aria-pressed="${n===k}">${n===k?'✓ ':''}${k?'Hace '+per(k)+' · '+fDia(desde(k)):'Solo esta · '+fDia(F.limite)}</button>`;
   const ks=[0,1,2,3].filter(k=>k<=max);
   const mas=max>3?`<div><label class="l" for="nVencMas">Más atrás</label><select class="in" id="nVencMas" data-f="vencN" data-live="venc" style="width:auto"><option value="${n<=3?n:0}" ${n<=3?'selected':''}>Elegir…</option>${Array.from({length:max-3},(_,i)=>i+4).map(k=>`<option value="${k}" ${n===k?'selected':''}>Hace ${per(k)} · ${fDia(desde(k))}</option>`).join('')}</select></div>`:'';
-  const p=planVencida({limite:F.limite,corte:F.corte,repite:rep,cuota,cuotas},n),N=p.vencidas.length;
-  el.innerHTML=`<div class="card"><span class="l" style="margin:0">⚠️ Queda vencida. ¿Desde cuándo la debes?</span><div class="pills">${ks.map(pill).join('')}</div>${mas}
-   <p class="hint" style="margin:0">${N>1?`Debes <b>${N} cuotas</b> (desde el ${fDia(p.vencidas[0])})${v?': en total <b>'+fmt(N*v)+'</b>':''}. Cada una queda aparte, para pagarlas de a una.`:`Debes 1 cuota${v?' de '+fmt(v):''}. Si la debes desde antes, elige desde cuándo.`}${cuotas&&max===0?' Es la cuota 1: no hay cuotas anteriores.':''}</p></div>`};
+  const pv=vencPreview(edV,n),N=pv.N;
+  el.innerHTML=`<div class="card"><span class="l" style="margin:0">⚠️ ${edV?'Está':'Queda'} vencida. ¿Desde cuándo la debes?</span><div class="pills">${ks.map(pill).join('')}</div>${mas}
+   <p class="hint" style="margin:0">${N>1?`Debes <b>${N} cuotas</b> (desde el ${fDia(pv.desde)})${v?': en total <b>'+fmt(pv.total)+'</b>':''}. Cada una queda aparte, para pagarlas de a una.${edV&&n?' Las que ya estén en la app no se repiten.':''}`:`Debes 1 cuota${v?' de '+fmt(v):''}. Si la debes desde antes, elige desde cuándo.`}${cuotas&&max===0?' Es la cuota 1: no hay cuotas anteriores.':''}</p></div>`};
 ACT.nVenc=a=>{F.vencN=+a.dataset.v;LIVE.venc()};
 ACT.nRec=a=>{F.recordar[a.dataset.v]=!F.recordar[a.dataset.v];render()};
 ACT.nGuardar=async()=>{
@@ -727,7 +733,18 @@ ACT.nGuardar=async()=>{
   const tasa=credito&&parseFloat(String(F.tasa||'').replace(',','.'))>0?parseFloat(String(F.tasa).replace(',','.')):null;const saldoBanco=credito&&money(F.saldo)>0?money(F.saldo):null;
   if(seguro&&seguro>=valor)return toast('El seguro debe ser menor que el valor de la cuota.');if(saldoBanco&&saldoBanco>credito)return toast('El saldo no puede ser mayor que el valor del crédito.');
   const base={nombre,categoria:F.categoria,valor,corte:F.corte||'',limite:F.limite,periodo:F.periodo,quincena:F.periodo==='quincenal'?F.quincena:null,compartida:!!F.compartida,duenio:F.compartida?null:(ed&&ed.duenio)||yo().id,entre,division,repite:F.repite,recurrente:F.repite!=='no',cuotas,cuota,credito,seguro,tasa,tasaU:tasa?(F.tasaU==='EA'?'EA':'EM'):null,link,recordar:F.recordar,nota:(F.nota||'').trim(),icono:F.icono||''};
-  if(ed){const antes=JSON.parse(JSON.stringify(ed));Object.assign(ed,base);if(base.repite!=='no')ed.fin=false;if(base.repite==='quincena')delete ed.diaQ;if(saldoBanco)fijarSaldo(ed,saldoBanco);guardar('cuentas',ed);avisarEdicion(antes,ed);toast('Cambios guardados');history.length>1?history.back():ir('#detalle/'+ed.id);return}
+  if(ed){const antes=JSON.parse(JSON.stringify(ed));const vmE=vencMax();const nE=F.limite<hoyISO()&&!calc(ed).completo?Math.min(+F.vencN||0,vmE.max):0;const prevE=nE?vencPreview(ed,nE):null;
+    Object.assign(ed,base);if(base.repite!=='no')ed.fin=false;if(base.repite==='quincena')delete ed.diaQ;if(saldoBanco)fijarSaldo(ed,saldoBanco);
+    /* "¿desde cuándo la debes?" al editar (también las que entraron por Importar): crea las cuotas de antes que falten */
+    let nuevas=0;if(nE){if(!ed.serie)ed.serie=uid();const rep=F.repite,key=l=>rep==='quincena'?l:ym(l);const atrasE=planVencida({limite:F.limite,corte:F.corte,repite:rep},nE).atras;
+      const anQ=rep==='quincena'?diaAncla({limite:F.limite}):null,q1h=(DB.hogar.cfg||{q1h:15}).q1h||15;const otras=vivos('cuentas').filter(o=>o.serie===ed.serie&&o.id!==ed.id);
+      atrasE.forEach((a,i)=>{if(otras.some(o=>key(o.limite)===key(a.limite)))return;let id=ed.serie+'-'+key(a.limite);if(porId('cuentas',id))id+='-'+uid().slice(0,4);
+        const o=Object.assign({},ed,{id,limite:a.limite,corte:a.corte||'',creadoPor:yo().id,creada:Date.now()});['borrado','mod','saldo','saldoK','saldoFecha','importada','archivada','limpiada'].forEach(k=>delete o[k]);
+        if(cuotas)o.cuota=Math.max(1,(cuota||1)-(atrasE.length-i));if(anQ)o.diaQ=anQ;if(o.periodo==='quincenal'&&rep==='quincena')o.quincena=pISO(a.limite).getDate()<=q1h?1:2;guardar('cuentas',o,{silencio:true});nuevas++});
+      if(anQ&&nuevas)ed.diaQ=anQ}
+    guardar('cuentas',ed);avisarEdicion(antes,ed);
+    if(nuevas){asegurarRecurrentes();if(ed.compartida&&personas().length>1)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:ed.id,para:entreDe(ed),t1:`${T(yo().id)} marcó ${ed.nombre} como vencida desde el ${fDia(prevE.desde)}`,t2:`Se deben ${prevE.N} cuotas: ${fmt(prevE.total)} en total`,tag:'Cuenta editada',fecha:Date.now()})}
+    toast(nuevas?'Cambios guardados · '+prevE.N+' cuotas vencidas':'Cambios guardados');history.length>1?history.back():ir('#detalle/'+ed.id);return}
   const serie=uid();const idDe=l=>serie+'-'+(F.repite==='quincena'?l:ym(l));
   /* "vencida desde hace…": primero las cuotas de antes (cada una aparte, sin pagar) */
   const vm=vencMax();const nV=F.limite<hoyISO()?Math.min(+F.vencN||0,vm.max):0;const atras=nV?planVencida({limite:F.limite,corte:F.corte,repite:F.repite},nV).atras:[];
