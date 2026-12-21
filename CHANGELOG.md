@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 31 · 21/12/2026
+- **La factura que lee la IA queda guardada en la cuenta.** Al crear una cuenta con "Llenar con foto del recibo (IA)", la foto o PDF se guarda en esa cuota, se sube a Drive como los comprobantes y la ven todos los que comparten la cuenta. Sale aparte, en "Factura de la empresa": no es un comprobante de pago ni cuenta como pago. Si no la quieres guardar, toca "No guardarla" antes de guardar la cuenta. El Cerebro sigue igual.
+
 ## 2.10.0 arreglo 30 · 21/12/2026
 - **La hoja "Agregar comprobante" ya no se queda abierta.** Se cierra al elegir, con Cancelar, tocando afuera, con el botón atrás del celular o si sales de la pantalla.
 - **El comprobante elegido sí queda guardado.** Mientras estás en la cámara o la galería la app ya no se actualiza sola (antes podía recargarse justo ahí y perder el archivo); se actualiza cuando vuelves y no estás haciendo nada.

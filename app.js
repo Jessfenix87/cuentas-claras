@@ -410,7 +410,10 @@ VISTAS.detalle=id=>{
      ${ps.filter(p=>x.falta[p.id]>0).map(p=>`<div class="line msg w" style="flex-direction:row"><span>Falta por parte de ${esc(p.nombre)}</span><b>${fmt(x.falta[p.id])}</b></div>`).join('')}
      ${x.deudas.filter(d=>d.pendiente>0).map(d=>`<div class="msg w"><span>Era a medias: <b>${esc(nombreDe(d.de))}</b> le debe a <b>${esc(nombreDe(d.para))}</b> su parte, <b>${fmt(d.pendiente)}</b>.</span>${d.de===yo().id||SES.local?`<button class="btn o sm" data-act="devolver" data-id="${c.id}" data-de="${d.de}" data-para="${d.para}" data-v="${d.pendiente}">${d.de===yo().id?'Ya le devolví su parte':'Registrar que '+esc(nombreDe(d.de))+' ya devolvió'}</button>`:''}</div>`).join('')}</div>`;
   }else aportes=`<div class="card"><div class="line"><b>Pagado</b><b>${fmt(Math.min(x.total,c.valor))} de ${fmt(c.valor)}</b></div><div class="prog"><i style="width:${Math.min(100,x.total/c.valor*100)}%"></i></div>${x.resta&&!x.completo?`<p class="hint">Faltan ${fmt(x.resta)}.</p>`:''}</div>`;
-  const recs=vivos('recibos').filter(r=>r.cuentaId===c.id).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  const todosRec=vivos('recibos').filter(r=>r.cuentaId===c.id).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  /* la factura que leyó la IA va aparte: no es un comprobante de pago ni cuenta como pago */
+  const facs=todosRec.filter(r=>r.tipo==='factura'),recs=todosRec.filter(r=>r.tipo!=='factura');
+  const facHtml=facs.map(r=>`<div class="recw"><button class="recdel" data-act="borrarRecibo" data-id="${r.id}" tabindex="-1">Eliminar</button><button class="rec desl fac" data-go="#recibo/${r.id}" data-swipe="${r.id}" aria-label="Factura de ${esc(c.nombre)}. Desliza a la izquierda para eliminar"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1;min-width:0"><b>Factura de ${esc(c.nombre)}</b><br><span class="small">Leída con IA · la agregó ${esc(nombreDe(r.pid))} el ${fDia(r.fecha)}</span><br><span class="small">Toca para ver en grande</span><br><span class="deslz" aria-hidden="true"><i>⬅</i> Desliza para eliminar 🗑</span></span></button></div>`).join('');
   const recHtml=recs.length?recs.map(r=>{const visto=(r.vistoPor||[]).filter(p=>p!==r.pid&&ps.some(q=>q.id===p));const ot=(c.compartida?entreDe(c):ps.map(q=>q.id)).some(id=>id!==r.pid);
     return`<div class="recw"><button class="recdel" data-act="borrarRecibo" data-id="${r.id}" tabindex="-1">Eliminar</button><button class="rec desl" data-go="#recibo/${r.id}" data-swipe="${r.id}" aria-label="Comprobante de ${esc(nombreDe(r.pid))}. Desliza a la izquierda para eliminar"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1;min-width:0"><b>Comprobante de ${esc(nombreDe(r.pid))}</b><br><span class="small">${[(r.pagoId&&porId('pagos',r.pagoId))?'Pago de '+fmt(porId('pagos',r.pagoId).valor):'',fDia(r.fecha),ot?(visto.length?'Visto por '+esc(listaNombres(visto.map(nombreDe)))+' ✓':'Sin ver todavía'):''].filter(Boolean).join(' · ')}</span><br><span class="small">Toca para ver en grande</span><br><span class="deslz" aria-hidden="true"><i>⬅</i> Desliza para eliminar 🗑</span></span></button></div>`}).join(''):'<p class="hint">Aún no hay comprobantes.</p>';
   const conRec=new Set(recs.map(r=>r.pagoId).filter(Boolean));
@@ -429,6 +432,7 @@ VISTAS.detalle=id=>{
   ${tiraCuotas(c)}
   ${bloqueRepite(c,x)}
   ${c.link?`<button class="btn o" data-act="irPagar" data-u="${esc(c.link)}">Ir a pagar ↗</button><p class="hint">"Ir a pagar" abre la página de pagos de la empresa.</p>`:''}
+  ${facs.length?`<p class="sec" style="margin:0">Factura de la empresa</p><div class="recs">${facHtml}</div>`:''}
   <div class="line"><p class="sec" style="margin:0">Recibos adjuntos</p>${recs.length?`<button class="btn o sm" style="min-height:34px" data-act="bajarRecibos" data-c="${c.id}">⬇ Descargar todos (${recs.length})</button>`:''}</div><div class="recs">${recHtml}</div>${pagoParaRecibo(c)?`<button class="btn rc" data-act="agrRec" data-c="${c.id}">📎 Agregar comprobante</button><p class="hint">Se agrega uno más: no quita ni reemplaza los que ya están. Queda pegado al pago más reciente que aún no tenga comprobante (si todos tienen, al más reciente). Para otro pago, usa los botones de ese pago en el Historial.</p>`:`<p class="hint">Registra el pago para adjuntar su comprobante.</p>`}
   <p class="sec">Historial${c.serie&&hermanas(c).length?' de esta cuota':''}</p><div class="card hist">${hist}</div>${histOtras}
   ${puedeQuitarCuota(c)?`<button class="btn o sm" data-act="quitarCuota" data-id="${c.id}" style="align-self:center;margin-top:8px">Quitar solo esta cuota (${esc(etqCuota(c))})</button>`:''}
@@ -628,8 +632,8 @@ ACT.adjPago=async a=>{const f=await elegirComprobante();if(!f)return;await guard
 function elegirComprobante(){return new Promise(ok=>{const s=hoja(`<h3>Agregar comprobante</h3><button class="btn p" data-k="f">Tomar foto</button><button class="btn o" data-k="g">Elegir de la galería</button><button class="btn o" data-k="p">Elegir PDF</button><button class="btn o" data-k="no">Cancelar</button>`);
   s.dataset.cerrarAlSalir='1';
   s.onclick=async e=>{if(e.target===s)return ok(null);const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;cerrarHoja();if(k==='no')return ok(null);ok(await pedirArchivo(k==='p'?'application/pdf':'image/*',k==='f'))}})}
-async function guardarRecibo(file,cuentaId,pagoId,fecha){const id=uid();await idb.set(id,file);const ext=(file.name&&file.name.includes('.'))?'':(/pdf/.test(file.type)?'.pdf':'.jpg');
-  return guardar('recibos',{id,cuentaId,pagoId,pid:yo().id,disp:DISP,nombre:(file.name||'comprobante')+ext,mime:file.type||'application/octet-stream',tam:file.size,fecha:fecha||hoyISO(),vistoPor:[yo().id]})}
+async function guardarRecibo(file,cuentaId,pagoId,fecha,tipo){const id=uid();await idb.set(id,file);const ext=(file.name&&file.name.includes('.'))?'':(/pdf/.test(file.type)?'.pdf':'.jpg');
+  return guardar('recibos',{id,cuentaId,pagoId,pid:yo().id,disp:DISP,nombre:(file.name||(tipo==='factura'?'factura':'comprobante'))+ext,...(tipo?{tipo}:{}),mime:file.type||'application/octet-stream',tam:file.size,fecha:fecha||hoyISO(),vistoPor:[yo().id]})}
 
 /* =================== REGISTRAR PAGO (y "Guardar recibo" desde Compartir) =================== */
 function pendientesPara(sel){const hoyM=ymHoy();return visibles().filter(c=>c.id===sel||(!calc(c).completo&&ym(c.limite)<=ymAdd(hoyM,1))).sort((a,b)=>String(a.limite).localeCompare(b.limite))}
@@ -737,7 +741,7 @@ VISTAS.nueva=id=>{
   const seg=(on,act,d,l)=>`<button type="button" class="${on?'on':''}" data-act="${act}" data-v="${d}">${l}</button>`;
   const iaOk=CFG.ia;
   return`${bar(ed?'Editar cuenta':'Nueva cuenta',ed?'#detalle/'+id:'#inicio')}<main>
-  ${ed?'':`${iaOk?`<button class="btn o" data-act="iaRecibo" id="iaBtn">${I.ia} Llenar con foto del recibo (IA)</button>`:''}<button class="btn o sm" data-go="#importar" style="align-self:center">¿Tienes varias? Importar desde Excel</button>`}
+  ${ed?'':`${iaOk?`<button class="btn o" data-act="iaRecibo" id="iaBtn">${I.ia} Llenar con foto del recibo (IA)</button>`:''}${F.reciboIA?`<p class="hint" style="margin:0">📄 Al guardar, la factura que leyó la IA queda guardada en la cuenta (sección "Factura de la empresa"), para todos los que la comparten. <button class="lnk d" data-act="iaQuitarFac">No guardarla</button></p>`:''}<button class="btn o sm" data-go="#importar" style="align-self:center">¿Tienes varias? Importar desde Excel</button>`}
   <div><label class="l" for="nNom">Nombre de la cuenta</label><input class="in" id="nNom" data-f="nombre" data-live="icono" value="${esc(F.nombre)}" placeholder="Ej.: Energía"></div>
   <div class="card ico-card"><div class="line"><span class="ini ico big" id="nIco">${F.icono||iconoAuto({nombre:F.nombre,categoria:F.categoria})}</span><span style="flex:1"><b>Ícono</b><br><span class="small" id="nIcoTxt">${F.icono?'Elegido por ti':'Automático: según el nombre o la categoría'}</span></span><button type="button" class="btn o sm" data-act="nIcoVer">${F.verIco?'Listo':'Cambiar'}</button></div>
    ${F.verIco?`<div class="ico-grid"><button type="button" class="pill ${!F.icono?'on':''}" data-act="nIco" data-v="">Automático</button>${ICONOS_ELEGIR.map(e=>`<button type="button" class="ico-op ${F.icono===e?'on':''}" data-act="nIco" data-v="${e}" aria-label="Ícono ${e}">${e}</button>`).join('')}</div>`:''}</div>
@@ -930,6 +934,7 @@ ACT.nGuardar=async()=>{
     if(cuotas)o.cuota=cuota-(atras.length-i);if(anQ)o.diaQ=anQ;if(o.periodo==='quincenal'&&F.repite==='quincena')o.quincena=pISO(a.limite).getDate()<=q1h?1:2;guardar('cuentas',o,{silencio:true})});
   const nVenc=atras.length?planAtras(nV,{cuota:cuota||1,cuotas}).vencidas.length:0;
   const c=Object.assign({id:idDe(F.limite),serie,creadoPor:yo().id,creada:Date.now()},base);if(anQ&&atras.length)c.diaQ=anQ;if(saldoBanco)fijarSaldo(c,saldoBanco);guardar('cuentas',c);
+  if(F.reciboIA){try{await guardarRecibo(F.reciboIA,c.id,null,null,'factura')}catch(e){toast('No se pudo guardar la factura en la cuenta.')}delete F.reciboIA}
   if(c.compartida)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:c.id,para:entreDe(c),t1:`${T(yo().id)} creó la cuenta ${c.nombre} por ${fmt(valor)}`,t2:`Pagar hasta ${fDia(c.limite)} · ${esUna(c)?(()=>{const ots=entreDe(c).filter(id=>id!==c.division.quien);return'La paga solo '+T(c.division.quien)+(ots.length?'; '+listaNombres(ots.map(T))+(ots.length===1?' solo la ve.':' solo la ven.'):'.')})():entreDe(c).map(id=>T(id)+': '+fmt(parte(c,id))).join(' · ')}${nVenc?` · Vencida desde el ${fDia(atras[0].limite)}: ${nVenc} cuotas, ${fmt(nVenc*valor)} en total`:''}`,tag:'Cuenta nueva',fecha:Date.now()});
   if(c.link)await ofrecerLink(c);
   asegurarRecurrentes();toast(nVenc?'Cuenta guardada · '+nVenc+' cuotas vencidas':'Cuenta guardada');ir('#inicio')};
@@ -967,6 +972,7 @@ function avisarEdicion(antes,c){if(!(antes.compartida||c.compartida)||personas()
   const corto=l=>{const t=l.replace(/^(el|la|las|si) /,'');return t.charAt(0).toUpperCase()+t.slice(1)};
   const t2=ch.length===1?'Toca para ver la cuenta.':ch.map(o=>corto(o.l)+': '+o.x+' → '+o.y).join(' · ');
   guardar('avisos',{id:uid(),tipo:'edicion',pid:yo().id,cuentaId:c.id,para:[...new Set(entreDe(antes).concat(entreDe(c)))],t1,t2,cambios:ch.map(o=>[o.l,o.x,o.y]),tag:'Cuenta editada',fecha:Date.now()})}
+ACT.iaQuitarFac=()=>{delete F.reciboIA;render()};
 ACT.iaRecibo=async()=>{
   if(!enNube())return toast('La IA necesita que la app esté conectada a la nube.');
   const f=await elegirComprobante();if(!f)return;if(f.size>15e6)return toast('El archivo es muy grande (máx. 15 MB).');
@@ -1134,7 +1140,7 @@ ACT.borrarHist=async()=>{const n=vivos('pagos').filter(x=>x.pid===yo().id&&(x.cr
 /* =================== VER COMPROBANTE =================== */
 VISTAS.recibo=id=>{const r=porId('recibos',id);if(!r||!pagoVisible(r))return bar('Comprobante')+'<main><div class="empty">No se encontró el comprobante.</div></main>';
   const c=porId('cuentas',r.cuentaId)||{nombre:''};const p=r.pagoId&&porId('pagos',r.pagoId);
-  return`${bar('Comprobante de '+nombreDe(r.pid),'#detalle/'+r.cuentaId)}<main>
+  return`${bar(r.tipo==='factura'?'Factura de '+c.nombre:'Comprobante de '+nombreDe(r.pid),'#detalle/'+r.cuentaId)}<main>
    <span class="small">${esc(c.nombre)} · ${fDia(r.fecha)}${p?' · '+(p.tipo==='aporte'?'aporte':'pago')+' '+fmt(p.valor):''}</span>
    <span class="chip k-pagado" style="align-self:flex-start">Calidad original</span>
    <div class="viewer" id="vw"><div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span></div></div>
@@ -1166,7 +1172,7 @@ ACT.subirRecYa=async a=>{a.disabled=true;a.textContent='Subiendo…';if(navigato
   if(r&&r.driveId){toast('Comprobante subido a la nube');render()}else{a.disabled=false;a.textContent='Subir ahora';toast(r?porQueSinArchivo(r):'No se pudo subir',6000)}};
 /* marca de agua: dice a qué cuenta y pago pertenece la foto (el archivo guardado queda original) */
 function textoMarca(r){const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};const p=r.pagoId&&porId('pagos',r.pagoId);const d=pISO(p&&p.fecha||r.fecha);
-  return{t1:'Comprobante · '+c.nombre,t2:[p?(p.tipo==='aporte'?'Aporte de ':'Pago de ')+fmt(p.valor):'',d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear(),nombreDe(r.pid)].filter(Boolean).join(' · '),mini:'Cuentas Claras · '+c.nombre}}
+  return{t1:(r.tipo==='factura'?'Factura · ':'Comprobante · ')+c.nombre,t2:[p?(p.tipo==='aporte'?'Aporte de ':'Pago de ')+fmt(p.valor):'',d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear(),nombreDe(r.pid)].filter(Boolean).join(' · '),mini:'Cuentas Claras · '+c.nombre}}
 async function conMarca(blob,r,op){op=op||{};if(!/^image\//.test(blob.type||r.mime||''))return blob;
   const bmp=await createImageBitmap(blob);const W=bmp.width,H=bmp.height;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.drawImage(bmp,0,0);
   const m=textoMarca(r);const u=Math.max(12,Math.round(Math.min(W,H)/26));
