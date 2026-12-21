@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 4 · 21/12/2026
+- **Importar cuentas: con quién, cuenta por cuenta.** Si el hogar tiene 3 o más personas, debajo de cada cuenta compartida aparecen los nombres: tocas para sacar o meter a alguien solo en esa cuenta (tú siempre vas). Ej.: Claro Vane solo con Vane y el resto con todos, en una sola pasada.
+- Lo de arriba ("¿Con quién se comparten?") sigue poniéndolas todas igual; si lo tocas, deshace lo que cambiaste cuenta por cuenta.
+- Con 2 personas no cambia nada. Solo cambia la app; el Cerebro sigue igual.
+
 ## 2.10.0 arreglo 3 · 21/12/2026
 - **Importar cuentas: compartida o solo mía.** En "Revisa antes de agregar" eliges arriba si todas son **Compartidas** o **Solo mías**, y debajo de cada cuenta la cambias una por una. Si no tocas nada, cada una queda como dice el Excel (si no lo dice, compartida), como antes.
 - Si el hogar tiene 3 o más personas, eliges **con quién** se comparten (tú siempre vas incluido).
