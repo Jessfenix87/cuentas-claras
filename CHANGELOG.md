@@ -7,7 +7,7 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
 ## 2.10.0 arreglo 27 · 21/12/2026
-- **"Pendiente" ahora dice "Por vencer".** Era la cuota que aún no llega a su fecha, y la palabra hacía pensar que no se había pagado a tiempo. Cambia en las etiquetas de cada cuenta, en el detalle y en la leyenda del calendario. "Vencida", "Se acerca" y "Pagado" siguen igual, y el cuadro "Pendientes" de Inicio (todo lo que falta por pagar) también.
+- **"Pendiente" ahora dice "Al día", y "Se acerca" dice "Al día, vence pronto".** "Pendiente" hacía pensar que la cuota no se había pagado a tiempo. Ahora una cuota que aún no llega a su fecha dice "Al día"; si faltan 5 días o menos, "Al día, vence pronto" (el mismo criterio de antes). Cambia en las etiquetas, el detalle, la leyenda del calendario y el cuadro "Por vencer" de Inicio (antes "Se acercan"). "Vencida", "Pagado" y el cuadro "Pendientes" (todo lo que falta por pagar) siguen igual.
 
 ## 2.10.0 arreglo 26 · 21/12/2026
 - **Se quitó "Mover a otra cuota" del historial de pagos.** Ya no hace falta: si un pago quedó en la cuota equivocada, se anula y se registra en la correcta, y la app ordena las cuotas sola (arreglo 25). "Anular este pago" sigue igual.
