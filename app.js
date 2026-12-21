@@ -300,7 +300,28 @@ setInterval(()=>{if(!document.hidden)revisarVersionWeb()},60e3); /* con la pági
 async function revisarVersionWeb(){if(typeof NATIVO!=='undefined'&&NATIVO||webNueva||!navigator.onLine||Date.now()-webVisto<5*60e3)return;webVisto=Date.now();
   try{const t=await(await fetch('core.js?t='+Date.now(),{cache:'no-store'})).text();const mv=t.match(/const VERSION\s*=\s*'([\d.]+)'\s*,\s*ARREGLO\s*=\s*(\d+)/);if(!mv)return;
     const pt=(v,a)=>{const p=String(v).split('.').map(n=>+n||0);return((p[0]*100+(p[1]||0))*100+(p[2]||0))*100+(+a||0)};
-    if(pt(mv[1],mv[2])>pt(VERSION,ARREGLO)){webNueva=true;toast('Hay una versión nueva: se instala sola cuando salgas de la app',8000,{texto:'Actualizar ya',fn:()=>location.reload()})}}catch(e){}}
+    if(pt(mv[1],mv[2])>pt(VERSION,ARREGLO)){webNueva=true;barraVersion(mv[1]+(+mv[2]?' arreglo '+mv[2]:''),()=>location.reload())}}catch(e){}}
+/* aviso fijo arriba "Versión X lista" en cualquier pantalla. En Inicio (o Calendario, Resumen, Avisos, Menú) el botón dice
+   "Actualizar ya"; en un formulario (Nueva cuenta, Pagar, Importar…) o con algo abierto dice "Ir a Inicio y actualizar"
+   y antes avisa que lo que no se haya guardado en esa pantalla se pierde */
+const PANT_FORM=['nueva','pagar','elegir','subir','importar','importarPagos','ajustes','recibo'];
+const enFormulario=()=>PANT_FORM.includes(rutaActual().v);
+const algoAbierto=()=>enFormulario()||!!document.querySelector('.sheet,#pdfFull,.guia');
+let BARRA=null;
+function barraVersion(v,aplicar){BARRA={v,aplicar};pintarBarra();if(!BARRA.reloj)BARRA.reloj=setInterval(pintarBarra,1000)}
+window.barraVersion=barraVersion;
+function pintarBarra(){if(!BARRA)return;let b=$('#ccUpd');
+  if(!b){b=document.createElement('div');b.id='ccUpd';b.setAttribute('role','status');
+    b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;gap:10px;background:#17604A;color:#fff;padding:6px 6px 6px 14px;border-radius:18px;font-size:.85rem;box-shadow:0 6px 20px rgba(0,0,0,.25);width:max-content;max-width:92vw';
+    b.innerHTML='<span style="line-height:1.25"></span><button type="button" style="background:#E7B53C;color:#14213D;border:0;border-radius:999px;padding:6px 12px;font-weight:600;font-size:.85rem;white-space:nowrap;flex:none"></button>';
+    b.querySelector('button').onclick=actualizarDesdeBarra;document.body.appendChild(b)}
+  const ab=algoAbierto(),tx='Versión '+BARRA.v+' lista'+(ab?' · se instala en Inicio':''),bt=ab?'Ir a Inicio y actualizar':'Actualizar ya';
+  if(b.querySelector('span').textContent!==tx)b.querySelector('span').textContent=tx;if(b.querySelector('button').textContent!==bt)b.querySelector('button').textContent=bt}
+async function actualizarDesdeBarra(){if(!BARRA)return;
+  if(algoAbierto()){const fm=enFormulario();
+    const ok=await confirmar('¿Ir a Inicio y actualizar?',fm?'Estás en una pantalla con datos por llenar: <b>lo que no hayas guardado aquí se pierde</b>. Si prefieres, guarda primero y luego toca el botón otra vez.':'Se cierra lo que tienes abierto y la app se actualiza.',fm?'Salir sin guardar y actualizar':'Ir a Inicio y actualizar',{peligro:fm});
+    if(!ok)return;cerrarHoja();cerrarPdfFull();document.querySelectorAll('.guia').forEach(g=>g.remove());if(location.hash!=='#inicio')location.hash='#inicio';await new Promise(r=>setTimeout(r,350))}
+  toast('Actualizando a la versión '+BARRA.v+'…',4000);setTimeout(()=>BARRA.aplicar(),300)}
 
 /* =================== INICIO =================== */
 VISTAS.inicio=()=>{
@@ -1152,7 +1173,7 @@ ACT.buscarAct=async b=>{if(b.disabled)return;const txt=b.textContent;b.disabled=
     else if(!navigator.onLine)r={estado:'sinred'};else{webVisto=0;webNueva=false;await revisarVersionWeb();r=webNueva?{estado:'web'}:{estado:'aldia'}}}catch(e){r={estado:'error'}}
   b.disabled=false;b.textContent=txt;
   const m={aldia:'Estás al día ('+yo+')',sinred:'Sin internet: no se puede buscar ahora',error:'No se pudo revisar ahora. Inténtalo en un rato',
-    nueva:'Versión '+(r.version||'nueva')+' lista: toca Actualizar ya, arriba',
+    nueva:'Versión '+(r.version||'nueva')+' lista: toca Actualizar ya, arriba',web:'Hay versión nueva: toca Actualizar ya, arriba',
     publicando:'La versión '+(r.version||'nueva')+' ya está publicada y GitHub la está terminando de servir. Sigo buscando y te aviso aquí mismo'}[r.estado];
   if(m)toast(m,r.estado==='publicando'?9000:4500)};
 /* "Acerca de" muestra las novedades de las 2 últimas versiones (la más nueva primero) */
