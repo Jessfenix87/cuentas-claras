@@ -208,6 +208,11 @@ html[data-theme=dark] .menu .mi{color:#7FD1AE}
 .rec{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;width:100%;text-align:left}
 .rec .ty{width:44px;height:44px;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:700;color:var(--pt);flex:none;overflow:hidden}
 .rec .ty img{width:100%;height:100%;object-fit:cover}
+.rec.desl{border-left:4px solid #E53935}
+.deslz{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(229,57,53,.14);border:1px solid rgba(229,57,53,.55);color:#EF5350;font-size:.8rem;font-weight:700}
+.deslz i{font-style:normal;display:inline-block;animation:deslz 1.6s ease-in-out infinite}
+@keyframes deslz{0%,100%{transform:translateX(0)}50%{transform:translateX(-6px)}}
+@media (prefers-reduced-motion:reduce){.deslz i{animation:none}}
 .check{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .check input{width:20px;height:20px;margin-top:2px;accent-color:var(--brand)}
 .bkbar{background:var(--wb);color:var(--wt);border-radius:12px;padding:10px 12px;font-size:.82rem;display:flex;gap:10px;align-items:center}
