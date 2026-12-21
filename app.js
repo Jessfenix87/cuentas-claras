@@ -591,10 +591,13 @@ function tirasComprobantes(conRecibo){const fs=F.archivos||[];
   return`<div class="comps">${fs.map((f,i)=>`<div class="comp">${/pdf/.test(f.type)||/\.pdf$/i.test(f.name||'')?'<span class="comp-pdf">PDF</span>':`<img src="${urlDe(f)}" alt="">`}<span class="comp-n">${esc(f.name||'comprobante')}</span><button type="button" class="comp-x" data-act="pQuitar" data-i="${i}" aria-label="Quitar ${esc(f.name||'comprobante')}">✕</button></div>`).join('')}
    <button type="button" class="comp comp-mas" data-act="pAgregar"><b>＋</b><span>${fs.length?'Agregar otro':conRecibo?'Elegir comprobante':'Adjuntar (opcional)'}</span></button></div>`}
 function vPagar(id,modo){const compartido=modo===true,subir=modo==='subir',conRecibo=compartido||subir;
-  if(F.sel===undefined){F.sel=id||(pendientesPara()[0]||{}).id;F.quien=yo().id;F.modo='aporte';F.archivos=F.archivos||[]}
+  /* entrando desde una cuenta (Registrar pago en su detalle): solo esa cuenta, sin la lista de las demás */
+  const cFija=id&&!modo?porId('cuentas',id):null;const fija=!!cFija&&!cFija.borrado&&!calc(cFija).completo;
+  if(F.sel===undefined){F.sel=id||(pendientesPara()[0]||{}).id;F.quien=yo().id;F.modo='aporte';F.archivos=F.archivos||[];if(fija&&!cFija.compartida)F.quien=cFija.duenio}
+  if(fija)F.sel=cFija.id;
   if(compartido&&!F.cargado){F.cargado=true;cargarCompartidos().then(fs=>{if(fs.length){F.archivos=fs;render()}})}
   const titulo=compartido?'Guardar recibo':subir?'Subir comprobante':'Registrar pago';
-  const cs=pendientesPara(F.sel);
+  const cs=fija?[cFija]:pendientesPara(F.sel);
   if(!cs.length)return`${bar(titulo)}<main><div class="empty">No hay cuentas pendientes.<br><a href="#nueva" style="color:var(--brand);font-weight:600">Crear una cuenta</a></div></main>`;
   const r=calcPago();const c=r&&r.c;const nA=(F.archivos||[]).length;
   const opt=(on,act,data,tit,sub,der='')=>`<button type="button" class="opt ${on?'on':''}" data-act="${act}" ${data} aria-pressed="${on}"><span class="radio"></span><span style="flex:1;min-width:0"><b>${tit}</b><br><span class="small">${sub}</span></span>${der}</button>`;
@@ -602,8 +605,11 @@ function vPagar(id,modo){const compartido=modo===true,subir=modo==='subir',conRe
   const bloqueRec=`<div class="card">${paso(conRecibo?1:3,conRecibo?'El comprobante':'Comprobante del pago',compartido?(nA?'✓ '+(nA===1?'Llegó':'Llegaron '+nA)+' desde otra app. Puedes agregar más.':'Cargando lo que compartiste…'):subir?'La foto o el PDF que te dio el banco o la app donde pagaste.':'Opcional: la foto o el PDF del pago.')}${tirasComprobantes(conRecibo)}</div>`;
   return`${bar(titulo,id?'#detalle/'+id:'#inicio')}<main class="pagar">
    ${conRecibo?bloqueRec:''}
-   <div class="card">${paso(conRecibo?2:1,'¿Qué cuenta pagaste?')}
-   ${cs.map(k=>{const x=calc(k);return opt(k.id===F.sel,'pSel',`data-id="${k.id}"`,esc(k.nombre),esc(subLinea(k,x)),`<b style="font-size:.85rem">${fmt(k.valor)}</b>`)}).join('')}</div>
+   ${fija?(()=>{const x=calc(cFija),v=x.k==='vencida'?vencInfo(cFija):null;return`<div class="card">${paso(1,'Cuenta que vas a pagar')}
+    <div class="line"><span class="ini ico">${iconoDe(cFija)}</span><span style="flex:1;min-width:0"><b>${esc(cFija.nombre)}</b><br><span class="small">${esc(subLinea(cFija,x))}</span></span><b style="font-size:.95rem">${fmt(cFija.valor)}</b></div>
+    ${v&&v.n>1?`<p class="hint" style="margin:0">Este pago es para la cuota de ${fDia(cFija.limite)}. Las otras ${v.n-1===1?'cuota vencida se paga':v.n-1+' cuotas vencidas se pagan'} aparte.</p>`:''}
+    <a href="#pagar" class="small" style="color:var(--brand);font-weight:600;align-self:flex-start">Pagar otra cuenta</a></div>`})():`<div class="card">${paso(conRecibo?2:1,'¿Qué cuenta pagaste?')}
+   ${cs.map(k=>{const x=calc(k);return opt(k.id===F.sel,'pSel',`data-id="${k.id}"`,esc(k.nombre),esc(subLinea(k,x)),`<b style="font-size:.85rem">${fmt(k.valor)}</b>`)}).join('')}</div>`}
    <div class="card">${paso(conRecibo?3:2,'¿Cuánto y cuándo?')}
    ${c&&!esUna(c)&&(c.compartida||SES.local)&&quienesPago(c).length>1?`<span class="l" style="margin:0">¿Quién pagó?</span><div class="pills">${quienesPago(c).map(p=>`<button class="pill ${F.quien===p.id?'on':''}" data-act="pQuien" data-p="${p.id}">${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`).join('')}</div>`:''}
    ${c&&esUna(c)?`<p class="hint">La paga solo ${esc(nombreDe(c.division.quien))}${c.division.quien===yo().id?' (tú)':''}: no hay partes que dividir.</p>`:''}
