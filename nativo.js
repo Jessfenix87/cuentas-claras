@@ -157,25 +157,42 @@ oir(P.App,'backButton',()=>{const lk=document.getElementById('lock');
 const puntaje=(v,a)=>{const p=String(v).split('.').map(n=>+n||0);return((p[0]*100+(p[1]||0))*100+(p[2]||0))*100+(+a||0)};
 const ACTUAL=puntaje(VERSION,ARREGLO);
 const BINARIOS=/\.(png|jpe?g|webp|ico)$/i;
+/* devuelve qué pasó, para el botón Buscar actualización: 'nueva', 'lista' (ya bajada), 'aldia', 'sinred' o 'error' */
 async function buscarActualizacion(){try{
-  if(!navigator.onLine)return;store.set('cc-upd-visto',Date.now());
-  const rc=await fetch(SITIO+'core.js?t='+Date.now(),{cache:'no-store'});if(!rc.ok)return;const core=await rc.text();
-  const mv=core.match(/const VERSION\s*=\s*'([\d.]+)'/),ma=core.match(/const VERSION\s*=\s*'[\d.]+'\s*,\s*ARREGLO\s*=\s*(\d+)/);if(!mv)return;
-  const sc=puntaje(mv[1],ma?ma[1]:0);if(sc<=ACTUAL||(+store.get('cc-upd-s')||0)>=sc)return;
-  const ri=await fetch(SITIO+'index.html?t='+Date.now(),{cache:'no-store'});if(!ri.ok)return;const html=await ri.text();
+  if(!navigator.onLine)return'sinred';store.set('cc-upd-visto',Date.now());
+  const rc=await fetch(SITIO+'core.js?t='+Date.now(),{cache:'no-store'});if(!rc.ok)return'error';const core=await rc.text();
+  const mv=core.match(/const VERSION\s*=\s*'([\d.]+)'/),ma=core.match(/const VERSION\s*=\s*'[\d.]+'\s*,\s*ARREGLO\s*=\s*(\d+)/);if(!mv)return'error';
+  const sc=puntaje(mv[1],ma?ma[1]:0);if(sc<=ACTUAL)return(+store.get('cc-upd-s')||0)>ACTUAL?'lista':'aldia';if((+store.get('cc-upd-s')||0)>=sc)return'lista';
+  const ri=await fetch(SITIO+'index.html?t='+Date.now(),{cache:'no-store'});if(!ri.ok)return'error';const html=await ri.text();
   const lista=new Set(['index.html','core.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','badge-96.png','lib/jsQR.js']);
   for(const m of html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"/g)){const u=m[1];if(!/^(https?:)?\/\//.test(u)&&!u.startsWith('data:'))lista.add(u.replace(/^\.\//,'').split('?')[0])}
-  if(!lista.has('nativo.js'))return; /* una versión sin la capa del APK no sirve aquí */
+  if(!lista.has('nativo.js'))return'error'; /* una versión sin la capa del APK no sirve aquí */
   const dir='web/'+sc,archivos=[];
   for(const n of lista){const r=n==='index.html'?{ok:true,text:async()=>html}:n==='core.js'?{ok:true,text:async()=>core}:await fetch(SITIO+n+'?t='+Date.now(),{cache:'no-store'});
-    if(!r.ok){if(n==='lib/jsQR.js'||BINARIOS.test(n))continue;return}
+    if(!r.ok){if(n==='lib/jsQR.js'||BINARIOS.test(n))continue;return'error'}
     archivos.push(BINARIOS.test(n)?{path:dir+'/'+n,data:await b64de(await r.blob())}:{path:dir+'/'+n,data:await r.text(),encoding:'utf8'})}
   for(const a of archivos)await P.Filesystem.writeFile(Object.assign({directory:'DATA',recursive:true},a));
   const uri=(await P.Filesystem.getUri({path:dir,directory:'DATA'})).uri;
   store.set('cc-upd-p',uri.replace(/^file:\/\//,''));store.set('cc-upd-s',sc);store.set('cc-upd-v',mv[1]+(ma&&+ma[1]?' arreglo '+ma[1]:''));
   /* ya no hay que cerrar y volver a abrir: se instala sola si no la estás usando, o te deja el botón Actualizar ya */
-  avisarLista();
-}catch(e){}}
+  avisarLista();return'nueva';
+}catch(e){return'error'}}
+/* Menú › Acerca de › Buscar actualización: revisa ya mismo, sin esperar los 5 minutos.
+   GitHub Pages tarda unos minutos en servir una versión recién publicada; si GitHub ya la tiene pero Pages todavía no,
+   lo dice y sigue buscando cada 30 s (hasta 15 min, con la app en pantalla) hasta que la pueda bajar. */
+let siguiendo=null;
+window.buscarActualizacionYa=async()=>{const r=await buscarActualizacion();
+  if(r==='nueva'||r==='lista'){avisarLista(true);return{estado:'nueva',version:store.get('cc-upd-v')}}
+  if(r!=='aldia')return{estado:r};
+  const pub=await versionEnGitHub();
+  if(pub&&pub.s>ACTUAL){if(!siguiendo){const hasta=Date.now()+15*60e3;
+      siguiendo=setInterval(async()=>{if(document.hidden)return;const x=await buscarActualizacion();if(x==='nueva'||x==='lista'||Date.now()>hasta){clearInterval(siguiendo);siguiendo=null}},30e3)}
+    return{estado:'publicando',version:pub.v}}
+  return{estado:'aldia'}};
+async function versionEnGitHub(){try{
+  const r=await fetch('https://api.github.com/repos/Jessfenix87/cuentas-claras/contents/core.js?ref=main&t='+Date.now(),{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(!r.ok)return null;
+  const t=(await r.text()).slice(0,600),mv=t.match(/const VERSION\s*=\s*'([\d.]+)'\s*,\s*ARREGLO\s*=\s*(\d+)/);if(!mv)return null;
+  return{s:puntaje(mv[1],mv[2]),v:mv[1]+(+mv[2]?' arreglo '+mv[2]:'')}}catch(e){return null}}
 /* último toque en la pantalla: nunca se recarga mientras la estás usando */
 let ultimoToque=Date.now();
 document.addEventListener('pointerdown',()=>{ultimoToque=Date.now()},{passive:true,capture:true});
@@ -183,9 +200,9 @@ const quieta=()=>Date.now()-ultimoToque>20e3;
 /* versión nueva ya bajada: en segundo plano se instala ya; en Inicio sin tocar nada 20 s, también (con aviso);
    si estás haciendo algo, queda arriba un aviso fijo "Versión X lista · Actualizar ya" que no se esconde solo */
 let porInstalar=false;
-function avisarLista(){if(aplicando||porInstalar||!((+store.get('cc-upd-s')||0)>ACTUAL))return;
+function avisarLista(pedido){if(aplicando||porInstalar||!((+store.get('cc-upd-s')||0)>ACTUAL))return;
   if(document.hidden){aplicarActualizacion(true);return}
-  if(pantallaTranquila()&&quieta()){porInstalar=true;try{toast('Actualizando a la versión '+store.get('cc-upd-v')+'…',4000)}catch(e){}setTimeout(()=>{porInstalar=false;aplicarActualizacion()},1500);return}
+  if(!pedido&&pantallaTranquila()&&quieta()){porInstalar=true;try{toast('Actualizando a la versión '+store.get('cc-upd-v')+'…',4000)}catch(e){}setTimeout(()=>{porInstalar=false;aplicarActualizacion()},1500);return}
   let b=document.getElementById('ccUpd');
   if(!b){b=document.createElement('div');b.id='ccUpd';b.setAttribute('role','status');
     b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;gap:10px;background:'+VERDE+';color:#fff;padding:6px 6px 6px 14px;border-radius:999px;font-size:.85rem;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:92vw;white-space:nowrap';

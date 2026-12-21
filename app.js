@@ -996,13 +996,25 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
   <div class="card"><div style="display:flex;gap:10px;align-items:center"><span class="mi" style="width:38px;height:38px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--brand)">${I.info}</span><b>Acerca de</b></div>
    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:48px;height:48px;font-size:1.4rem;border-radius:14px" aria-hidden="true">$</div><span><b>Cuentas Claras</b> · Cuentas compartidas<br><span class="small" data-act="tocarVersion" style="cursor:default">Versión ${VERSION}${ARREGLO?' · arreglo '+ARREGLO:''} · ${FECHA_VERSION}</span></span></div>
    <span class="small">Desarrollado por <b>Jeisson Andrés V. S.</b></span>
+   <button class="btn o sm" data-act="buscarAct" style="align-self:flex-start">🔄 Buscar actualización</button>
    ${NOVEDADES.slice(0,2).map(([v,ls],i)=>`<details class="feat" ${i?'':'open'}><summary>Lo que trae la versión ${v}${i?' (anterior)':''}</summary><ul>${ls.map(l=>`<li>${l}</li>`).join('')}</ul></details>`).join('')}
 </div>
   </main>`};
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
+/* Buscar actualización (Menú › Acerca de): revisa ya, sin esperar */
+ACT.buscarAct=async b=>{if(b.disabled)return;const txt=b.textContent;b.disabled=true;b.textContent='Buscando…';
+  const yo='versión '+VERSION+(ARREGLO?' arreglo '+ARREGLO:'');let r;
+  try{if(typeof NATIVO!=='undefined'&&NATIVO&&window.buscarActualizacionYa)r=await window.buscarActualizacionYa();
+    else if(!navigator.onLine)r={estado:'sinred'};else{webVisto=0;webNueva=false;await revisarVersionWeb();r=webNueva?{estado:'web'}:{estado:'aldia'}}}catch(e){r={estado:'error'}}
+  b.disabled=false;b.textContent=txt;
+  const m={aldia:'Estás al día ('+yo+')',sinred:'Sin internet: no se puede buscar ahora',error:'No se pudo revisar ahora. Inténtalo en un rato',
+    nueva:'Versión '+(r.version||'nueva')+' lista: toca Actualizar ya, arriba',
+    publicando:'La versión '+(r.version||'nueva')+' ya está publicada y GitHub la está terminando de servir. Sigo buscando y te aviso aquí mismo'}[r.estado];
+  if(m)toast(m,r.estado==='publicando'?9000:4500)};
 /* "Acerca de" muestra las novedades de las 2 últimas versiones (la más nueva primero) */
 const NOVEDADES=[
- ['2.10.0',['📥 <b>Importar pagos desde Excel</b> (Menú › Excel): trae lo que ya pagaste desde tu propio Excel: una columna por mes o quincena, un pago por fila (como un extracto) o una hoja por mes. Eliges los meses, cada fila se empareja con su cuenta (la IA ayuda con las que no se llaman igual), marcas los abonos, eliges si cada pago es compartido o solo de quien pagó, y revisas antes de guardar.',
+ ['2.10.0',['🔄 <b>Buscar actualización</b> en Menú › Acerca de: revisa ya si hay versión nueva, sin esperar.',
+  '📥 <b>Importar pagos desde Excel</b> (Menú › Excel): trae lo que ya pagaste desde tu propio Excel: una columna por mes o quincena, un pago por fila (como un extracto) o una hoja por mes. Eliges los meses, cada fila se empareja con su cuenta (la IA ayuda con las que no se llaman igual), marcas los abonos, eliges si cada pago es compartido o solo de quien pagó, y revisas antes de guardar.',
   '📊 <b>Importar cuentas</b> entiende hojas con títulos arriba, encabezado en varias filas, columna <b>Quincena</b> (1ra/2da), <b>Día de pago</b>, fila <b>Total</b> y varias hojas (eliges cuál).']],
  ['2.9.0',['🗄️ <b>Archivo</b>: en las cuentas compartidas dice <b>quién la eliminó</b>. <b>Quitar de mi Archivo</b> la quita solo del tuyo; los demás la siguen viendo, con una nota de quién la quitó.',
   '👆 En <b>Personas</b> las opciones de cada uno se abren al <b>tocar su nombre</b>, y la invitación con el QR también va plegada.',
