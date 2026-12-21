@@ -406,7 +406,7 @@ VISTAS.detalle=id=>{
   const recHtml=recs.length?recs.map(r=>{const visto=(r.vistoPor||[]).filter(p=>p!==r.pid&&ps.some(q=>q.id===p));const ot=(c.compartida?entreDe(c):ps.map(q=>q.id)).some(id=>id!==r.pid);
     return`<div class="recw"><button class="recdel" data-act="borrarRecibo" data-id="${r.id}" tabindex="-1">Eliminar</button><button class="rec" data-go="#recibo/${r.id}" data-swipe="${r.id}" aria-label="Comprobante de ${esc(nombreDe(r.pid))}. Desliza a la izquierda para eliminar"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1;min-width:0"><b>Comprobante de ${esc(nombreDe(r.pid))}</b><br><span class="small">${[(r.pagoId&&porId('pagos',r.pagoId))?'Pago de '+fmt(porId('pagos',r.pagoId).valor):'',fDia(r.fecha),ot?(visto.length?'Visto por '+esc(listaNombres(visto.map(nombreDe)))+' ✓':'Sin ver todavía'):''].filter(Boolean).join(' · ')}</span><br><span class="small">Toca para ver en grande · desliza ← para eliminar</span></span></button></div>`}).join(''):'<p class="hint">Aún no hay comprobantes.</p>';
   const conRec=new Set(recs.map(r=>r.pagoId).filter(Boolean));
-  const hist=x.pagos.slice().sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).map(p=>`<div><span class="small" style="flex:none;width:48px">${fDia(p.fecha)}</span><span style="flex:1">${descPago(p,c)}${conRec.has(p.id)?' <span class="small">· 📎 con comprobante</span>':`<br><button class="btn o sm" style="margin-top:6px;min-height:36px" data-act="adjPago" data-c="${c.id}" data-p="${p.id}">📎 Adjuntar comprobante a este pago</button>`}<br><button class="lnk d" style="min-height:32px;padding:2px 0" data-act="anularPago" data-p="${p.id}">Anular este pago</button></span></div>`).join('')||`<p class="hint">${c.serie&&hermanas(c).length?'Esta cuota ('+esc(etqCuota(c))+') aún no tiene pagos.':'Aún no hay pagos.'}</p>`;
+  const hist=x.pagos.slice().sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).map(p=>`<div><span class="small" style="flex:none;width:48px">${fDia(p.fecha)}</span><span style="flex:1">${descPago(p,c)}${conRec.has(p.id)?' <span class="small">· 📎 con comprobante</span>':`<br><button class="btn o sm" style="margin-top:6px;min-height:36px" data-act="adjPago" data-c="${c.id}" data-p="${p.id}">📎 Adjuntar comprobante a este pago</button>`}<br>${p.tipo!=='devolucion'&&hermanas(c).length?`<button class="lnk" style="min-height:32px;padding:2px 0;margin-right:14px" data-act="moverPago" data-p="${p.id}">Mover a otra cuota</button>`:''}<button class="lnk d" style="min-height:32px;padding:2px 0" data-act="anularPago" data-p="${p.id}">Anular este pago</button></span></div>`).join('')||`<p class="hint">${c.serie&&hermanas(c).length?'Esta cuota ('+esc(etqCuota(c))+') aún no tiene pagos.':'Aún no hay pagos.'}</p>`;
   /* el historial es de la cuota abierta; debajo, los pagos de las otras cuotas de la misma cuenta */
   const otrasP=hermanas(c).map(o=>[o,calc(o)]).filter(([o,y])=>y.pagos.some(p=>p.tipo!=='devolucion')).sort((a,b)=>b[0].limite.localeCompare(a[0].limite)).slice(0,6);
   const histOtras=otrasP.length?`<p class="sec">Pagos de otras cuotas</p><div class="card">${otrasP.map(([o,y])=>`<button class="line" data-go="#detalle/${o.id}" style="background:none;border:0;padding:6px 0;text-align:left;color:inherit;font:inherit;width:100%"><span>Cuota de ${esc(etqCuota(o))}<br><span class="small">${y.completo?'Pagada':'Pagado en parte'}${y.ult?' · último pago el '+fDia(y.ult):''}</span></span><b>${fmt(Math.min(y.total,o.valor))}</b></button>`).join('')}</div>`:'';
@@ -414,7 +414,7 @@ VISTAS.detalle=id=>{
   <main><div class="card"><span class="small">${esc(c.categoria||'')} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}${c.periodo==='quincenal'?' · '+(c.quincena===2?'2.ª':'1.ª')+' quincena':''}${c.cuotas?' · '+cuotaTexto(c):''}</span>
    <div class="line"><h2 style="margin:0;font-size:1.35rem">${iconoDe(c)} ${esc(c.nombre)}</h2>${chip(x.k)}</div>
    <span class="small">${c.corte?'Corte: '+fDia(c.corte)+' · ':''}Pagar hasta: ${fDia(c.limite)}${{mes:' · cada mes',quincena:' · cada quincena'}[repiteDe(c)]||''}</span>
-   ${(()=>{const v=x.k==='vencida'?vencInfo(c):null;return v&&v.n>1?`<b style="font-size:1.4rem">${fmt(v.total)}</b><span class="small">Total vencido: ${v.n} cuotas · esta cuota es de ${fmt(c.valor)}</span>`:`<b style="font-size:1.4rem">${fmt(c.valor)}</b>`})()}${c.nota?`<p class="hint">${esc(c.nota)}</p>`:''}</div>
+   ${(()=>{const v=x.k==='vencida'?vencInfo(c):null;return v&&v.n>1?`<b style="font-size:1.4rem">${fmt(v.total)}</b><span class="small">Total vencido: ${v.n} cuotas · esta cuota es de ${fmt(c.valor)}</span>`:`<b style="font-size:1.4rem">${fmt(c.valor)}</b>`})()}${c.nota?`<p class="hint nota">${esc(c.nota)}</p>`:''}</div>
   ${vencidasSerie(c,x)}${cuotaRepetida(c)}
   ${aportes}
   ${x.completo?'':`<button class="btn m" data-go="#pagar/${c.id}">Registrar pago</button>`}
@@ -586,12 +586,35 @@ ACT.anularPago=async a=>{const p=porId('pagos',a.dataset.p);if(!p||p.borrado)ret
   programarSync();render();
   toast('Pago anulado',8000,{texto:'Deshacer',fn:()=>{antes.reverse().forEach(([col,r,bo,pg,cu])=>{r.borrado=bo;if(col==='recibos'){r.pagoId=pg;r.cuentaId=cu}guardar(col,r,{silencio:true})});
     const av=vivos('avisos').filter(x=>x.tipo==='anulado'&&x.cuentaId===c.id).pop();if(av){av.borrado=true;guardar('avisos',av,{silencio:true})}programarSync();render();toast('Pago recuperado')}})};
+/* mover un pago a otra cuota de la misma cuenta (ej.: pagaste "la de diciembre" y era la de noviembre).
+   Se lleva su comprobante y lo que se devolvió de ese pago; la cuota de origen vuelve a pendiente o vencida. Con Deshacer. */
+ACT.moverPago=async a=>{const p=porId('pagos',a.dataset.p);if(!p||p.borrado)return;const c=porId('cuentas',p.cuentaId);if(!c)return;
+  const ESTq=o=>{const y=calc(o);return y.completo?'Pagada':y.k==='vencida'?'Vencida':y.total>0?'Pagada en parte':'Pendiente'};
+  const ops=hermanas(c).sort((x,y)=>{const ax=calc(x).completo?1:0,ay=calc(y).completo?1:0;return ax-ay||x.limite.localeCompare(y.limite)});
+  if(!ops.length)return toast('Esta cuenta no tiene otras cuotas.');
+  const destId=await new Promise(ok=>{const sh=hoja(`<h3>¿A qué cuota pasa este pago?</h3><p class="hint" style="font-size:.9rem">${esc(descPagoPlano(p,c))} · ${fDia(p.fecha)}. Ahora está en la cuota de ${esc(etqCuota(c))}.</p>
+    ${ops.map(o=>`<button class="btn o" data-d="${o.id}">Cuota de ${esc(etqCuota(o))}${o.cuotas?' ('+o.cuota+' de '+o.cuotas+')':''} · ${ESTq(o)} · ${fmt(o.valor)}</button>`).join('')}<button class="btn o" data-d="">Cancelar</button>`);
+    sh.onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;cerrarHoja();ok(b.dataset.d||null)}});
+  if(!destId)return;const d=porId('cuentas',destId);if(!d)return;
+  const yaPag=calc(d).completo;
+  if(!(await confirmar('¿Pasar el pago a la cuota de '+etqCuota(d)+'?','El pago de '+fmt(p.valor)+' queda en la cuota de '+esc(etqCuota(d))+(yaPag?' (que ya estaba pagada: quedaría con un pago de más)':'')+'. La de '+esc(etqCuota(c))+' vuelve a quedar '+(c.limite<hoyISO()?'vencida':'pendiente')+(calc(c).total-p.valor>0.005?' (con lo demás que tenga pagado)':'')+'.'+(personas().length>1&&c.compartida?' Se avisa a '+esc(listaNombres(entreDe(c).filter(id=>id!==yo().id).map(nombreDe)))+'.':''),'Pasar el pago')))return;
+  const antes=[];const mueve=(col,r)=>{antes.push([col,r,r.cuentaId]);r.cuentaId=d.id;guardar(col,r,{silencio:true})};
+  mueve('pagos',p);
+  /* lo que se devolvió de ese pago (pagos "completo a medias") va con él */
+  if(p.tipo==='medias')deudasDe(p).forEach(dd=>vivos('pagos').filter(q=>q.cuentaId===c.id&&q.tipo==='devolucion'&&q.pid===dd.de&&q.para===dd.para).forEach(q=>mueve('pagos',q)));
+  vivos('recibos').filter(r=>r.pagoId===p.id).forEach(r=>mueve('recibos',r));
+  /* como al anular: si al pagar se creó la cuota siguiente y la de origen ya no queda pagada, esa siguiente (sin pagos) se quita */
+  const quitadas=[];if(c.serie&&!calc(c).completo)vivos('cuentas').filter(o=>o.serie===c.serie&&o.id!==d.id&&o.limite>c.limite&&!vivos('pagos').some(q=>q.cuentaId===o.id)&&(o.creada||0)>=(p.creada||p.mod||0)-1000).forEach(o=>{quitadas.push(o);o.borrado=true;guardar('cuentas',o,{silencio:true})});
+  if(personas().length>1&&c.compartida)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:d.id,para:entreDe(c),t1:`${T(yo().id)} pasó un pago de ${c.nombre} (${fmt(p.valor)}) a la cuota de ${etqCuota(d)}`,t2:`Antes estaba en la de ${etqCuota(c)}, que vuelve a quedar ${calc(c).completo?'pagada':c.limite<hoyISO()?'vencida':'pendiente'}.`,tag:'Pago movido',fecha:Date.now()});
+  programarSync();ir('#detalle/'+d.id);
+  toast('Pago pasado a la cuota de '+etqCuota(d),8000,{texto:'Deshacer',fn:()=>{antes.reverse().forEach(([col,r,cu])=>{r.cuentaId=cu;guardar(col,r,{silencio:true})});quitadas.forEach(o=>{o.borrado=false;guardar('cuentas',o,{silencio:true})});
+    const av=vivos('avisos').filter(x=>x.tag==='Pago movido'&&x.cuentaId===d.id).pop();if(av){av.borrado=true;guardar('avisos',av,{silencio:true})}programarSync();ir('#detalle/'+c.id);toast('Pago devuelto a la cuota de '+etqCuota(c))}})};
 const descPagoPlano=(p,c)=>textoPlano(descPago(p,c).replace(/<[^>]+>/g,''));
 ACT.adjPago=async a=>{const f=await elegirComprobante();if(!f)return;await guardarRecibo(f,a.dataset.c,a.dataset.p);toast('Comprobante guardado en ese pago');render()};
 function elegirComprobante(){return new Promise(ok=>{const s=hoja(`<h3>Agregar comprobante</h3><button class="btn p" data-k="f">Tomar foto</button><button class="btn o" data-k="g">Elegir de la galería</button><button class="btn o" data-k="p">Elegir PDF</button><button class="btn o" data-k="x">Cancelar</button>`);
   s.onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;cerrarHoja();if(k==='x')return ok(null);ok(await pedirArchivo(k==='p'?'application/pdf':'image/*',k==='f'))}})}
 async function guardarRecibo(file,cuentaId,pagoId,fecha){const id=uid();await idb.set(id,file);const ext=(file.name&&file.name.includes('.'))?'':(/pdf/.test(file.type)?'.pdf':'.jpg');
-  return guardar('recibos',{id,cuentaId,pagoId,pid:yo().id,nombre:(file.name||'comprobante')+ext,mime:file.type||'application/octet-stream',tam:file.size,fecha:fecha||hoyISO(),vistoPor:[yo().id]})}
+  return guardar('recibos',{id,cuentaId,pagoId,pid:yo().id,disp:DISP,nombre:(file.name||'comprobante')+ext,mime:file.type||'application/octet-stream',tam:file.size,fecha:fecha||hoyISO(),vistoPor:[yo().id]})}
 
 /* =================== REGISTRAR PAGO (y "Guardar recibo" desde Compartir) =================== */
 function pendientesPara(sel){const hoyM=ymHoy();return visibles().filter(c=>c.id===sel||(!calc(c).completo&&ym(c.limite)<=ymAdd(hoyM,1))).sort((a,b)=>String(a.limite).localeCompare(b.limite))}
@@ -640,6 +663,7 @@ function vPagar(id,modo){const compartido=modo===true,subir=modo==='subir',conRe
    ${fija?(()=>{const x=calc(cFija),v=x.k==='vencida'?vencInfo(cFija):null;return`<div class="card">${paso(1,'Cuenta que vas a pagar')}
     <div class="line"><span class="ini ico">${iconoDe(cFija)}</span><span style="flex:1;min-width:0"><b>${esc(cFija.nombre)}</b><br><span class="small">${esc(subLinea(cFija,x))}</span></span><b style="font-size:.95rem">${fmt(cFija.valor)}</b></div>
     ${v&&v.n>1?`<p class="hint" style="margin:0">Este pago es para la cuota de ${fDia(cFija.limite)}. Las otras ${v.n-1===1?'cuota vencida se paga':v.n-1+' cuotas vencidas se pagan'} aparte.</p>`:''}
+    ${(()=>{const vieja=hermanas(cFija).filter(o=>o.limite<cFija.limite&&!calc(o).completo).sort((a,b)=>a.limite.localeCompare(b.limite))[0];return vieja?`<div class="msg w"><span>La cuota de <b>${esc(etqCuota(vieja))}</b> es más vieja y sigue sin pagar.</span><a href="#pagar/${vieja.id}" style="color:var(--brand);font-weight:600">Aplicar este pago a la de ${esc(etqCuota(vieja))}</a></div>`:''})()}
     <a href="#pagar" class="small" style="color:var(--brand);font-weight:600;align-self:flex-start">Pagar otra cuenta</a></div>`})():`<div class="card">${paso(conRecibo?2:1,'¿Qué cuenta pagaste?')}
    ${cs.map(k=>{const x=calc(k);return opt(k.id===F.sel,'pSel',`data-id="${k.id}"`,esc(k.nombre),esc(subLinea(k,x)),`<b style="font-size:.85rem">${fmt(k.valor)}</b>`)}).join('')}</div>`}
    <div class="card">${paso(conRecibo?3:2,'¿Cuánto y cuándo?')}
@@ -763,7 +787,7 @@ function vencMax(){const rep=F.repite||'no',cuotas=money(F.cuotas)>1?money(F.cuo
   return{rep,cuotas,cuota,max:rep==='no'?0:Math.min(rep==='quincena'?24:12,cuotas?cuota-1:99)}}
 /* al editar: cuotas de antes de la fecha elegida, sin pagar y sin ningún pago, que sobran si eliges una fecha más reciente
    (las que tienen algún pago o aporte no se tocan nunca) */
-function inicioVenc(n){const {rep}=vencMax();return n?planVencida({limite:F.limite,corte:F.corte,repite:rep},n).atras[0].limite:F.limite}
+function inicioVenc(n){const {rep}=vencMax();const fe=vencOtraF();if(fe)return fe[0].limite;return n?planVencida({limite:F.limite,corte:F.corte,repite:rep},n).atras[0].limite:F.limite}
 /* la cuota actual aún no vence pero se deben facturas de antes: se puede elegir cuántas si la anterior ya venció */
 function anterioresPosibles(){const rep=F.repite||'no';if(!F.limite||F.limite<hoyISO()||rep==='no'||!vencMax().max)return false;
   const a=planVencida({limite:F.limite,corte:F.corte,repite:rep},1).atras[0];return!!a&&a.limite<hoyISO()}
@@ -775,27 +799,39 @@ function vencActual(ed){const {rep,max}=vencMax();if(!ed||!ed.serie||!max)return
   const otras=vivos('cuentas').filter(o=>o.serie===ed.serie&&o.id!==ed.id&&!calc(o).completo);const i=at.findIndex(a=>otras.some(o=>key(o.limite)===key(a.limite)));return i<0?0:at.length-i}
 /* lo que quedaría debiendo: las cuotas vencidas sin pagar que ya existen en esa cuenta + las que se crearían (sin repetir mes) */
 function vencPreview(ed,n){const {rep,cuotas,cuota}=vencMax(),v=money(F.valor),hoy=hoyISO();const key=l=>rep==='quincena'?l:ym(l);
-  const p=planVencida({limite:F.limite,corte:F.corte,repite:rep,cuota,cuotas},ed&&!F.vencTocado?0:n);const otras=ed&&ed.serie?vivos('cuentas').filter(o=>o.serie===ed.serie&&o.id!==ed.id):[];const m=new Map();
+  const p=ed&&!F.vencTocado?planVencida({limite:F.limite,corte:F.corte,repite:rep,cuota,cuotas},0):planAtras(n,{cuota,cuotas});const otras=ed&&ed.serie?vivos('cuentas').filter(o=>o.serie===ed.serie&&o.id!==ed.id):[];const m=new Map();
   const quitar=new Set(sobranVencidas(ed,n).map(o=>o.id));
   otras.forEach(o=>{if(!o.limite||o.limite>=hoy||quitar.has(o.id))return;const y=calc(o);if(!y.completo)m.set(key(o.limite),{l:o.limite,v:y.resta})});
   p.vencidas.forEach(l=>{const k=key(l);if(m.has(k)||otras.some(o=>key(o.limite)===k))return;m.set(k,{l,v:ed&&k===key(F.limite)?Math.max(0,v-calc(ed).total):v})});
   const a=[...m.values()].sort((x,y)=>x.l.localeCompare(y.l));return{N:a.length,total:a.reduce((t,x)=>t+x.v,0),desde:a.length?a[0].l:F.limite}}
-LIVE.venc=src=>{if(src&&src.id==='nVencMas')F.vencTocado=true;const el=$('#nVenc');if(!el)return;const fut=!!F.limite&&F.limite>=hoyISO();if(!F.limite||(fut&&!anterioresPosibles())){el.innerHTML='';return}const edV=(()=>{const {arg}=rutaActual();return arg?porId('cuentas',arg):null})();
+/* "Otra fecha": eliges el día en que venció la factura más vieja; las demás atrasadas van con ese mismo día hasta la actual */
+function atrasDesdeFecha(f){const rep=F.repite||'no';if(!f||!F.limite||rep==='no'||f>=F.limite||f>=hoyISO())return null;const out=[];let c={limite:f,corte:'',repite:rep},g=0;
+  while(g++<60&&(rep==='mes'?ym(c.limite)<ym(F.limite):dias(c.limite,F.limite)>=7)){out.push({limite:c.limite,corte:''});c=Object.assign({},c,siguienteFecha(c))}return out.length?out:null}
+const vencOtraF=()=>F.vencOtra?atrasDesdeFecha(F.vencFecha):null;
+function planAtras(n,extra){const rep=F.repite,o=Object.assign({limite:F.limite,corte:F.corte,repite:rep},extra||{}),fe=vencOtraF();
+  if(fe){const hoy=hoyISO();return{atras:fe,vencidas:fe.map(a=>a.limite).filter(l=>l<hoy).concat(planVencida(o,0).vencidas)}}return planVencida(o,n)}
+/* antes de guardar: si elegiste "Otra fecha", que sea válida */
+function errorOtraFecha(){if(!F.vencOtra||F.repite==='no'||!(F.limite<hoyISO()||anterioresPosibles()))return'';const fe=vencOtraF(),mx=vencMax().max;
+  if(!fe)return'Elige la fecha en que venció la factura más vieja: antes de la de '+fDia(F.limite)+(F.limite>=hoyISO()?' y antes de hoy':'')+', y de '+(F.repite==='quincena'?'una quincena':'un mes')+' anterior.';
+  if(fe.length>mx)return'Esa fecha es muy atrás: son '+fe.length+' cuotas y el máximo aquí es '+mx+'.';return''}
+LIVE.venc=src=>{if(src&&src.id==='nVencMas'){F.vencTocado=true;F.vencOtra=false}const el=$('#nVenc');if(!el)return;const fut=!!F.limite&&F.limite>=hoyISO();if(!F.limite||(fut&&!anterioresPosibles())){el.innerHTML='';return}const edV=(()=>{const {arg}=rutaActual();return arg?porId('cuentas',arg):null})();
   const {rep,cuotas,cuota,max}=vencMax(),v=money(F.valor);if(edV&&F.vencN===undefined)F.vencN=vencActual(edV);
   if(rep==='no'){el.innerHTML=`<div class="msg w"><span>⚠️ Con esta fecha queda <b>vencida</b> desde el ${fDia(F.limite)}.</span><span>Como se paga una sola vez, el valor no cambia. Si es de todos los meses y debes varios, elige <b>Cada mes</b> en "¿Se repite?" y aquí podrás decir desde cuándo la debes.</span></div>`;return}
-  const n=Math.min(+F.vencN||0,max);F.vencN=n;
+  const fe=vencOtraF();const n=F.vencOtra?(fe?fe.length:0):Math.min(+F.vencN||0,max);F.vencN=n;
   const per=k=>rep==='quincena'?(k===1?'1 quincena':k+' quincenas'):(k===1?'1 mes':k+' meses');
   const desde=k=>k?planVencida({limite:F.limite,corte:F.corte,repite:rep},k).atras[0].limite:F.limite;
-  const pill=k=>`<button type="button" class="pill ${n===k?'on':''}" data-act="nVenc" data-v="${k}" aria-pressed="${n===k}">${n===k?'✓ ':''}${fut?(k?(k===1?'1 · '+fDia(desde(1)):k+' · desde '+fDia(desde(k))):'No'):(k?'Hace '+per(k)+' · '+fDia(desde(k)):'Solo esta · '+fDia(F.limite))}</button>`;
-  const ks=[0,1,2,3].filter(k=>k<=max);
-  const mas=max>3?`<div><label class="l" for="nVencMas">Más atrás</label><select class="in" id="nVencMas" data-f="vencN" data-live="venc" style="width:auto"><option value="${n<=3?n:0}" ${n<=3?'selected':''}>Elegir…</option>${Array.from({length:max-3},(_,i)=>i+4).map(k=>`<option value="${k}" ${n===k?'selected':''}>Hace ${per(k)} · ${fDia(desde(k))}</option>`).join('')}</select></div>`:'';
+  const pill=k=>k==='f'?`<button type="button" class="pill ${F.vencOtra?'on':''}" data-act="nVenc" data-v="f" aria-pressed="${!!F.vencOtra}">${F.vencOtra?'✓ ':''}Otra fecha</button>`:`<button type="button" class="pill ${n===k&&!F.vencOtra?'on':''}" data-act="nVenc" data-v="${k}" aria-pressed="${n===k&&!F.vencOtra}">${n===k&&!F.vencOtra?'✓ ':''}${fut?(k?(k===1?'1 · '+fDia(desde(1)):k+' · desde '+fDia(desde(k))):'No'):(k?'Hace '+per(k)+' · '+fDia(desde(k)):'Solo esta · '+fDia(F.limite))}</button>`;
+  const ks=[0,1,2,3].filter(k=>k<=max).concat(max?['f']:[]);
+  const mas=max>3?`<div><label class="l" for="nVencMas">Más atrás</label><select class="in" id="nVencMas" data-f="vencN" data-live="venc" style="width:auto"><option value="${n<=3?n:0}" ${n<=3||F.vencOtra?'selected':''}>Elegir…</option>${Array.from({length:max-3},(_,i)=>i+4).map(k=>`<option value="${k}" ${n===k&&!F.vencOtra?'selected':''}>Hace ${per(k)} · ${fDia(desde(k))}</option>`).join('')}</select></div>`:'';
+  const tope=(()=>{const x=pISO(fut?hoyISO():F.limite);x.setDate(x.getDate()-1);return isoOf(x)})(),eo=errorOtraFecha();
+  const otra=F.vencOtra?`<div><label class="l" for="nVencF">¿Cuándo venció la factura más vieja que debes?</label><input class="in" type="date" id="nVencF" data-f="vencFecha" data-live="venc" value="${esc(F.vencFecha||'')}" max="${tope}" style="width:auto">${eo&&F.vencFecha?`<p class="hint" style="margin:4px 0 0;color:var(--danger,#c0392b)">${esc(eo)}</p>`:''}</div>`:'';
   const pv=vencPreview(edV,n),N=pv.N;
   const extra=(()=>{const q=sobranVencidas(edV,n),cp=conPagosAntes(edV,n);const nm=o=>fDia(o.limite);return(q.length?`<br><b>Al guardar se quita${q.length>1?'n':''} ${q.length===1?'la cuota':'las cuotas'} de ${listaNombres(q.map(nm))}</b> (no ${q.length>1?'tienen':'tiene'} pagos).`:'')+(cp.length?`<br>${cp.length===1?'La de':'Las de'} ${listaNombres(cp.map(nm))} ${cp.length>1?'tienen':'tiene'} pagos: se ${cp.length>1?'dejan':'deja'} como ${cp.length>1?'están':'está'}.`:'')})();
-  if(fut){el.innerHTML=`<div class="card"><span class="l" style="margin:0">¿Debes facturas anteriores a la de ${fDia(F.limite)}?</span><div class="pills">${ks.map(pill).join('')}</div>${mas}
+  if(fut){el.innerHTML=`<div class="card"><span class="l" style="margin:0">¿Debes facturas anteriores a la de ${fDia(F.limite)}?</span><div class="pills">${ks.map(pill).join('')}</div>${otra}${mas}
    <p class="hint" style="margin:0">${N?`Debes <b>${N===1?'1 cuota anterior':N+' cuotas anteriores'}</b> (desde el ${fDia(pv.desde)})${pv.total?': <b>'+fmt(pv.total)+'</b> vencido':''}. Cada una queda aparte y vencida, para pagarlas de a una; la de ${fDia(F.limite)} sigue pendiente.${edV&&n?' Las que ya estén en la app no se repiten.':''}`:'Si debes facturas de meses anteriores, elige cuántas: se crean como vencidas, una por cada '+(rep==='quincena'?'quincena':'mes')+'.'}${extra}</p></div>`;return}
-  el.innerHTML=`<div class="card"><span class="l" style="margin:0">⚠️ ${edV?'Está':'Queda'} vencida. ¿Desde cuándo la debes?</span><div class="pills">${ks.map(pill).join('')}</div>${mas}
+  el.innerHTML=`<div class="card"><span class="l" style="margin:0">⚠️ ${edV?'Está':'Queda'} vencida. ¿Desde cuándo la debes?</span><div class="pills">${ks.map(pill).join('')}</div>${otra}${mas}
    <p class="hint" style="margin:0">${N>1?`Debes <b>${N} cuotas</b> (desde el ${fDia(pv.desde)})${v?': en total <b>'+fmt(pv.total)+'</b>':''}. Cada una queda aparte, para pagarlas de a una.${edV&&n?' Las que ya estén en la app no se repiten.':''}`:`Debes 1 cuota${v?' de '+fmt(v):''}. Si la debes desde antes, elige desde cuándo.`}${cuotas&&max===0?' Es la cuota 1: no hay cuotas anteriores.':''}${extra}</p></div>`};
-ACT.nVenc=a=>{F.vencN=+a.dataset.v;F.vencTocado=true;LIVE.venc()};
+ACT.nVenc=a=>{if(a.dataset.v==='f'){F.vencOtra=true;if(!F.vencFecha){const p=planVencida({limite:F.limite,corte:F.corte,repite:F.repite},1).atras[0];if(p&&p.limite<hoyISO())F.vencFecha=p.limite}}else{F.vencOtra=false;F.vencN=+a.dataset.v}F.vencTocado=true;LIVE.venc();if(F.vencOtra){const i=$('#nVencF');if(i)i.focus()}};
 ACT.nRec=a=>{F.recordar[a.dataset.v]=!F.recordar[a.dataset.v];render()};
 ACT.nGuardar=async()=>{
   const {arg}=rutaActual();const ed=arg?porId('cuentas',arg):null;
@@ -811,7 +847,7 @@ ACT.nGuardar=async()=>{
     if(es.reduce((t,id)=>t+numPor(F['por:'+id]),0)>100)return toast('Los porcentajes suman más de 100 %.')}
   const cuotas=F.repite!=='no'&&money(F.cuotas)>1?money(F.cuotas):null;const cuota=cuotas?Math.max(1,Math.min(cuotas,money(F.cuota)||1)):null;const credito=cuotas&&money(F.credito)>0?money(F.credito):null;const seguro=credito&&money(F.seguro)>0?money(F.seguro):null;
   const tasa=credito&&parseFloat(String(F.tasa||'').replace(',','.'))>0?parseFloat(String(F.tasa).replace(',','.')):null;const saldoBanco=credito&&money(F.saldo)>0?money(F.saldo):null;
-  if(seguro&&seguro>=valor)return toast('El seguro debe ser menor que el valor de la cuota.');if(saldoBanco&&saldoBanco>credito)return toast('El saldo no puede ser mayor que el valor del crédito.');
+  if(seguro&&seguro>=valor)return toast('El seguro debe ser menor que el valor de la cuota.');if(saldoBanco&&saldoBanco>credito)return toast('El saldo no puede ser mayor que el valor del crédito.');{const eo=errorOtraFecha();if(eo)return toast(eo,5000)}
   const base={nombre,categoria:F.categoria,valor,corte:F.corte||'',limite:F.limite,periodo:F.periodo,quincena:F.periodo==='quincenal'?F.quincena:null,compartida:!!F.compartida,duenio:F.compartida?null:(ed&&ed.duenio)||yo().id,entre,division,repite:F.repite,recurrente:F.repite!=='no',cuotas,cuota,credito,seguro,tasa,tasaU:tasa?(F.tasaU==='EA'?'EA':'EM'):null,link,recordar:F.recordar,nota:(F.nota||'').trim(),icono:F.icono||''};
   if(ed){const antes=JSON.parse(JSON.stringify(ed));const vmE=vencMax();const nE=F.vencTocado&&(F.limite<hoyISO()?!calc(ed).completo:anterioresPosibles())?Math.min(+F.vencN||0,vmE.max):0;const prevE=nE?vencPreview(ed,nE):null;
     const sobran=(F.limite<hoyISO()?!calc(ed).completo:anterioresPosibles())&&F.repite!=='no'?sobranVencidas(ed,Math.min(+F.vencN||0,vmE.max)):[];
@@ -838,7 +874,7 @@ ACT.nGuardar=async()=>{
       const r=await elegirValorPagada(ed,xa.total,base.valor);if(!r)return;valorSoloSig=r==='sig'}}
     Object.assign(ed,base);if(valorSoloSig)ed.valor=antes.valor;if(base.repite!=='no')ed.fin=false;if(base.repite==='quincena')delete ed.diaQ;if(saldoBanco)fijarSaldo(ed,saldoBanco);
     /* "¿desde cuándo la debes?" al editar (también las que entraron por Importar): crea las cuotas de antes que falten */
-    let nuevas=0;if(nE){if(!ed.serie)ed.serie=uid();const rep=F.repite,key=l=>rep==='quincena'?l:ym(l);const atrasE=planVencida({limite:F.limite,corte:F.corte,repite:rep},nE).atras;
+    let nuevas=0;if(nE){if(!ed.serie)ed.serie=uid();const rep=F.repite,key=l=>rep==='quincena'?l:ym(l);const atrasE=planAtras(nE).atras;
       const anQ=rep==='quincena'?diaAncla({limite:F.limite}):null,q1h=(DB.hogar.cfg||{q1h:15}).q1h||15;const otras=vivos('cuentas').filter(o=>o.serie===ed.serie&&o.id!==ed.id);
       atrasE.forEach((a,i)=>{if(otras.some(o=>key(o.limite)===key(a.limite)))return;let id=ed.serie+'-'+key(a.limite);if(porId('cuentas',id))id+='-'+uid().slice(0,4);
         const o=Object.assign({},ed,{id,limite:a.limite,corte:a.corte||'',creadoPor:yo().id,creada:Date.now()});['borrado','mod','saldo','saldoK','saldoFecha','importada','archivada','limpiada'].forEach(k=>delete o[k]);
@@ -868,11 +904,11 @@ ACT.nGuardar=async()=>{
     const qt=sobran.length+sigs.length;toast('Cambios guardados'+(nuevas?' · '+prevE.N+' cuotas vencidas':'')+(qt?' · se '+(qt===1?'quitó 1 cuota':'quitaron '+qt+' cuotas'):'')+(movidas.length?' · '+(movidas.length===1?'la siguiente cuota pasa al '+fDia(movidas[0][1].limite):movidas.length+' cuotas siguientes cambian de fecha'):'')+(pasadas?' · también en '+(pasadas===1?'1 cuota más':pasadas+' cuotas más'):''),movidas.length?6000:undefined);history.length>1?history.back():ir('#detalle/'+ed.id);return}
   const serie=uid();const idDe=l=>serie+'-'+(F.repite==='quincena'?l:ym(l));
   /* "vencida desde hace…": primero las cuotas de antes (cada una aparte, sin pagar) */
-  const vm=vencMax();const nV=F.limite<hoyISO()||anterioresPosibles()?Math.min(+F.vencN||0,vm.max):0;const atras=nV?planVencida({limite:F.limite,corte:F.corte,repite:F.repite},nV).atras:[];
+  const vm=vencMax();const nV=F.limite<hoyISO()||anterioresPosibles()?Math.min(+F.vencN||0,vm.max):0;const atras=nV?planAtras(nV).atras:[];
   const anQ=F.repite==='quincena'?diaAncla({limite:F.limite}):null,q1h=(DB.hogar.cfg||{q1h:15}).q1h||15;
   atras.forEach((a,i)=>{const o=Object.assign({id:idDe(a.limite),serie,creadoPor:yo().id,creada:Date.now()},base,{limite:a.limite,corte:a.corte||''});
     if(cuotas)o.cuota=cuota-(atras.length-i);if(anQ)o.diaQ=anQ;if(o.periodo==='quincenal'&&F.repite==='quincena')o.quincena=pISO(a.limite).getDate()<=q1h?1:2;guardar('cuentas',o,{silencio:true})});
-  const nVenc=atras.length?planVencida({limite:F.limite,corte:F.corte,repite:F.repite,cuota:cuota||1,cuotas},nV).vencidas.length:0;
+  const nVenc=atras.length?planAtras(nV,{cuota:cuota||1,cuotas}).vencidas.length:0;
   const c=Object.assign({id:idDe(F.limite),serie,creadoPor:yo().id,creada:Date.now()},base);if(anQ&&atras.length)c.diaQ=anQ;if(saldoBanco)fijarSaldo(c,saldoBanco);guardar('cuentas',c);
   if(c.compartida)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:c.id,para:entreDe(c),t1:`${T(yo().id)} creó la cuenta ${c.nombre} por ${fmt(valor)}`,t2:`Pagar hasta ${fDia(c.limite)} · ${esUna(c)?(()=>{const ots=entreDe(c).filter(id=>id!==c.division.quien);return'La paga solo '+T(c.division.quien)+(ots.length?'; '+listaNombres(ots.map(T))+(ots.length===1?' solo la ve.':' solo la ven.'):'.')})():entreDe(c).map(id=>T(id)+': '+fmt(parte(c,id))).join(' · ')}${nVenc?` · Vencida desde el ${fDia(atras[0].limite)}: ${nVenc} cuotas, ${fmt(nVenc*valor)} en total`:''}`,tag:'Cuenta nueva',fecha:Date.now()});
   if(c.link)await ofrecerLink(c);
@@ -1073,7 +1109,7 @@ VISTAS.recibo=id=>{const r=porId('recibos',id);if(!r||!pagoVisible(r))return bar
 let zoom=1;
 POST.recibo=async id=>{const r=porId('recibos',id);if(!r)return;zoom=1;
   if(!(r.vistoPor||[]).includes(yo().id)){r.vistoPor=(r.vistoPor||[]).concat(yo().id);guardar('recibos',r)}
-  try{const b=await archivoDe(r);const vw=$('#vw');if(!vw)return;if(!b){vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc">El archivo aún no está en este celular. Se descargará cuando haya conexión con la nube.</div>';return}
+  try{const b=await archivoDe(r);const vw=$('#vw');if(!vw)return;if(!b){const mio=r.pid===yo().id;vw.innerHTML=`<div class="empty" style="margin:auto;color:#ccc;padding:0 16px">${esc(porQueSinArchivo(r))}${mio&&!r.driveId&&!r.sinArchivo&&r.errSubida!=='grande'?'<br><button class="btn o sm" style="margin-top:12px" data-act="subirRecYa">Subir ahora</button>':''}</div>`;return}
     const u=URL.createObjectURL(b);
     if(/pdf/.test(r.mime)){vw.classList.add('pdf');vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span> Cargando PDF…</div>';
       try{const doc=await abrirPdf(b);const W=vw.clientWidth;const ancho=Math.min(2600,Math.round(W*Math.max(2,devicePixelRatio||1)*1.5));const cont=document.createElement('div');cont.id='vPdf';cont.style.width=W+'px';
@@ -1082,7 +1118,17 @@ POST.recibo=async id=>{const r=porId('recibos',id);if(!r)return;zoom=1;
       catch(e){vw.innerHTML=`<iframe src="${u}" title="Comprobante PDF"></iframe>`}
       vw.insertAdjacentHTML('afterend','<button class="btn o sm" data-act="recAbrir" data-id="'+r.id+'">Abrir PDF en pantalla completa</button>')}
     else{let uu=u;try{uu=URL.createObjectURL(await conMarca(b,r))}catch(e){}vw.innerHTML=`<img id="vImg" src="${uu}" alt="Comprobante de ${esc(nombreDe(r.pid))}">`;$('#zoomBar').hidden=false;const img=$('#vImg');img.onload=()=>{img.style.width=vw.clientWidth+'px'}}}
-  catch(e){const vw=$('#vw');if(vw)vw.innerHTML='<div class="empty" style="margin:auto;color:#ccc">No se pudo cargar el archivo.</div>'}};
+  catch(e){const vw=$('#vw');if(vw)vw.innerHTML=`<div class="empty" style="margin:auto;color:#ccc;padding:0 16px">${esc(porQueSinArchivo(r,e))}</div>`}};
+/* por qué no se ve un comprobante, en palabras claras: no se ha subido desde el otro celular, no quedó guardado allá, pesa mucho o falló la descarga */
+function porQueSinArchivo(r,e){const mio=r.pid===yo().id,de=mio?'':nombreDe(r.pid);
+  if(r.sinArchivo)return mio?'El archivo de este comprobante no quedó guardado en este celular, así que no se pudo subir. Vuelve a adjuntarlo en este pago (Historial › Adjuntar comprobante).':`El archivo no quedó guardado en el celular de ${de}, así que no se pudo subir. ${de} tiene que volver a adjuntarlo en este pago.`;
+  if(r.errSubida==='grande')return'El archivo pesa más de 20 MB y la nube no lo recibe. '+(mio?'Adjunta una foto o un PDF más liviano.':de+' tiene que adjuntar uno más liviano.');
+  if(!r.driveId)return mio?'Este comprobante aún no se ha subido desde este celular. Se sube solo cuando hay internet.'+(CFG.errRecibo?' Último intento: '+CFG.errRecibo.m+'.':''):`Este comprobante aún no se ha subido desde el celular de ${de}. Se verá aquí cuando ${de} abra Cuentas Claras con internet.`;
+  if(!enNube())return'Este celular no está conectado a la nube, por eso no puede bajar el archivo.';
+  if(e&&e.message==='no-existe')return'La nube no encuentra este archivo. '+(mio?'Vuelve a adjuntarlo en este pago.':de+' tiene que volver a adjuntarlo en este pago.');
+  return'No se pudo bajar el archivo de la nube ahora. Revisa tu internet e intenta otra vez.'}
+ACT.subirRecYa=async a=>{a.disabled=true;a.textContent='Subiendo…';if(navigator.onLine)await subirRecibosPendientes();const r=porId('recibos',rutaActual().arg);
+  if(r&&r.driveId){toast('Comprobante subido a la nube');render()}else{a.disabled=false;a.textContent='Subir ahora';toast(r?porQueSinArchivo(r):'No se pudo subir',6000)}};
 /* marca de agua: dice a qué cuenta y pago pertenece la foto (el archivo guardado queda original) */
 function textoMarca(r){const c=porId('cuentas',r.cuentaId)||{nombre:'cuenta'};const p=r.pagoId&&porId('pagos',r.pagoId);const d=pISO(p&&p.fecha||r.fecha);
   return{t1:'Comprobante · '+c.nombre,t2:[p?(p.tipo==='aporte'?'Aporte de ':'Pago de ')+fmt(p.valor):'',d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear(),nombreDe(r.pid)].filter(Boolean).join(' · '),mini:'Cuentas Claras · '+c.nombre}}
@@ -1096,10 +1142,10 @@ async function conMarca(blob,r){if(!/^image\//.test(blob.type||r.mime||''))retur
   const tipo=/png/.test(blob.type)?'image/png':'image/jpeg';return await new Promise(ok=>cv.toBlob(b=>ok(b||blob),tipo,.95))}
 function nombreConMarca(r){return r.nombre.replace(/(\.[a-z0-9]{2,4})?$/i,m=>' (Cuentas Claras)'+(/png/.test(r.mime)?'.png':'.jpg'))}
 ACT.zoom=a=>{const img=$('#vImg')||$('#vPdf');if(!img)return;zoom=Math.max(1,Math.min(5,zoom+(+a.dataset.d)*.5));img.style.width=($('#vw').clientWidth*zoom)+'px'};
-ACT.recBajar=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
+ACT.recBajar=async a=>{const r=porId('recibos',a.dataset.id);let er=null;const b=await archivoDe(r).catch(e=>{er=e;return null});if(!b)return toast(porQueSinArchivo(r,er),7000);
   if(/^image\//.test(r.mime)&&!a.dataset.orig){descargar(await conMarca(b,r).catch(()=>b),nombreConMarca(r));toast('Comprobante descargado con su marca')}else{descargar(b,r.nombre);toast('Comprobante descargado')}};
 /* visor de PDF a pantalla completa dentro de la app (window.open no hace nada en el APK) */
-ACT.recAbrir=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
+ACT.recAbrir=async a=>{const r=porId('recibos',a.dataset.id);let er=null;const b=await archivoDe(r).catch(e=>{er=e;return null});if(!b)return toast(porQueSinArchivo(r,er),7000);
   cerrarPdfFull();const ov=document.createElement('div');ov.id='pdfFull';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Comprobante en pantalla completa');
   ov.innerHTML=`<div class="pfBar"><button class="cerrar" data-act="pdfCerrar" aria-label="Cerrar">✕</button><span id="pfPag">Cargando…</span><button data-act="pdfZoom" data-d="-1" aria-label="Alejar">−</button><button data-act="pdfZoom" data-d="1" aria-label="Acercar">＋</button></div><div class="pfArea" id="pfArea"><div id="pfHojas"><div class="empty" style="margin:auto;color:#ccc"><span class="spin"></span></div></div></div>`;
   document.body.appendChild(ov);pfZoom=1;
@@ -1121,7 +1167,7 @@ function pinchPdf(area){let d0=0,z0=1;const dist=t=>Math.hypot(t[0].clientX-t[1]
   area.addEventListener('touchend',e=>{if(e.touches.length<2)d0=0},{passive:true});
   area.addEventListener('dblclick',e=>{const r=area.getBoundingClientRect();pdfEscala(pfZoom>1?1:2.5,e.clientX-r.left,e.clientY-r.top)})}
 addEventListener('hashchange',cerrarPdfFull);
-ACT.recCompartir=async a=>{const r=porId('recibos',a.dataset.id);const b=await archivoDe(r).catch(()=>null);if(!b)return toast('El archivo no está disponible.');
+ACT.recCompartir=async a=>{const r=porId('recibos',a.dataset.id);let er=null;const b=await archivoDe(r).catch(e=>{er=e;return null});if(!b)return toast(porQueSinArchivo(r,er),7000);
   const img=/^image\//.test(r.mime);const bb=img?await conMarca(b,r).catch(()=>b):b;const f=new File([bb],img?nombreConMarca(r):r.nombre,{type:bb.type||r.mime});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Comprobante'})}catch(e){}}else{descargar(bb,f.name);toast('Este navegador no permite compartir archivos: se descargó.')}};
 
 /* =================== ARCHIVO DE CUENTAS PAGADAS =================== */
@@ -1143,7 +1189,7 @@ VISTAS.archivo=()=>{const on=archivoOn();const ls=on?archivadas():[];let g='';
 VISTAS.archivada=id=>{const c=porId('cuentas',id);if(!c||!c.archivada||!puedoVer(c)||quitadaPorMi(c))return bar('Archivo','#archivo')+'<main><div class="empty">No está en el archivo.</div></main>';
   const ps=pagosArch(c).sort((a,b)=>b.fecha.localeCompare(a.fecha)),rs=recibosArch(c).sort((a,b)=>b.fecha.localeCompare(a.fecha));
   return`${bar(c.nombre,'#archivo')}<main><div class="msg"><b>🗄️ Cuenta archivada</b><span>${archQuien(c)}. Ya no cuenta en Inicio ni en el Resumen; aquí queda como respaldo.${archQuitaron(c).map(t=>'<br>'+t+'; para ti sigue aquí.').join('')}</span></div>
-   <div class="card"><span class="small">${esc(c.categoria||'')} · ${c.compartida?'Compartida':'Solo mía'}${c.cuotas?' · '+cuotaTexto(c):''}</span><h2 style="margin:0;font-size:1.3rem">${iconoDe(c)} ${esc(c.nombre)}</h2><span class="small">${c.corte?'Corte: '+fDiaA(c.corte)+' · ':''}Pagar hasta: ${fDiaA(c.limite)}</span><b style="font-size:1.3rem">${fmt(c.valor)}</b>${c.nota?`<p class="hint">${esc(c.nota)}</p>`:''}</div>
+   <div class="card"><span class="small">${esc(c.categoria||'')} · ${c.compartida?'Compartida':'Solo mía'}${c.cuotas?' · '+cuotaTexto(c):''}</span><h2 style="margin:0;font-size:1.3rem">${iconoDe(c)} ${esc(c.nombre)}</h2><span class="small">${c.corte?'Corte: '+fDiaA(c.corte)+' · ':''}Pagar hasta: ${fDiaA(c.limite)}</span><b style="font-size:1.3rem">${fmt(c.valor)}</b>${c.nota?`<p class="hint nota">${esc(c.nota)}</p>`:''}</div>
    <p class="sec">Pagos</p><div class="card hist">${ps.map(p=>`<div><span class="small" style="flex:none;width:72px">${fDiaA(p.fecha)}</span><span style="flex:1">${descPago(p,c)}</span></div>`).join('')||'<p class="hint">Sin pagos.</p>'}</div>
    <div class="line"><p class="sec" style="margin:0">Comprobantes</p>${rs.length?`<button class="btn o sm" style="min-height:34px" data-act="bajarArch" data-id="${c.id}">⬇ Descargar (${rs.length})</button>`:''}</div>
    <div class="recs">${rs.map(r=>`<button class="rec" data-go="#recibo/${r.id}"><span class="ty" data-thumb="${r.id}">${/pdf/.test(r.mime)?'PDF':'FOTO'}</span><span style="flex:1"><b>Comprobante de ${esc(nombreDe(r.pid))}</b><br><span class="small">${fDiaA(r.fecha)}</span></span></button>`).join('')||'<p class="hint">Sin comprobantes.</p>'}</div>
@@ -1284,7 +1330,7 @@ function ajustesTodo(){const ps=personas(),qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16
    ${window.estadoAvisosApk?`<div class="card" style="box-shadow:none;border:1px solid var(--line)" id="cerrada"><b>Con la app cerrada</b><div id="cerradaEst"><span class="spin"></span></div>
     <button class="btn o sm" data-act="pushPrueba">Probar aviso con la app cerrada</button><p class="hint expl">Te manda un aviso de prueba por internet. Toca y sal de la app: debe llegar en unos segundos.</p></div>`:'<p class="hint">Con la app web, los recordatorios salen al abrirla (desde la hora elegida). En la app de Android llegan aunque esté cerrada.</p>'}</div>
   <p class="sec" id="s-nube">Nube y sin conexión</p><div class="card">
-   ${enNube()?`<b>${cola?'⏳ '+cola+' cambio(s) por subir':'✓ Todo guardado en la nube'}</b><span class="small">Última sincronización: ${CFG.ultimoSync?new Date(CFG.ultimoSync).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'aún no'}</span>
+   ${enNube()?`<b>${cola?'⏳ '+cola+' cambio(s) por subir':'✓ Todo guardado en la nube'}</b><span class="small">Última sincronización: ${CFG.ultimoSync?new Date(CFG.ultimoSync).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'aún no'}</span>${CFG.errRecibo&&vivos('recibos').some(r=>!r.driveId&&r.pid===SES.pid)?`<span class="small" style="color:var(--danger,#c0392b)">No se pudo subir un comprobante (${new Date(CFG.errRecibo.t).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'})}): ${esc(CFG.errRecibo.m)}</span>`:''}
    <p class="hint">Sin internet puedes seguir usando la app: los cambios se guardan en el celular y se suben solos cuando vuelve la conexión.</p><button class="btn o sm" data-act="syncYa">Sincronizar ahora</button><p class="hint expl">Sube tus cambios y trae los de la otra persona ya, sin esperar.</p>`
    :`<b>Solo en este celular</b><p class="hint">Tus cuentas se guardan en este celular. Para compartir con la otra persona y tener copia en la nube, conecta la nube.</p>`}
    ${verAvanzada()?`<details class="feat"><summary>Conexión avanzada</summary><p class="hint">Dirección de la nube (la entrega quien instala la app).</p><input class="in" id="nubeUrl" type="url" value="${esc(CFG.nubeUrl||'')}" placeholder="${esc(NUBE_URL0||'https://script.google.com/macros/s/…/exec')}"><button class="btn o sm" data-act="guardarNube" style="margin-top:8px">Guardar y probar</button>${SES.local&&nubeUrl()?'<p class="hint" style="margin-top:8px">Para pasar tus cuentas de este celular a la nube: cierra sesión, crea tu cuenta en la nube e importa la copia de seguridad.</p>':''}</details>`:''}</div>
@@ -1375,7 +1421,7 @@ ACT.guardarNube=async()=>{const u=$('#nubeUrl').value.trim();if(u&&!/^https:\/\/
   if(!u)return toast('Dirección borrada');try{await api('estado');toast('Conexión con la nube ✓')}catch(e){toast(errorTexto(e))}render()};
 /* Cerrar sesión: si hay cambios o comprobantes sin subir, primero los sube ("Subiendo cambios…") y cierra solo si lo logra.
    Sin internet o si falla: avisa que se perderían y deja reintentar o cerrar igual, a propósito. */
-const porSubir=()=>enNube()?Object.keys(COLA).length+vivos('recibos').filter(r=>!r.driveId&&r.pid===SES.pid).length:0;
+const porSubir=()=>enNube()?Object.keys(COLA).length+vivos('recibos').filter(r=>!r.driveId&&r.pid===SES.pid&&!r.sinArchivo&&r.errSubida!=='grande').length:0;
 async function subirTodo(){for(let i=0;i<150&&syncando;i++)await new Promise(r=>setTimeout(r,200));await sincronizar({forzar:true});return porSubir()===0}
 ACT.salir=async()=>{
   if(!(await confirmar('¿Cerrar sesión?',SES.local?'Tus datos quedan guardados en este celular. Para volver, entra con tu correo y contraseña.':'Tus datos quedan en la nube. Para volver, entra con tu correo y contraseña.','Cerrar sesión')))return;
@@ -1400,7 +1446,7 @@ ACT.salirHogar=async a=>{if(!enNube())return;const me=yo().id;const {debe,leDebe
   if(!(await confirmar('¿Salir de este hogar?',txt,'Salir del hogar',{peligro:true})))return;
   if(a){a.disabled=true;a.innerHTML='<span class="spin"></span>'}
   try{await sincronizar({forzar:true});
-    if(Object.keys(COLA).length||vivos('recibos').some(r=>!r.driveId&&r.pid===SES.pid))return toast('Primero hay que subir tus cambios y comprobantes a la nube. Revisa tu internet e intenta otra vez.',7000);
+    if(Object.keys(COLA).length||vivos('recibos').some(r=>!r.driveId&&r.pid===SES.pid&&!r.sinArchivo&&r.errSubida!=='grande'))return toast('Primero hay que subir tus cambios y comprobantes a la nube. Revisa tu internet e intenta otra vez.',7000);
     const j=await api('salirHogar',{},{timeout:120000});
     SES.token=j.token;if(j.nombre)SES.nombre=j.nombre;store.set('cc-ses',SES);
     DB=nuevoDB(j.hogar.personas);DB.hogar=j.hogar;COLA={};store.set('cc-cola',COLA);CFG.ultimoSync=0;CFG.ultimoSyncPrevio=0;saveCfg();saveDB();
