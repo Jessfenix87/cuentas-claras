@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=16,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=17,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -8,7 +8,9 @@ const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha lími
 /* ---------- utilidades ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=v=>(v<0?'-':'')+'$ '+String(Math.round(Math.abs(+v||0))).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+/* plata: $ 54.876 o, con centavos, $ 54.876,33 (punto de miles, coma de decimales). Se guarda en pesos con hasta 2 decimales */
+const r2=x=>Math.round((+x||0)*100)/100;
+const fmt=v=>{const n=Math.round(Math.abs(+v||0)*100),e=Math.floor(n/100),c=n%100;return((+v||0)<0&&n?'-':'')+'$ '+String(e).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(c?','+String(c).padStart(2,'0'):'')};
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,'').slice(0,16);
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const MES3=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -26,11 +28,11 @@ const ymNombre=y=>{const [a,b]=y.split('-').map(Number);return MESES[b-1]+' '+a}
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function addMonthsISO(s,n){if(!s)return s;const d=pISO(s),day=d.getDate();const t=new Date(d.getFullYear(),d.getMonth()+n,1);const last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(day,last));return isoOf(t)}
 const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();
-function money(v){if(typeof v==='number')return v;let s=String(v??'').replace(/[^\d.,-]/g,'');if(!s)return 0;
+function money(v){if(typeof v==='number')return r2(v);let s=String(v??'').replace(/[^\d.,-]/g,'');if(!s)return 0;
   const last=Math.max(s.lastIndexOf('.'),s.lastIndexOf(','));
   if(last>=0){const tail=s.length-last-1; /* 3 cifras después del último separador = miles; si no, decimales */
     s=tail===3?s.replace(/[.,]/g,''):s.slice(0,last).replace(/[.,]/g,'')+'.'+s.slice(last+1)}
-  return Math.round(parseFloat(s)||0)}
+  return r2(parseFloat(s)||0)}
 function fechaDe(v){if(v===null||v===undefined||v==='')return'';
   if(typeof v==='number'){if(v>20000&&v<80000){return isoOf(new Date(Math.round((v-25569)*864e5)+new Date().getTimezoneOffset()*6e4))}if(v>=1&&v<=31){const h=new Date();return isoOf(new Date(h.getFullYear(),h.getMonth(),Math.min(v,new Date(h.getFullYear(),h.getMonth()+1,0).getDate())))}return''}
   const s=String(v).trim();let m;
@@ -100,7 +102,9 @@ function iguales(v,ids){const out={};if(!ids.length)return out;const b=Math.floo
 
 /* ---------- cálculos de una cuenta ---------- */
 /* lo que le toca a cada persona de una cuenta: {pid: valor}. Suma siempre el valor de la cuenta. */
-function partes(c){const v=Math.round(+c.valor||0);const out={};
+/* se reparte en centavos (enteros) para que las partes sumen exacto el valor, con o sin centavos */
+function partes(c){const out=partesCent(c);Object.keys(out).forEach(k=>out[k]=out[k]/100);return out}
+function partesCent(c){const v=Math.round((+c.valor||0)*100);const out={};
   if(!c.compartida){out[c.duenio]=v;return out}
   const d=c.division||{tipo:'mitad'};const e=entreDe(c);
   if(d.tipo==='una'&&e.includes(d.quien)){out[d.quien]=v;return out}
@@ -110,7 +114,7 @@ function partes(c){const v=Math.round(+c.valor||0);const out={};
     let s=0;e.forEach((id,i)=>{const x=i===e.length-1?v-s:Math.round(v*(+d.por[id]||0)/W);out[id]=Math.max(0,x);s+=x});return out}}
   if(d.tipo==='una'||(d.tipo==='porc'&&d.por))return iguales(v,e); /* la pagaba alguien que ya salió */
   if((d.tipo==='porc'||d.tipo==='fijo')&&e.length>1){/* como antes: el primero pone su % o su valor fijo y el resto se reparte igual */
-    const p1=d.tipo==='porc'?Math.round(v*(+d.a||0)/100):Math.min(v,+d.a||0);out[e[0]]=p1;Object.assign(out,iguales(v-p1,e.slice(1)));return out}
+    const p1=d.tipo==='porc'?Math.round(v*(+d.a||0)/100):Math.min(v,Math.round((+d.a||0)*100));out[e[0]]=p1;Object.assign(out,iguales(v-p1,e.slice(1)));return out}
   return iguales(v,e)}
 function parte(c,pid){return partes(c)[pid]||0}
 /* deudas de un pago "completo a medias" (antes era una sola: p.deuda) */
@@ -118,27 +122,27 @@ const deudasDe=p=>Array.isArray(p.deudas)?p.deudas:p.deuda?[p.deuda]:[];
 function calc(c){
   const ps=vivos('pagos').filter(p=>p.cuentaId===c.id);
   const pagos=ps.filter(p=>p.tipo!=='devolucion');
-  const ap={};personas().forEach(p=>ap[p.id]=0);pagos.forEach(p=>ap[p.pid]=(ap[p.pid]||0)+p.valor);
-  const total=pagos.reduce((t,p)=>t+p.valor,0);
-  const completo=pagos.some(p=>p.tipo==='medias'||p.tipo==='completo')||total>=c.valor-0.5;
-  const falta={};personas().forEach(p=>falta[p.id]=completo?0:Math.max(0,parte(c,p.id)-(ap[p.id]||0)));
+  const ap={};personas().forEach(p=>ap[p.id]=0);pagos.forEach(p=>ap[p.pid]=r2((ap[p.pid]||0)+(+p.valor||0)));
+  const total=r2(pagos.reduce((t,p)=>t+(+p.valor||0),0));
+  const completo=pagos.some(p=>p.tipo==='medias'||p.tipo==='completo')||total>=r2(c.valor)-0.005;
+  const falta={};personas().forEach(p=>falta[p.id]=completo?0:r2(Math.max(0,parte(c,p.id)-(ap[p.id]||0))));
   /* deudas de pagos "completo a medias", menos lo que ya se devolvió */
   const deudas=[];
   pagos.filter(p=>p.tipo==='medias').forEach(p=>deudasDe(p).filter(d=>d&&d.valor>0).forEach(d=>{
     const dev=ps.filter(x=>x.tipo==='devolucion'&&x.pid===d.de&&x.para===d.para).reduce((t,x)=>t+x.valor,0);
-    deudas.push({de:d.de,para:d.para,valor:d.valor,pendiente:Math.max(0,d.valor-dev)})}));
+    deudas.push({de:d.de,para:d.para,valor:d.valor,pendiente:r2(Math.max(0,d.valor-dev))})}));
   const hoy=hoyISO();let k;
   if(completo)k='pagado';else if(c.limite&&c.limite<hoy)k='vencida';else if(c.limite&&dias(hoy,c.limite)<=ACERCA_DIAS)k='acerca';else k='pendiente';
   const ult=pagos.map(p=>p.fecha).sort().pop();
-  return{pagos:ps,ap,total,completo,falta,deudas,k,ult,resta:Math.max(0,c.valor-total)}}
+  return{pagos:ps,ap,total,completo,falta,deudas,k,ult,resta:r2(Math.max(0,c.valor-total))}}
 /* cuánto lleva vencida una cuenta: desde la cuota más vieja sin pagar de esa misma cuenta (si se repite, cuenta todas sus cuotas) */
 function llevaTexto(desde){const a=pISO(desde),b=pISO(hoyISO());let m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();if(b.getDate()<a.getDate())m--;
   if(m>=12){const y=Math.floor(m/12),r=m%12;return(y===1?'1 año':y+' años')+(r?' y '+(r===1?'1 mes':r+' meses'):'')}
   if(m>=1)return m===1?'1 mes':m+' meses';const d=dias(desde,hoyISO());return d===1?'1 día':d+' días'}
 function vencInfo(c){const hoy=hoyISO();if(!c||!c.limite||c.limite>=hoy)return null;
   const cs=(c.serie?vivos('cuentas').filter(o=>o.serie===c.serie):[c]).filter(o=>o.limite&&o.limite<hoy).map(o=>[o,calc(o)]).filter(([o,y])=>!y.completo).sort((a,b)=>a[0].limite.localeCompare(b[0].limite));
-  if(!cs.length)return null;const mia=(yo()?cs.reduce((t,[o,y])=>t+(y.falta[yo().id]||0),0):0);
-  return{desde:cs[0][0].limite,lleva:llevaTexto(cs[0][0].limite),n:cs.length,total:cs.reduce((t,[o,y])=>t+y.resta,0),mia}}
+  if(!cs.length)return null;const mia=r2(yo()?cs.reduce((t,[o,y])=>t+(y.falta[yo().id]||0),0):0);
+  return{desde:cs[0][0].limite,lleva:llevaTexto(cs[0][0].limite),n:cs.length,total:r2(cs.reduce((t,[o,y])=>t+y.resta,0)),mia}}
 const ESTADO={pagado:'Pagado',pendiente:'Pendiente',acerca:'Se acerca',vencida:'Vencida'};
 /* "Compartida" si es entre todo el hogar; "Compartida con Ana" si es solo con algunos */
 function compTexto(c){const e=entreDe(c);if(e.length>=personas().length)return'Compartida';const ot=e.filter(id=>id!==yo().id).map(nombreDe);return'Compartida con '+(ot.length?listaNombres(ot):'nadie más')}

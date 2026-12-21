@@ -6,6 +6,13 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 17 · 21/12/2026
+- **Valores con centavos.** En el valor de una cuenta, un pago, la parte fija, el crédito o el seguro puedes poner centavos después de una coma: "$ 54.876,33" (punto de miles, coma de decimales). Si el teclado del celular trae punto en vez de coma, el punto al final se vuelve coma. Los centavos son opcionales: $ 54.876 se ve y se guarda igual que antes. El teclado de esos campos ahora trae la tecla de decimales.
+- Lo pegado se entiende en los dos formatos: "54.876,33" y "54,876.33".
+- Las partes (mitad, porcentajes, valor fijo) se reparten en centavos exactos: $ 54.876,33 a medias da $ 27.438,17 y $ 27.438,16, que suman exacto. Lo que falta, los totales y las deudas de "pagué todo" se redondean al centavo, así una cuenta no queda "pagada" si le falta un centavo ni "debiendo $ 0".
+- Importar desde Excel conserva los centavos (antes los redondeaba al peso). Los valores que ya tenías no cambian.
+- El Cerebro no necesita cambio: guarda los valores tal cual, con o sin centavos.
+
 ## 2.10.0 arreglo 16 · 21/12/2026
 - **Aviso de versión nueva en cualquier pantalla.** El aviso fijo de arriba "Versión X lista" ya se ve en todas las pantallas, también en el navegador (antes ahí solo salía un mensaje de 8 segundos). En Inicio, Calendario, Resumen, Avisos y Menú el botón dice "Actualizar ya". En un formulario (Nueva cuenta, Pagar, Importar, Ajustes…) o con una ventana abierta dice "Ir a Inicio y actualizar" y "se instala en Inicio".
 - Al tocarlo desde un formulario pregunta primero, porque lo que no se haya guardado en esa pantalla se pierde ("Salir sin guardar y actualizar" o Cancelar para guardar antes). Con una ventana abierta, la cierra, va a Inicio y actualiza. El Cerebro sigue igual.
