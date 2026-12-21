@@ -749,7 +749,9 @@ ACT.nGuardar=async()=>{
        - si ya no se repite, o esta pasa a ser la última cuota, o cambia cada mes ↔ cada quincena: las cuotas siguientes sin pagos sobran
        - lo demás que cambiaste (nombre, compartida, con quién, división, recordatorios…) pasa a las otras cuotas sin pagos */
     const sinPagos=o=>!vivos('pagos').some(p=>p.cuentaId===o.id);const repA=repiteDe(antes);
-    const termina=F.repite==='no'||(!!cuotas&&cuota>=cuotas),cambioRep=repA!=='no'&&F.repite!=='no'&&repA!==F.repite;
+    const eraUltima=!!antes.cuotas&&(+antes.cuota||1)>=antes.cuotas;
+    /* solo si TÚ lo cambias ahora: pasar "¿Se repite?" a No, o que esta cuota quede como la última. Cualquier otro cambio, o guardar sin tocar nada, no quita ni frena cuotas */
+    const termina=(F.repite==='no'&&repA!=='no')||(!!cuotas&&cuota>=cuotas&&!eraUltima),cambioRep=repA!=='no'&&F.repite!=='no'&&repA!==F.repite;
     const sigs=ed.serie&&(termina||cambioRep)?vivos('cuentas').filter(o=>o.serie===ed.serie&&o.id!==ed.id&&o.limite>F.limite&&sinPagos(o)).sort((a,b)=>a.limite.localeCompare(b.limite)):[];
     if(sobran.length||sigs.length){const ls=[];const nom=xs=>esc(listaNombres(xs.map(o=>fDia(o.limite))));
       if(sobran.length)ls.push('Elegiste que la debes desde el '+fDia(inicioVenc(Math.min(+F.vencN||0,vmE.max)))+': '+(sobran.length===1?'la cuota de ':'las cuotas de ')+nom(sobran)+' se quita'+(sobran.length===1?'':'n')+'.');
