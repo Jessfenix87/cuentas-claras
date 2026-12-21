@@ -1002,7 +1002,7 @@ VISTAS.menu=()=>{const it=(h,ic,t,s)=>`<a href="${h}"><span class="mi">${ic}</sp
 ACT.iaTog=()=>{CFG.ia=!CFG.ia;saveCfg();render()};
 /* "Acerca de" muestra las novedades de las 2 últimas versiones (la más nueva primero) */
 const NOVEDADES=[
- ['2.10.0',['📥 <b>Importar pagos desde Excel</b> (Menú › Excel): trae lo que ya pagaste, mes por mes o por quincena, desde tu propio Excel. Eliges la hoja y los meses, cada fila se empareja con su cuenta (la IA ayuda con las que no se llaman igual) y revisas antes de guardar.',
+ ['2.10.0',['📥 <b>Importar pagos desde Excel</b> (Menú › Excel): trae lo que ya pagaste desde tu propio Excel: una columna por mes o quincena, un pago por fila (como un extracto) o una hoja por mes. Eliges los meses, cada fila se empareja con su cuenta (la IA ayuda con las que no se llaman igual) y revisas antes de guardar.',
   '📊 <b>Importar cuentas</b> entiende hojas con títulos arriba, encabezado en varias filas, columna <b>Quincena</b> (1ra/2da), <b>Día de pago</b>, fila <b>Total</b> y varias hojas (eliges cuál).']],
  ['2.9.0',['🗄️ <b>Archivo</b>: en las cuentas compartidas dice <b>quién la eliminó</b>. <b>Quitar de mi Archivo</b> la quita solo del tuyo; los demás la siguen viendo, con una nota de quién la quitó.',
   '👆 En <b>Personas</b> las opciones de cada uno se abren al <b>tocar su nombre</b>, y la invitación con el QR también va plegada.',
@@ -1298,13 +1298,18 @@ function mesDe(v){if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.trim())){
 function qDe(v){const n=norm(v).replace(/[.°ªº]/g,' ').replace(/\s+/g,' ').trim();if(!n)return 0;
   if(/(^|\s)(1|1ra|1a|1er|1era|primera|primer)(\s|$)/.test(n)||/^q\s*1$/.test(n))return 1;
   if(/(^|\s)(2|2da|2a|2do|2nda|segunda|segundo)(\s|$)/.test(n)||/^q\s*2$/.test(n))return 2;return 0}
+/* lo que va debajo de un mes cuando tiene dos columnas: el valor pagado y la fecha del pago */
+const SUB_FECHA=['fecha','fecha de pago','fecha pago','fecha del pago','pagado el','dia','dia de pago','dia pago','dia pagado'];
+const SUB_VALOR=['valor','valor pagado','pagado','pago','monto','monto pagado','abono','pague'];
 const vacia=v=>v===''||v===null||v===undefined||(typeof v==='string'&&!v.trim());
 function analizarHoja(rows){
   const R=(rows||[]).map(r=>Array.from(r||[],c=>c===null||c===undefined?'':c));
   const es=(v,syn)=>{const h=norm(v);return!!h&&syn.some(s=>h===s||(s.length>4&&h.startsWith(s)))};
   /* 1) la fila de encabezado: la primera (de las 20 primeras) que tenga el nombre (Concepto, Cuenta…) y el Valor */
   let hi=-1,cN=-1,cV=-1;
-  for(let r=0;r<Math.min(R.length,20)&&hi<0;r++){const n=R[r].findIndex(v=>es(v,SINON.nombre));const w=R[r].findIndex((v,c)=>c!==n&&es(v,SINON.valor));if(n>=0&&w>=0){hi=r;cN=n;cV=w}}
+  for(let r=0;r<Math.min(R.length,20)&&hi<0;r++){const n=R[r].findIndex(v=>es(v,SINON.nombre));if(n<0)continue;const w=R[r].findIndex((v,c)=>c!==n&&es(v,SINON.valor));
+    /* sin columna Valor sirve igual si hay meses en esta fila o en las 2 de abajo (p. ej. NOVIEMBRE con Valor y Fecha debajo) */
+    const conMes=[r,r+1,r+2].some(k=>(R[k]||[]).some(v=>mesDe(v)));if(w>=0||conMes){hi=r;cN=n;cV=w}}
   if(hi<0)return null;
   /* 2) la banda del encabezado: 2 filas de títulos arriba y, abajo, las filas sin nombre (meses, quincenas) */
   let fin=hi;while(fin+1<R.length&&fin-hi<3&&vacia(R[fin+1][cN])&&R[fin+1].some(v=>!vacia(v)))fin++;
@@ -1317,15 +1322,17 @@ function analizarHoja(rows){
   /* 3) columnas de mes: con el nombre del mes en la banda, o pegadas a la derecha de un mes con "1ra/2da quincena" */
   const meses=[];let prev=null,yAct=0;
   for(let c=0;c<ancho;c++){if(fijas.includes(c)){prev=null;continue}
-    let m=null,q=0,otro=false;
+    let m=null,q=0,otro=false,kind='valor';const sub=banda.some(r=>SUB_VALOR.includes(norm(R[r][c])));
     for(const r of banda){const v=R[r][c];if(vacia(v))continue;const md=mesDe(v);
       if(md){m=md;q=q||qDe(v);continue}
       if(typeof v==='number'&&v>=1990&&v<=2100){yAct=v;continue}
       if(typeof v==='string'&&/^(19|20)\d{2}$/.test(v.trim())){yAct=+v;continue}
       const qq=qDe(v);if(qq&&(/quin/.test(norm(v))||norm(v).length<=6)){q=qq;continue}
+      if(SUB_FECHA.includes(norm(v))){kind='fecha';continue}
+      if(SUB_VALOR.includes(norm(v))){kind='valor';continue}
       otro=true}
-    if(m){prev={m:m.m,y:m.y||yAct};meses.push({c,m:prev.m,y:prev.y,q});continue}
-    if(prev&&!otro&&q){meses.push({c,m:prev.m,y:prev.y,q});continue}
+    if(m){prev={m:m.m,y:m.y||yAct};meses.push({c,m:prev.m,y:prev.y,q,kind});continue}
+    if(prev&&!otro&&(q||kind!=='valor'||sub)){meses.push({c,m:prev.m,y:prev.y,q,kind});continue}
     prev=null}
   /* 4) filas de datos: con nombre, sin la fila Total */
   const filas=[];for(let r=fin+1;r<R.length;r++){const nom=String(R[r][cN]??'').trim();if(!nom)continue;if(/^(sub\s*)?total(es)?(\s|:|$)/.test(norm(nom)))continue;filas.push(r)}
@@ -1336,7 +1343,7 @@ function analizarHoja(rows){
     if(vs.length>=2&&vs.filter(v=>qDe(v)&&String(v).trim().length<=12).length>=vs.length*0.6)cQ=c}
   /* títulos de cada columna, juntando la banda (para elegir columnas a mano) */
   const enc=[];for(let c=0;c<ancho;c++){const mm=meses.find(x=>x.c===c);
-    if(mm){enc[c]=cap(MESES[mm.m])+(mm.y?' '+mm.y:'')+(mm.q?' · '+(mm.q===1?'1.ª':'2.ª')+' quincena':'');continue}
+    if(mm){enc[c]=cap(MESES[mm.m])+(mm.y?' '+mm.y:'')+(mm.q?' · '+(mm.q===1?'1.ª':'2.ª')+' quincena':'')+(mm.kind==='fecha'?' · fecha':'');continue}
     const t=String(R[hi][c]??'').trim();if(t){enc[c]=t;continue}
     let s='';for(const r of banda){const v=String(R[r][c]??'').trim();if(v){s=v;break}}enc[c]=s||(c===cQ?'Quincena':'')}
   return{R,hi,fin,cN,cV,cD,cQ,cE,meses,filas,enc}}
@@ -1378,7 +1385,7 @@ function prepararHojaCuentas(){const rows=(F.libro[F.hoja]||{rows:[]}).rows;cons
   if(a){F.enc=a.enc.map(x=>x||'');F.filas=a.filas.map(r=>a.R[r]);F.map=mapearLocal(F.enc);
     /* las columnas de mes no son datos de la cuenta */
     const mc=new Set(a.meses.map(x=>x.c));for(const k of Object.keys(F.map))if(mc.has(F.map[k]))delete F.map[k];
-    F.map.nombre=a.cN;F.map.valor=a.cV;if(a.cD>=0&&F.map.limite===undefined)F.map.limite=a.cD;if(a.cQ>=0&&F.map.quincena===undefined)F.map.quincena=a.cQ;F.conMeses=a.meses.length>0}
+    F.map.nombre=a.cN;if(a.cV>=0)F.map.valor=a.cV;if(a.cD>=0&&F.map.limite===undefined)F.map.limite=a.cD;if(a.cQ>=0&&F.map.quincena===undefined)F.map.quincena=a.cQ;F.conMeses=a.meses.length>0}
   else{const rr=rows.filter(r=>r.some(c=>String(c).trim()!==''));let hi=rr.findIndex(r=>r.filter(c=>typeof c==='string'&&c.trim()).length>=2);if(hi<0)hi=0;
     F.enc=(rr[hi]||[]).map(c=>String(c).trim());F.filas=rr.slice(hi+1);F.map=mapearLocal(F.enc);F.conMeses=false}
   F.sel=null}
@@ -1420,41 +1427,90 @@ function emparejarLocal(nombres,series){const out={},usada={};
 function fechaImport(y,m,dia,q){const last=new Date(y,m+1,0).getDate();let d=dia||(q===2?16:1);
   if(q===1&&d>15)d=15;if(q===2&&d<16)d=Math.min(d+15,last);d=Math.min(Math.max(1,d),last);return y+'-'+pad(m+1)+'-'+pad(d)}
 const perNombre=p=>cap(MESES[p.m])+' '+p.y+(p.q?' · '+(p.q===1?'1.ª':'2.ª')+' quincena':'');
+/* fecha completa de una celda (no un día suelto): 2026-11-11, 11/11/2026, "11 nov 2026" o un número de fecha de Excel */
+function fechaCompleta(v){if(vacia(v)||typeof v==='boolean')return'';if(typeof v==='number')return v>30000&&v<70000?fechaDe(v):'';const s=String(v).trim();
+  if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);if(/^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}$/.test(s))return fechaDe(s);
+  if(/[a-z]/i.test(s)&&/(19|20)\d{2}/.test(s))return fechaDe(s);return''}
+const esSyn=(v,syn)=>{const h=norm(v);return!!h&&syn.some(x=>h===x||(x.length>4&&h.startsWith(x)))};
+const SI_PAGADO=v=>/^(pagad[oa]s?|si|x|ok|listo|✓|✔|cancelad[oa])$/.test(norm(v));
+/* lee los pagos de una hoja. Entiende 3 diseños:
+   meses: una columna por mes o quincena con lo pagado (con o sin columna de fecha debajo de cada mes);
+   hoja: la hoja se llama como un mes ("Noviembre") y tiene columna Pagado o Estado;
+   lista: un pago por fila (Fecha | Cuenta | Valor), como un extracto o el Excel que exporta la app.
+   Si no entiende la hoja, deja elegir las columnas a mano (o con la IA). */
+function leerPagosHoja(h){const anio=+F.anio||new Date().getFullYear();const a=F.mapL?null:analizarHoja(h.rows);
+  const R=a?a.R:(h.rows||[]).map(r=>Array.from(r||[],c=>c===null||c===undefined?'':c));const out={modo:'?',R,pers:[],ent:[],anioFijo:true};
+  const per=p=>{let x=out.pers.find(z=>z.key===p.key);if(!x){x=Object.assign({n:0},p);out.pers.push(x)}return x};
+  const nom=r=>String(R[r][out.cN]??'').trim();
+  /* A) una columna por mes */
+  const mv=a?a.meses.filter(x=>x.kind!=='fecha'):[];
+  if(mv.length){out.modo='meses';out.cN=a.cN;out.anioFijo=mv.every(x=>x.y);
+    for(const x of mv){const p=per({key:String(x.c),m:x.m,y:x.y||anio,q:x.q});const fc=a.meses.find(z=>z.kind==='fecha'&&z.m===x.m&&z.y===x.y&&z.q===x.q);
+      for(const r of a.filas){const valor=pagadoDe(R[r][x.c]);if(!valor)continue;p.n++;const fv=fc?R[r][fc.c]:'';
+        out.ent.push({r,pk:p.key,nombre:nom(r),valor,fecha:fechaCompleta(fv),dia:diaDe(fv)||(a.cD>=0?diaDe(R[r][a.cD]):0),qf:a.cQ>=0?qDe(R[r][a.cQ]):0,qm:x.q})}}
+    return out}
+  /* B) una hoja por mes */
+  const mh=mesDe(String(h.name||'').trim());
+  if(a&&mh){const enB=syn=>{for(let r=Math.max(0,a.hi-2);r<=a.fin;r++){const i=R[r].findIndex((v,c)=>c!==a.cN&&esSyn(v,syn));if(i>=0)return i}return -1};
+    const cP=enB(['pagado','valor pagado','lo pagado','pago','abono','monto pagado','pague','cancelado']),cF=enB(['fecha de pago','fecha pago','fecha del pago','pagado el','fecha']);
+    if(cP>=0||a.cE>=0){out.modo='hoja';out.cN=a.cN;out.anioFijo=!!mh.y;const p=per({key:'H',m:mh.m,y:mh.y||anio,q:0});
+      for(const r of a.filas){const pv=cP>=0?R[r][cP]:'';let valor=pagadoDe(pv);
+        if(!valor&&((cP>=0&&SI_PAGADO(pv))||(a.cE>=0&&SI_PAGADO(R[r][a.cE]))))valor=a.cV>=0?pagadoDe(R[r][a.cV]):0;
+        if(!valor)continue;p.n++;const fv=cF>=0?R[r][cF]:'';
+        out.ent.push({r,pk:'H',nombre:nom(r),valor,fecha:fechaCompleta(fv),dia:diaDe(fv)||(a.cD>=0?diaDe(R[r][a.cD]):0),qf:a.cQ>=0?qDe(R[r][a.cQ]):0,qm:0})}
+      return out}}
+  /* C) un pago por fila */
+  let hi,cN,cV,cF,cW=-1,cT=-1;
+  if(F.mapL)({hi,cN,cV,cF,cW}=F.mapL);
+  else{if(a){hi=a.hi;cN=a.cN;cV=a.cV}else{hi=R.findIndex((r,i)=>i<20&&r.filter(c=>typeof c==='string'&&c.trim()).length>=2);if(hi<0)hi=0;
+      cN=(R[hi]||[]).findIndex(v=>esSyn(v,SINON.nombre));cV=(R[hi]||[]).findIndex((v,c)=>c!==cN&&esSyn(v,SINON.valor))}
+    const H=R[hi]||[];const datos=R.slice(hi+1).filter(r=>r.some(c=>!vacia(c)));const ancho=Math.max(0,...datos.map(r=>r.length),H.length);
+    /* la fecha: la columna con más fechas completas; entre varias, la que dice "pago" o "fecha" (nunca "pagar hasta" o "corte") */
+    cF=-1;let bs=-1e9;for(let c=0;c<ancho;c++){if(c===cN||c===cV)continue;const n=datos.filter(r=>fechaCompleta(r[c])).length;if(!n||n<datos.length*0.6)continue;
+      const t=norm(H[c]);const sc=n+(/pago|pagad/.test(t)&&!/hasta/.test(t)?1000:/^fecha/.test(t)?500:0)-(/hasta|limite|vence|corte/.test(t)?2000:0);if(sc>bs){bs=sc;cF=c}}
+    cW=H.findIndex(v=>/^(quien|quien pago|quien pago\?|pagado por|persona|pagador)$/.test(norm(v).replace(/[¿?]/g,'').trim()));cT=H.findIndex(v=>norm(v)==='tipo')}
+  out.cols={hi,cN,cV,cF,cW};out.enc=(R[hi]||[]).map((v,i)=>String(v??'').trim()||'Columna '+(i+1));
+  if(!(cN>=0&&cV>=0&&cF>=0))return out;
+  out.modo='lista';out.cN=cN;
+  const filas=[];for(let r=hi+1;r<R.length;r++){const n=String(R[r][cN]??'').trim();if(!n||/^(sub\s*)?total(es)?(\s|:|$)/.test(norm(n)))continue;if(cT>=0&&/devol/.test(norm(R[r][cT])))continue;filas.push(r)}
+  const num=v=>typeof v==='number'?Math.round(v):(/\d/.test(String(v))&&!/^\d{4}-\d{2}-\d{2}/.test(String(v).trim())?money(v):0);
+  const nums=filas.map(r=>num(R[r][cV])).filter(Boolean);const neg=nums.length&&nums.filter(n=>n<0).length>=nums.length*0.6; /* extracto: los pagos salen en negativo */
+  for(const r of filas){let v=num(R[r][cV]);v=neg?(v<0?-v:0):(v>0?v:0);if(!v)continue;const f=fechaCompleta(R[r][cF]);if(!f)continue;
+    const p=per({key:'L'+f.slice(0,7),m:+f.slice(5,7)-1,y:+f.slice(0,4),q:0});p.n++;
+    let pid='';if(cW>=0){const w=norm(R[r][cW]);const pp=personas().find(x=>norm(x.nombre)===w);if(pp)pid=pp.id}
+    out.ent.push({r,pk:p.key,nombre:String(R[r][cN]).trim(),valor:v,fecha:f,dia:+f.slice(8),qf:0,qm:+f.slice(8)<=15?1:2,pid})}
+  out.pers.sort((x,y)=>(x.y-y.y)||(x.m-y.m));return out}
 /* todo lo que se va a importar con lo elegido en pantalla */
-function planPagos(){const h=F.libro&&F.libro[F.hoja];if(!h)return null;const a=analizarHoja(h.rows);if(!a)return{a:null};if(!a.meses.length)return{a};
-  const anio=+F.anio||new Date().getFullYear(),hoy=hoyISO();const series=seriesApp();
-  const pers=a.meses.map(x=>Object.assign({},x,{y:x.y||anio,key:String(x.c)}));
-  pers.forEach(p=>{p.n=a.filas.filter(r=>pagadoDe(a.R[r][p.c])>0).length});
-  const sel=pers.filter(p=>F.per&&F.per[p.key]);
+function planPagos(){const h=F.libro&&F.libro[F.hoja];if(!h)return null;const L=leerPagosHoja(h);if(L.modo==='?')return{L};
+  const hoy=hoyISO();const series=seriesApp();const sel=L.pers.filter(p=>F.per&&F.per[p.key]);
   const items=[];const grupos={};
-  for(const r of a.filas){const nombre=String(a.R[r][a.cN]).trim(),nk=norm(nombre),dia=a.cD>=0?diaDe(a.R[r][a.cD]):0,qf=a.cQ>=0?qDe(a.R[r][a.cQ]):0;
-    for(const p of sel){const valor=pagadoDe(a.R[r][p.c]);if(!valor)continue;
-      const e={key:r+'|'+p.c,r,p,nombre,nk,valor,ym:p.y+'-'+pad(p.m+1),qf,dia,notas:[]};
-      const emp=F.emp[nk];e.emp=emp||'no';
-      const t=emp&&emp!=='no'&&emp!=='nueva'?series.find(x=>x.k===emp):null;
-      e.fecha=fechaImport(p.y,p.m,dia||(t?pISO(t.c.limite).getDate():0),p.q);
-      if(e.ym>ymHoy()){e.bloq='Es de un mes que aún no llega'}else if(e.fecha>hoy)e.fecha=hoy;
-      if(emp==='no'||!emp){e.bloq=e.bloq||'Elige a qué cuenta va'}
-      else if(t){const rep=repiteDe(t.c);e.t=t;
-        e.inst=vivos('cuentas').filter(c=>(c.serie||c.id)===t.k&&ym(c.limite)===e.ym&&(rep!=='quincena'||!p.q||(pISO(c.limite).getDate()<=15?1:2)===p.q)).sort((x,y)=>x.limite.localeCompare(y.limite))[0]||null;
-        e.dest=e.inst?e.inst.id:'crear:'+t.k+'|'+e.ym+(rep==='quincena'?'|'+(p.q||(pISO(e.fecha).getDate()<=15?1:2)):'');
-        if(e.inst){const ya=calc(e.inst).pagos.filter(x=>x.tipo!=='devolucion');if(ya.length){e.dup=true;e.notas.push('Ya tiene '+(ya.length===1?'un pago':ya.length+' pagos')+' en la app: '+ya.map(x=>fmt(x.valor)+' el '+fDia(x.fecha)).join(', '))}}}
-      else e.dest='nueva:'+nk+'|'+e.ym;
-      if(e.dest)(grupos[e.dest]=grupos[e.dest]||[]).push(e);items.push(e)}}
+  for(const x of L.ent){if(!F.per[x.pk])continue;const p=L.pers.find(z=>z.key===x.pk);const nk=norm(x.nombre);
+    const e={key:x.r+'|'+x.pk,r:x.r,p,nombre:x.nombre,nk,valor:x.valor,ym:p.y+'-'+pad(p.m+1),qf:x.qf,qm:x.qm,pid:x.pid||'',notas:[]};
+    const emp=F.emp[nk];e.emp=emp||'no';
+    const t=emp&&emp!=='no'&&emp!=='nueva'?series.find(s=>s.k===emp):null;
+    e.fecha=x.fecha||fechaImport(p.y,p.m,x.dia||(t?pISO(t.c.limite).getDate():0),p.q);
+    if(e.ym>ymHoy()){e.bloq='Es de un mes que aún no llega'}else if(e.fecha>hoy)e.fecha=hoy;
+    if(emp==='no'||!emp){e.bloq=e.bloq||'Elige a qué cuenta va'}
+    else if(t){const rep=repiteDe(t.c);e.t=t;
+      e.inst=vivos('cuentas').filter(c=>(c.serie||c.id)===t.k&&ym(c.limite)===e.ym&&(rep!=='quincena'||!e.qm||(pISO(c.limite).getDate()<=15?1:2)===e.qm)).sort((a,b)=>a.limite.localeCompare(b.limite))[0]||null;
+      e.dest=e.inst?e.inst.id:'crear:'+t.k+'|'+e.ym+(rep==='quincena'?'|'+(e.qm||(pISO(e.fecha).getDate()<=15?1:2)):'');
+      if(e.inst){const ya=calc(e.inst).pagos.filter(z=>z.tipo!=='devolucion');if(ya.length){e.dup=true;e.notas.push('Ya tiene '+(ya.length===1?'un pago':ya.length+' pagos')+' en la app: '+ya.map(z=>fmt(z.valor)+' el '+fDia(z.fecha)).join(', '))}}}
+    else e.dest='nueva:'+nk+'|'+e.ym;
+    if(e.dest)(grupos[e.dest]=grupos[e.dest]||[]).push(e);items.push(e)}
   /* dos filas distintas del Excel que caen en la misma cuenta y mes: se avisa */
   Object.values(grupos).forEach(g=>{const ns=[...new Set(g.map(e=>e.nombre))];if(ns.length>1)g.forEach(e=>e.notas.push('Va a la misma cuenta y mes que '+listaNombres(ns.filter(n=>n!==e.nombre).map(n=>'«'+n+'»'))))});
   items.forEach(e=>{e.on=e.bloq?false:F.chk[e.key]!==undefined?F.chk[e.key]:!e.dup});
-  return{a,pers,sel,items,series,anioFijo:a.meses.every(x=>x.y)}}
-function cargarHojaPagos(){const h=F.libro[F.hoja];const a=analizarHoja(h.rows);F.per={};F.chk={};F.emp={};F.empIA={};F.empMano={};
-  F.anio=+((/(19|20)\d{2}/.exec(h.name)||[])[0]||new Date().getFullYear());
-  if(!a||!a.meses.length)return a;
+  return{L,pers:L.pers,sel,items,series,anioFijo:L.anioFijo}}
+function emparejarHoja(){const h=F.libro[F.hoja];const L=leerPagosHoja(h);F.per={};F.chk={};F.emp={};F.empIA={};F.empMano={};
+  if(L.modo==='?')return L;
   /* de entrada: el último mes (o quincena) que tiene pagos */
-  const conPagos=a.meses.filter(x=>a.filas.some(r=>pagadoDe(a.R[r][x.c])>0));const ult=conPagos[conPagos.length-1];if(ult)F.per[String(ult.c)]=true;
-  const nombres=[...new Set(a.filas.map(r=>String(a.R[r][a.cN]).trim()))];
+  const conPagos=L.pers.filter(p=>p.n);const ult=conPagos[conPagos.length-1];if(ult)F.per[ult.key]=true;
+  const nombres=[...new Set(L.ent.map(x=>x.nombre))];
   Object.assign(F.emp,emparejarLocal(nombres,seriesApp()));nombres.forEach(n=>{if(!F.emp[norm(n)])F.emp[norm(n)]='no'});
-  return a}
-async function iaEmparejar(){const a=analizarHoja(F.libro[F.hoja].rows);if(!a)return;const series=seriesApp();if(!series.length)return;
-  const faltan=[...new Set(a.filas.map(r=>String(a.R[r][a.cN]).trim()))].filter(n=>F.emp[norm(n)]==='no'&&!F.empMano[norm(n)]).slice(0,60);
+  return L}
+function cargarHojaPagos(){const h=F.libro[F.hoja];F.mapL=null;F.anio=+((/(19|20)\d{2}/.exec(h.name)||[])[0]||new Date().getFullYear());return emparejarHoja()}
+async function iaEmparejar(){const L=leerPagosHoja(F.libro[F.hoja]);if(L.modo==='?')return;const series=seriesApp();if(!series.length)return;
+  const faltan=[...new Set(L.ent.map(x=>x.nombre))].filter(n=>F.emp[norm(n)]==='no'&&!F.empMano[norm(n)]).slice(0,60);
   if(!faltan.length||!CFG.ia||!enNube())return;
   F.iaTrab=true;render();
   try{const j=await api('ia',{tarea:'emparejar',filas:faltan.map(n=>n.slice(0,60)),cuentas:series.slice(0,120).map(s=>s.nombre.slice(0,60))},{timeout:60000});
@@ -1463,20 +1519,31 @@ async function iaEmparejar(){const a=analizarHoja(F.libro[F.hoja].rows);if(!a)re
     toast(n?'La IA emparejó '+n+' cuenta'+(n===1?'':'s')+': revísalas.':'La IA no encontró más parejas. Elige a mano las que faltan.',6000)}
   catch(e){toast(e&&e.message==='tarea'?'La IA podrá emparejar cuando el Cerebro se ponga al día (lo hace solo). Por ahora elige a mano las que faltan.':iaError(e).replace(/[Ll]lena la cuenta a mano|llénala a mano/,'elige a mano las que faltan'),8000)}
   F.iaTrab=false;render()}
+async function iaColumnasPagos(){const L=leerPagosHoja(F.libro[F.hoja]);const c=L.cols||{hi:0};const enc=L.enc||[];
+  F.iaTrab=true;render();
+  try{const j=await api('ia',{tarea:'columnasPagos',encabezados:enc,muestra:L.R.slice(c.hi+1,c.hi+6).map(r=>r.map(x=>String(x).slice(0,40)))},{timeout:60000});const d=j.datos||{};
+    const ok=k=>typeof d[k]==='number'&&d[k]>=0&&d[k]<enc.length?d[k]:-1;
+    F.mapL={hi:c.hi,cN:ok('cuenta'),cV:ok('valor'),cF:ok('fecha'),cW:ok('quien')};emparejarHoja();toast('La IA eligió las columnas: revísalas.')}
+  catch(e){toast(e&&e.message==='tarea'?'La IA podrá leer esta hoja cuando el Cerebro se ponga al día (lo hace solo). Por ahora elige las columnas a mano.':iaError(e).replace(/[Ll]lena la cuenta a mano|llénala a mano/,'elige las columnas a mano'),8000)}
+  F.iaTrab=false;render()}
+function columnasPagos(L){const c=L.cols||{};const enc=L.enc||[];
+  return[['cN','Cuenta o concepto'],['cV','Valor pagado'],['cF','Fecha del pago'],['cW','Quién pagó (opcional)']].map(([k,l])=>`<div class="line" style="margin-top:6px"><span class="small" style="flex:1">${l}</span><select class="in" style="width:55%;min-height:40px" data-mapl="${k}"><option value="-1">— no está —</option>${enc.map((h,i)=>`<option value="${i}" ${c[k]===i?'selected':''}>${esc(h)}</option>`).join('')}</select></div>`).join('')}
 VISTAS.importarPagos=()=>{const pl=F.libro?planPagos():null;const ps=personas();
-  const enApp=pl&&pl.a?[...new Set(pl.items.map(e=>e.nk))]:[];const marcados=pl&&pl.items?pl.items.filter(e=>e.on):[];const total=marcados.reduce((t,e)=>t+e.valor,0);
+  const enApp=pl&&pl.items?[...new Set(pl.items.map(e=>e.nk))]:[];const marcados=pl&&pl.items?pl.items.filter(e=>e.on):[];const total=marcados.reduce((t,e)=>t+e.valor,0);
   const opcion=(nk,act)=>`<select class="in" style="min-height:40px" data-emp="${esc(nk)}"><option value="no" ${act==='no'?'selected':''}>— No importar —</option>${pl.series.map(s=>`<option value="${esc(s.k)}" ${act===s.k?'selected':''}>${esc(s.nombre)}</option>`).join('')}<option value="nueva" ${act==='nueva'?'selected':''}>＋ Crear cuenta nueva</option></select>`;
   return`${bar('Importar pagos desde Excel','#ajustes/excel')}<main>
   <div class="card"><b>1. Sube tu Excel</b><p class="hint">El que tiene una columna por mes (o por quincena) con lo que pagaste. Lo vacío, los 0 y los "---" se saltan, igual que la fila Total.</p>
    <button class="btn p sm" data-act="ipSubir">${F.archivo?'📄 '+esc(F.archivo)+' · cambiar':'Elegir archivo (.xlsx o .csv)'}</button>
    ${F.libro&&F.libro.length>1?`<label class="l" for="ipHoja">Hoja</label><select class="in" id="ipHoja">${F.libro.map((h,i)=>`<option value="${i}" ${i===F.hoja?'selected':''}>${esc(h.name)}</option>`).join('')}</select>`:''}</div>
-  ${pl&&!pl.a?`<div class="card"><p class="hint" style="color:var(--bt)">No encontré la columna del nombre (Concepto, Cuenta…) y la del Valor en esta hoja. Revisa que estén en las primeras filas.</p></div>`:''}
-  ${pl&&pl.a&&!pl.pers?`<div class="card"><p class="hint">Esta hoja no tiene columnas por mes con pagos. Para agregar las cuentas usa <a href="#importar" style="color:var(--brand);font-weight:600">Importar cuentas desde Excel</a>.</p></div>`:''}
+  ${pl&&pl.L.modo==='?'?`<div class="card"><b>2. ¿Dónde está cada dato?</b><p class="hint">No reconocí solo el diseño de esta hoja. Dime en qué columna está cada cosa${CFG.ia&&enNube()?' o deja que la IA las busque':''}: con eso tomo un pago por fila.</p>
+   ${CFG.ia&&enNube()&&!F.iaTrab?`<button class="btn o sm" data-act="ipIACol">${I.ia} Que la IA busque las columnas</button>`:''}${F.iaTrab?'<p class="hint"><span class="spin"></span> La IA está leyendo la hoja…</p>':''}
+   ${columnasPagos(pl.L)}<p class="hint">Si tu hoja tiene una columna por mes, revisa que la fila de títulos diga Concepto (o Cuenta) y los meses.</p></div>`:''}
   ${pl&&pl.pers?`<div class="card"><b>2. ¿Qué meses traes?</b>
+   ${pl.L.modo==='lista'?`<p class="hint">Un pago por fila: la fecha sale de «${esc(pl.L.enc[pl.L.cols.cF]||'')}».</p><details class="feat"><summary>Columnas reconocidas (puedes corregirlas)</summary>${columnasPagos(pl.L)}</details>`:pl.L.modo==='hoja'?`<p class="hint">Hoja de un solo mes: tomo lo que dice pagado.</p>`:''}
    ${pl.anioFijo?'':`<div class="line" style="margin-top:6px"><label for="ipAnio" class="small" style="flex:1">Año de estos meses</label><input class="in" id="ipAnio" type="number" inputmode="numeric" min="2000" max="2100" value="${esc(F.anio)}" style="width:110px"></div>`}
    <div class="pills" style="flex-wrap:wrap">${pl.pers.map(p=>`<button class="pill ${F.per[p.key]?'on':''}" data-act="ipPer" data-k="${p.key}" ${p.n?'':'disabled'} aria-pressed="${!!F.per[p.key]}">${esc(perNombre(p))} · ${p.n}</button>`).join('')}</div>
    <p class="hint">El número es cuántos pagos tiene. Los meses sin pagos no se pueden elegir.</p>
-   ${ps.length>1?`<span class="l" style="margin:8px 0 0">¿Quién hizo estos pagos?</span><div class="pills">${ps.map(p=>`<button class="pill ${(F.quien||yo().id)===p.id?'on':''}" data-act="ipQuien" data-p="${p.id}">${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`).join('')}</div>`:''}
+   ${ps.length>1?`<span class="l" style="margin:8px 0 0">¿Quién hizo estos pagos?${pl.L.cols&&pl.L.cols.cW>=0?' <span class="small">(si la fila dice quién, se usa eso)</span>':''}</span><div class="pills">${ps.map(p=>`<button class="pill ${(F.quien||yo().id)===p.id?'on':''}" data-act="ipQuien" data-p="${p.id}">${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`).join('')}</div>`:''}
    <p class="hint">Quedan como <b>pago completo</b>: nadie le debe a nadie por ellos. Si alguno fue a medias, lo eliminas en la cuenta y lo registras a mano.</p></div>`:''}
   ${pl&&pl.items&&pl.sel.length?`<div class="card"><b>3. Revisa y empareja con tus cuentas</b>
    ${F.iaTrab?'<p class="hint"><span class="spin"></span> La IA está emparejando las cuentas…</p>':''}
@@ -1491,18 +1558,20 @@ VISTAS.importarPagos=()=>{const pl=F.libro?planPagos():null;const ps=personas();
    <button class="btn p" data-act="ipGuardar" style="margin-top:12px" ${marcados.length?'':'disabled'}>Guardar ${marcados.length} pago${marcados.length===1?'':'s'}${marcados.length?' · '+fmt(total):''}</button></div>`:''}
   </main>`};
 POST.importarPagos=()=>{const h=$('#ipHoja');if(h)h.onchange=()=>{F.hoja=+h.value;cargarHojaPagos();render()};
-  const y=$('#ipAnio');if(y)y.onchange=()=>{const v=+y.value;if(v>=2000&&v<=2100){F.anio=v;F.chk={};render()}};
+  const y=$('#ipAnio');if(y)y.onchange=()=>{const v=+y.value;if(v>=2000&&v<=2100){F.anio=v;const per=F.per;emparejarHoja();F.per=per;render()}};
   const c=$('#ipComp');if(c)c.onchange=()=>{F.nuevaComp=c.value==='1'};
+  document.querySelectorAll('[data-mapl]').forEach(x=>x.onchange=()=>{const L=leerPagosHoja(F.libro[F.hoja]);F.mapL=Object.assign({hi:0,cN:-1,cV:-1,cF:-1,cW:-1},L.cols||{},F.mapL||{});F.mapL[x.dataset.mapl]=+x.value;emparejarHoja();render()});
   document.querySelectorAll('[data-emp]').forEach(s=>s.onchange=()=>{F.emp[s.dataset.emp]=s.value;F.empMano[s.dataset.emp]=1;delete F.empIA[s.dataset.emp];render()});
   document.querySelectorAll('[data-ip]').forEach(x=>x.onchange=()=>{F.chk[x.dataset.ip]=x.checked;render()})};
 ACT.ipSubir=async()=>{const f=await pedirArchivo('.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv');if(!f)return;
   let libro;try{libro=await Excel.readBookFile(f)}catch(e){return toast(e.message==='xls'?'Ese archivo es de Excel antiguo (.xls). Guárdalo como .xlsx e intenta otra vez.':'No se pudo leer el archivo.')}
   if(!libro.some(h=>h.rows.some(r=>r.some(c=>!vacia(c)))))return toast('El archivo está vacío.');
   F.archivo=f.name;F.libro=libro;F.hoja=hojaInicial(libro);F.quien=yo().id;cargarHojaPagos();render();
-  if(planPagos().items&&Object.values(F.emp).includes('no'))iaEmparejar()};
+  const pl=planPagos();if(pl&&pl.items&&Object.values(F.emp).includes('no'))iaEmparejar()};
 ACT.ipPer=a=>{F.per[a.dataset.k]=!F.per[a.dataset.k];render()};
 ACT.ipQuien=a=>{F.quien=a.dataset.p;render()};
 ACT.ipIA=()=>iaEmparejar();
+ACT.ipIACol=()=>iaColumnasPagos();
 ACT.ipNuevas=()=>{const pl=planPagos();pl.items.forEach(e=>{if(e.emp==='no'){F.emp[e.nk]='nueva';F.empMano[e.nk]=1}});render()};
 ACT.ipGuardar=async a=>{const pl=planPagos();if(!pl||!pl.items)return;const es=pl.items.filter(e=>e.on);if(!es.length)return;
   if(!(await confirmar('¿Guardar '+es.length+' pago'+(es.length===1?'':'s')+'?',`Suman ${fmt(es.reduce((t,e)=>t+e.valor,0))}. Quedan como pagos completos en el historial de cada cuenta.`,'Guardar')))return;
@@ -1523,7 +1592,7 @@ ACT.ipGuardar=async a=>{const pl=planPagos();if(!pl||!pl.items)return;const es=p
   /* 2) los pagos */
   let n=0;const meses=new Set();
   for(const e of es){const c=destinos[e.dest];if(!c)continue;const una=esUna(c),comp=c.compartida&&!una,en=entreDe(c);
-    const pid=!c.compartida?c.duenio:una?c.division.quien:en.includes(quien)?quien:en.includes(yo().id)?yo().id:en[0]||yo().id;
+    const qq=e.pid||quien;const pid=!c.compartida?c.duenio:una?c.division.quien:en.includes(qq)?qq:en.includes(yo().id)?yo().id:en[0]||yo().id;
     guardar('pagos',{id:uid(),cuentaId:c.id,pid,tipo:comp?'completo':'individual',valor:e.valor,fecha:e.fecha,creadoPor:yo().id,creada:Date.now(),importado:true},{silencio:true});n++;meses.add(perNombre(e.p).replace(/ · .*/,'').toLowerCase())}
   if(n&&enNube())guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:'',t1:`${T(yo().id)} importó ${n} pago${n===1?'':'s'} desde Excel`,t2:'De '+listaNombres([...meses])+'. Quedan en el historial de cada cuenta.',tag:'Pagos importados',fecha:Date.now()},{silencio:true});
   programarSync();asegurarRecurrentes();toast(n+' pago'+(n===1?'':'s')+' guardado'+(n===1?'':'s'));ir('#inicio')};

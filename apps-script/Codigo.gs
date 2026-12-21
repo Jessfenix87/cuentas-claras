@@ -661,6 +661,14 @@ const PROMPTS = {
       '{"nombre":, "categoria":, "valor":, "corte":, "limite":, "compartida":, "parte":, "link":, "periodo":, "quincena":, "repite":, "nota":}. ' +
       '"limite" es la fecha límite de pago; "corte" la fecha de corte; "parte" cómo se divide entre dos personas; "periodo" si es mensual o quincenal. No inventes.';
   },
+  /* 2.10.0: hoja de pagos con un pago por fila y títulos que la app no reconoce: en qué columna está cada dato */
+  columnasPagos: function (q) {
+    return 'Tengo una tabla de pagos ya hechos (una fila por pago). Encabezados (con su índice desde 0): ' +
+      JSON.stringify((q.encabezados || []).slice(0, 40).map((h, i) => i + ': ' + String(h).slice(0, 40))) + '. Primeras filas: ' + JSON.stringify((q.muestra || []).slice(0, 5)) +
+      '. Responde SOLO un objeto JSON que diga en qué índice de columna está cada dato, o -1 si no está: ' +
+      '{"cuenta":, "valor":, "fecha":, "quien":}. "cuenta" es el nombre de la cuenta, servicio o concepto pagado; "valor" lo que se pagó; ' +
+      '"fecha" la fecha en que se pagó (no la fecha límite ni la de corte); "quien" la persona que pagó. No inventes.';
+  },
   /* 2.10.0: para importar pagos desde Excel, une cada nombre del Excel con una cuenta de la app */
   emparejar: function (q) {
     const filas = (q.filas || []).slice(0, 60).map(s => String(s).slice(0, 60));
@@ -683,7 +691,7 @@ function ia(q) {
   const hoyK = 'ia:' + u.hogar + ':' + Utilities.formatDate(new Date(), 'America/Bogota', 'yyyyMMdd');
   const usados = +(PROP.getProperty(hoyK) || 0); if (usados >= IA_POR_DIA) throw fallo('ia-cupo');
   PROP.setProperty(hoyK, String(usados + 1));
-  const prompt = q.tarea === 'recibo' ? PROMPTS.recibo : q.tarea === 'columnas' ? PROMPTS.columnas(q) : q.tarea === 'emparejar' ? PROMPTS.emparejar(q) : null;
+  const prompt = q.tarea === 'recibo' ? PROMPTS.recibo : q.tarea === 'columnas' ? PROMPTS.columnas(q) : q.tarea === 'emparejar' ? PROMPTS.emparejar(q) : q.tarea === 'columnasPagos' ? PROMPTS.columnasPagos(q) : null;
   if (!prompt) throw fallo('tarea');
   const archivo = q.tarea === 'recibo' ? { mime: String(q.mime || 'image/jpeg'), b64: q.b64 } : null;
   if (archivo && !archivo.b64) throw fallo('archivo');
