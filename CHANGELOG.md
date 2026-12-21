@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 14 · 21/12/2026
+- **Fecha de corte: dice que es opcional.** En Nueva cuenta y Editar, el campo ahora dice "Fecha de corte (opcional)" y "Pagar hasta (obligatoria)". Debajo, una línea explica cada una: "Pagar hasta" es el último día para pagar sin que se venza; la de corte es el día en que cierran la factura (tarjetas de crédito, algunos servicios), solo se ve en el detalle y el Calendario, y si no la sabes se deja vacía.
+- Solo cambia el texto; la app funciona igual. El Cerebro sigue igual.
+
 ## 2.10.0 arreglo 13 · 21/12/2026
 - **Cambiar la fecha de una cuota mueve las siguientes.** Si en Editar cambias "Pagar hasta" (ej.: One Drive del 18 al 21 dic), las cuotas siguientes que ya existían y no tienen pagos toman el día nuevo (ene pasa al 21) y las que se creen después también. Las que tienen pagos no se tocan. Sirve para cada mes y cada quincena.
 - **Historial más claro.** En el detalle dice "Historial de esta cuota"; si la cuota abierta no tiene pagos, lo dice, y debajo aparecen los pagos de las otras cuotas de la misma cuenta (toca una para abrirla).
