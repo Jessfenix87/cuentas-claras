@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 22 · 21/12/2026
+- **La nota se ve con sus párrafos.** Lo que escribes en Notas con saltos de línea (por ejemplo, "• Número de contrato…" en un renglón y "• Se puede pagar…" en otro) ahora se ve igual en el detalle de la cuenta y en el Archivo, en vez de todo seguido en un solo renglón. El texto se muestra tal cual, sin formato raro. El Cerebro sigue igual.
+
 ## 2.10.0 arreglo 21 · 21/12/2026
 - **Comprobante que no se ve: ahora dice por qué.** En vez de "El archivo no está disponible", el comprobante dice el caso: "Aún no se ha subido desde el celular de Vanessa. Se verá aquí cuando Vanessa abra Cuentas Claras con internet", "El archivo no quedó guardado en el celular de Vanessa: tiene que volver a adjuntarlo", que pesa más de 20 MB, o que falló la descarga. Descargar y Compartir dicen lo mismo.
 - En tu propio comprobante sin subir hay un botón **Subir ahora**. Si la nube rechaza un comprobante, Menú › Nube dice cuándo y por qué. Uno que pesa más de 20 MB ya no frena la subida de los demás, y uno cuyo archivo se perdió en el celular ya no se queda para siempre "por subir" ni impide cerrar sesión.
