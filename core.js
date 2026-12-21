@@ -239,7 +239,7 @@ function quitarAdelantadas(){if(!DB)return 0;const hoy=hoyISO(),hoyM=ymHoy(),ser
 /* una sola vez (arreglo 35): las cuotas compartidas SIN pagos que tenían "La paga una persona" (heredado de la cuota anterior)
    pasan a mitad y mitad; las pagadas se quedan como están. Solo toca cuotas guardadas antes del corte, así no deshace
    una elección que alguien haga después a propósito, aunque otro celular corra esto más tarde */
-let CORTE_UNA=Date.parse('2026-12-21T18:00:00Z');
+let CORTE_UNA=Date.parse('2026-12-21T18:15:00Z');
 function unaAMitad(){if(!DB)return 0;let n=0;
   vivos('cuentas').forEach(c=>{if(!c.compartida||!c.division||c.division.tipo!=='una'||(c.mod||0)>=CORTE_UNA)return;
     if(vivos('pagos').some(p=>p.cuentaId===c.id))return;c.division={tipo:'mitad'};guardar('cuentas',c,{silencio:true});n++});
