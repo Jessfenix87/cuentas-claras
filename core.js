@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=5,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=6,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -131,12 +131,20 @@ function calc(c){
   if(completo)k='pagado';else if(c.limite&&c.limite<hoy)k='vencida';else if(c.limite&&dias(hoy,c.limite)<=ACERCA_DIAS)k='acerca';else k='pendiente';
   const ult=pagos.map(p=>p.fecha).sort().pop();
   return{pagos:ps,ap,total,completo,falta,deudas,k,ult,resta:Math.max(0,c.valor-total)}}
+/* cuánto lleva vencida una cuenta: desde la cuota más vieja sin pagar de esa misma cuenta (si se repite, cuenta todas sus cuotas) */
+function llevaTexto(desde){const a=pISO(desde),b=pISO(hoyISO());let m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();if(b.getDate()<a.getDate())m--;
+  if(m>=12){const y=Math.floor(m/12),r=m%12;return(y===1?'1 año':y+' años')+(r?' y '+(r===1?'1 mes':r+' meses'):'')}
+  if(m>=1)return m===1?'1 mes':m+' meses';const d=dias(desde,hoyISO());return d===1?'1 día':d+' días'}
+function vencInfo(c){const hoy=hoyISO();if(!c||!c.limite||c.limite>=hoy)return null;
+  const cs=(c.serie?vivos('cuentas').filter(o=>o.serie===c.serie):[c]).filter(o=>o.limite&&o.limite<hoy).map(o=>[o,calc(o)]).filter(([o,y])=>!y.completo).sort((a,b)=>a[0].limite.localeCompare(b[0].limite));
+  if(!cs.length)return null;const mia=(yo()?cs.reduce((t,[o,y])=>t+(y.falta[yo().id]||0),0):0);
+  return{desde:cs[0][0].limite,lleva:llevaTexto(cs[0][0].limite),n:cs.length,total:cs.reduce((t,[o,y])=>t+y.resta,0),mia}}
 const ESTADO={pagado:'Pagado',pendiente:'Pendiente',acerca:'Se acerca',vencida:'Vencida'};
 /* "Compartida" si es entre todo el hogar; "Compartida con Ana" si es solo con algunos */
 function compTexto(c){const e=entreDe(c);if(e.length>=personas().length)return'Compartida';const ot=e.filter(id=>id!==yo().id).map(nombreDe);return'Compartida con '+(ot.length?listaNombres(ot):'nadie más')}
 function subLinea(c,x){const quien=(c.compartida?(c.division&&c.division.tipo==='una'?compTexto(c)+' · la paga '+(c.division.quien===yo().id?'tú':nombreDe(c.division.quien)):compTexto(c)):(c.duenio===yo().id?'Solo mía':'Solo de '+nombreDe(c.duenio)))+(c.cuotas?' · '+cuotaTexto(c):'');
   if(x.k==='pagado')return quien+(x.ult?' · pagado el '+fDia(x.ult):' · pagado');
-  if(x.k==='vencida')return quien+' · venció el '+fDia(c.limite);
+  if(x.k==='vencida'){const v=vencInfo(c);return quien+(v?' · lleva '+v.lleva+' vencida'+(v.n>1?' · '+v.n+' cuotas, '+fmt(v.total):''):' · venció el '+fDia(c.limite))}
   const f=Object.values(x.falta).reduce((a,b)=>a+b,0);
   if(c.compartida&&x.total>0&&x.falta[yo().id]>0)return quien+' · te faltan '+fmt(x.falta[yo().id]);
   return quien+(c.limite?' · pagar hasta '+fDia(c.limite):'')+(f&&x.total>0&&!c.compartida?' · faltan '+fmt(f):'')}
@@ -304,7 +312,8 @@ function textoRecordatorio(c,clave,d){
   if(clave==='d3')return'Faltan 3 días para pagar '+c.nombre;
   if(clave==='d1')return'Mañana vence '+c.nombre;
   if(clave==='dia')return'Hoy vence '+c.nombre;
-  return c.nombre+(d===1?' venció ayer':' sigue sin pagarse · venció hace '+d+' días')}
+  const v=vencInfo(c);if(v&&v.n>1)return c.nombre+' lleva '+v.lleva+' vencida · debes '+v.n+' cuotas';
+  return c.nombre+(d===1?' venció ayer':' lleva '+(v?v.lleva:d+' días')+' vencida')}
 function revisarRecordatorios(){
   if(!DB||!CFG.notifRec)return;const ahora=new Date();if(ahora.getHours()<CFG.hora||ahora.getHours()>=21)return;
   const hoy=hoyISO();const env=store.get('cc-rec-env')||{};let cambio=false;
