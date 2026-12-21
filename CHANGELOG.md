@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 33 · 21/12/2026
+- **Se quitó "Porcentaje" de "¿Cómo se divide?".** Quedan "Mitad y mitad" y "La paga una persona". Ninguna cuenta lo usaba. Al importar desde Excel, la columna "Parte de cada uno" acepta 50/50 o "solo Nombre"; cualquier otra cosa queda mitad y mitad.
+
 ## 2.10.0 arreglo 32 · 21/12/2026
 - **Total de gastos compartidos del mes en "Lo que pagó cada uno".** Arriba sale: pagado entre los dos (pagos hechos este mes), lo que falta por pagar de las cuotas compartidas del mes, y el total (pagado + falta), que es lo que se necesita para los gastos. Las cuentas "Solo mía" no entran.
 
