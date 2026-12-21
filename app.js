@@ -344,7 +344,7 @@ VISTAS.inicio=()=>{
     cs=cs.filter(c=>agr.get(c.id)!==null)}
   const valorRenglon=c=>agr.get(c.id)?agr.get(c.id).total:c.valor;
   const n={pend:0,ac:0,pag:0};cs.forEach(c=>{const k=xs.get(c.id).k;if(k==='pagado')n.pag++;else{n.pend++;if(k==='acerca')n.ac++}});
-  /* tocar un cuadro (Pendientes, Se acercan, Pagadas) deja solo esas cuentas; tocarlo otra vez las muestra todas */
+  /* tocar un cuadro (Pendientes, Por vencer, Pagadas) deja solo esas cuentas; tocarlo otra vez las muestra todas */
   const est=F.est||'',okEst=k=>!est||(est==='pag'?k==='pagado':est==='ac'?k==='acerca':k!=='pagado');
   let list=cs.filter(c=>(tab==='todas'||(tab==='comp'?c.compartida:!c.compartida))&&okEst(xs.get(c.id).k));
   const ordK={vencida:0,acerca:1,pendiente:2,pagado:3};
@@ -359,7 +359,7 @@ VISTAS.inicio=()=>{
   const ps=personas();
   return`<div class="top"><div class="line"><div><span style="font-size:.82rem;opacity:.85">Hola,</span><h1 style="margin:0;font-size:1.4rem">${esc(yo().nombre)}</h1></div>
    <div style="display:flex;align-items:center;gap:2px">${indSync()}${ps.map((p,i)=>`<a class="ib" href="#persona/${p.id}" aria-label="Ver lo que pagó ${esc(p.nombre)}"><span class="av av${colorDe(p.id)}">${avIn(p.id)}</span></a>`).join('')}<a class="ib" href="#menu" aria-label="Menú" style="color:#fff">${I.gear}</a></div></div>
-   <div class="stats" role="group" aria-label="Filtrar por estado">${[['pend','Pendientes',n.pend],['ac','Se acercan',n.ac],['pag','Pagadas',n.pag]].map(([k,l,v])=>`<button type="button" class="${est===k?'on':''}" data-act="filtroEst" data-k="${k}" aria-pressed="${est===k}"><span>${l}</span><b>${v}</b>${est===k?'<i aria-hidden="true">✕</i>':''}</button>`).join('')}</div></div>
+   <div class="stats" role="group" aria-label="Filtrar por estado">${[['pend','Pendientes',n.pend],['ac','Por vencer',n.ac],['pag','Pagadas',n.pag]].map(([k,l,v])=>`<button type="button" class="${est===k?'on':''}" data-act="filtroEst" data-k="${k}" aria-pressed="${est===k}"><span>${l}</span><b>${v}</b>${est===k?'<i aria-hidden="true">✕</i>':''}</button>`).join('')}</div></div>
   <main>${bannerRespaldo()}
    <div class="line" style="margin:-4px 0 -6px"><button class="ib" data-act="mes" data-d="-1" aria-label="Mes anterior">${I.back}</button><b style="font-size:.95rem">${cap(ymNombre(mes))}</b><button class="ib" data-act="mes" data-d="1" aria-label="Mes siguiente" style="transform:scaleX(-1)">${I.back}</button></div>
    <div class="segc"><button class="${qui?'':'on'}" data-act="vistaQ" data-q="0">Mensual</button><button class="${qui?'on':''}" data-act="vistaQ" data-q="1">Por quincena</button></div>
@@ -455,7 +455,7 @@ POST.inicio=()=>{deslizables();if(!CFG.guiaVista&&!enRefresco)setTimeout(()=>gui
    el detalle queda plegado para quien lo quiera. El signo $ camina de paso en paso y salta al llegar. */
 const PASOS_GUIA=[
  [null,'👋 ¡Hola! Te muestro la app','En un par de minutos ves lo principal. Puedes saltarla cuando quieras.','Usa <b>Siguiente</b> y <b>Atrás</b>, o las flechas del teclado. Esta guía queda siempre en <b>Menú › Guía de uso</b>.'],
- ['.stats','Tu mes de un vistazo','Cuántas cuentas están pendientes, cuáles se acercan y cuáles ya pagaste. <b>Toca un cuadro</b> para ver solo esas.','"Se acerca" es cuando faltan 5 días o menos para la fecha límite. Toca otra vez el cuadro para quitar el filtro.'],
+ ['.stats','Tu mes de un vistazo','Cuántas cuentas están pendientes, cuáles están por vencer y cuáles ya pagaste. <b>Toca un cuadro</b> para ver solo esas.','"Al día, vence pronto" es cuando faltan 5 días o menos para la fecha límite; "Al día" es cuando falta más. Toca otra vez el cuadro para quitar el filtro.'],
  ['main .segc','Mes o quincena','Mira todo el mes o agrupa las cuentas por quincena.','Los días de cada quincena se cambian en <b>Menú › Quincenas</b>.'],
  ['main .pills','Compartidas o solo tuyas','Filtra la lista. Las cuentas <b>"Solo mía"</b> son privadas: los demás no las ven.'],
  ['main .bill','Cada cuenta','Tócala para ver el detalle, <b>registrar un pago</b> o adjuntar el comprobante. Desliza ← para eliminarla.','Si eliminas una cuenta que ya tenía pagos, queda guardada en <b>Menú › Archivo</b> con sus comprobantes, por si hay un reclamo. Si es compartida, los demás ven en su Archivo quién la eliminó.'],
@@ -589,7 +589,7 @@ ACT.anularPago=async a=>{const p=porId('pagos',a.dataset.p);if(!p||p.borrado)ret
 /* mover un pago a otra cuota de la misma cuenta (ej.: pagaste "la de diciembre" y era la de noviembre).
    Se lleva su comprobante y lo que se devolvió de ese pago; la cuota de origen vuelve a pendiente o vencida. Con Deshacer. */
 ACT.moverPago=async a=>{const p=porId('pagos',a.dataset.p);if(!p||p.borrado)return;const c=porId('cuentas',p.cuentaId);if(!c)return;
-  const ESTq=o=>{const y=calc(o);return y.completo?'Pagada':y.k==='vencida'?'Vencida':y.total>0?'Pagada en parte':'Pendiente'};
+  const ESTq=o=>{const y=calc(o);return y.completo?'Pagada':y.k==='vencida'?'Vencida':y.total>0?'Pagada en parte':'Al día'};
   const ops=hermanas(c).sort((x,y)=>{const ax=calc(x).completo?1:0,ay=calc(y).completo?1:0;return ax-ay||x.limite.localeCompare(y.limite)});
   if(!ops.length)return toast('Esta cuenta no tiene otras cuotas.');
   const destId=await new Promise(ok=>{const sh=hoja(`<h3>¿A qué cuota pasa este pago?</h3><p class="hint" style="font-size:.9rem">${esc(descPagoPlano(p,c))} · ${fDia(p.fecha)}. Ahora está en la cuota de ${esc(etqCuota(c))}.</p>
@@ -1036,7 +1036,7 @@ VISTAS.calendario=()=>{
   const delDia=cs.filter(c=>c.limite===sel||c.corte===sel);
   return`<div class="bar"><button class="ib" data-act="cMes" data-d="-1" aria-label="Mes anterior">${I.back}</button><h1 style="text-align:center">${cap(ymNombre(mes))}</h1><button class="ib" data-act="cMes" data-d="1" aria-label="Mes siguiente" style="transform:scaleX(-1)">${I.back}</button></div>
   <main><div class="cal">${['L','M','M','J','V','S','D'].map(d=>`<span class="h">${d}</span>`).join('')}${cells}</div>
-  <div class="legend"><span><i class="c-pagado"></i>Pagado</span><span><i class="c-acerca"></i>Se acerca</span><span><i class="c-pendiente"></i>Pendiente</span><span><i class="c-vencida"></i>Vencida</span><span><i style="border:2px dashed var(--sub);border-radius:3px"></i>Corte</span></div>
+  <div class="legend"><span><i class="c-pagado"></i>Pagado</span><span><i class="c-acerca"></i>Al día, vence pronto</span><span><i class="c-pendiente"></i>Al día</span><span><i class="c-vencida"></i>Vencida</span><span><i style="border:2px dashed var(--sub);border-radius:3px"></i>Corte</span></div>
   ${(()=>{const cm=cs.filter(c=>c.corte&&ym(c.corte)===mes).sort((a,b)=>a.corte.localeCompare(b.corte));return cm.length?`<div class="card cortes"><b>Cortes de ${MESES[m-1]}</b>${cm.map(c=>`<button class="line" data-act="cDia" data-d="${c.corte}"><span><span class="ct2">${iconoDe(c)}</span> ${esc(c.nombre)}</span><span class="small">corte ${fDia(c.corte)} · paga hasta ${fDia(c.limite)}</span></button>`).join('')}</div>`:''})()}
   <p class="sec">${pISO(sel).getDate()} de ${MESES[pISO(sel).getMonth()]}</p>
   ${delDia.map(c=>{const x=calc(c);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${c.limite===sel?(sel===hoy?'Pagar hasta hoy':'Pagar hasta este día'):'✂ Fecha de corte'} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}</span>${modoPago(c)?`<span class="modo">${modoPago(c)}</span>`:''}</span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button>`}).join('')||'<div class="empty">No hay cuentas este día.</div>'}
@@ -1297,7 +1297,7 @@ const NOVEDADES=[
   '🔔 Recordatorio <b>1 día antes</b>. Si se vence: al día siguiente, a los 3 y 7 días y luego una vez por semana.',
   '🔄 Las <b>actualizaciones</b> se instalan solas cuando sales de la app: al volver ya está la versión nueva.',
   '📎 <b>Guardar recibo</b> más claro, y <b>Subir comprobante</b> desde la app para cuando otra app no tenga "Compartir".',
-  '👆 Los cuadros <b>Pendientes, Se acercan y Pagadas</b> filtran la lista al tocarlos.',
+  '👆 Los cuadros <b>Pendientes, Por vencer y Pagadas</b> filtran la lista al tocarlos.',
   '🗄️ <b>Archivo de cuentas pagadas</b>: lo que borres queda guardado por si hay un reclamo (se puede apagar).',
   '🧭 <b>Guía de uso</b> paso a paso, en Menú.','🔓 Desbloqueo con transición suave.',
   '🤖 La IA dice <b>por qué</b> no responde y se puede probar desde el Menú.','🧹 Los avisos viejos se limpian solos.']],
