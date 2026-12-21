@@ -589,7 +589,7 @@ ACT.anularPago=async a=>{const p=porId('pagos',a.dataset.p);if(!p||p.borrado)ret
 /* mover un pago a otra cuota de la misma cuenta (ej.: pagaste "la de diciembre" y era la de noviembre).
    Se lleva su comprobante y lo que se devolvió de ese pago; la cuota de origen vuelve a pendiente o vencida. Con Deshacer. */
 ACT.moverPago=async a=>{const p=porId('pagos',a.dataset.p);if(!p||p.borrado)return;const c=porId('cuentas',p.cuentaId);if(!c)return;
-  const ESTq=o=>{const y=calc(o);return y.completo?'Pagada':y.k==='vencida'?'Vencida':y.total>0?'Pagada en parte':'Pendiente'};
+  const ESTq=o=>{const y=calc(o);return y.completo?'Pagada':y.k==='vencida'?'Vencida':y.total>0?'Pagada en parte':'Por vencer'};
   const ops=hermanas(c).sort((x,y)=>{const ax=calc(x).completo?1:0,ay=calc(y).completo?1:0;return ax-ay||x.limite.localeCompare(y.limite)});
   if(!ops.length)return toast('Esta cuenta no tiene otras cuotas.');
   const destId=await new Promise(ok=>{const sh=hoja(`<h3>¿A qué cuota pasa este pago?</h3><p class="hint" style="font-size:.9rem">${esc(descPagoPlano(p,c))} · ${fDia(p.fecha)}. Ahora está en la cuota de ${esc(etqCuota(c))}.</p>
@@ -1036,7 +1036,7 @@ VISTAS.calendario=()=>{
   const delDia=cs.filter(c=>c.limite===sel||c.corte===sel);
   return`<div class="bar"><button class="ib" data-act="cMes" data-d="-1" aria-label="Mes anterior">${I.back}</button><h1 style="text-align:center">${cap(ymNombre(mes))}</h1><button class="ib" data-act="cMes" data-d="1" aria-label="Mes siguiente" style="transform:scaleX(-1)">${I.back}</button></div>
   <main><div class="cal">${['L','M','M','J','V','S','D'].map(d=>`<span class="h">${d}</span>`).join('')}${cells}</div>
-  <div class="legend"><span><i class="c-pagado"></i>Pagado</span><span><i class="c-acerca"></i>Se acerca</span><span><i class="c-pendiente"></i>Pendiente</span><span><i class="c-vencida"></i>Vencida</span><span><i style="border:2px dashed var(--sub);border-radius:3px"></i>Corte</span></div>
+  <div class="legend"><span><i class="c-pagado"></i>Pagado</span><span><i class="c-acerca"></i>Se acerca</span><span><i class="c-pendiente"></i>Por vencer</span><span><i class="c-vencida"></i>Vencida</span><span><i style="border:2px dashed var(--sub);border-radius:3px"></i>Corte</span></div>
   ${(()=>{const cm=cs.filter(c=>c.corte&&ym(c.corte)===mes).sort((a,b)=>a.corte.localeCompare(b.corte));return cm.length?`<div class="card cortes"><b>Cortes de ${MESES[m-1]}</b>${cm.map(c=>`<button class="line" data-act="cDia" data-d="${c.corte}"><span><span class="ct2">${iconoDe(c)}</span> ${esc(c.nombre)}</span><span class="small">corte ${fDia(c.corte)} · paga hasta ${fDia(c.limite)}</span></button>`).join('')}</div>`:''})()}
   <p class="sec">${pISO(sel).getDate()} de ${MESES[pISO(sel).getMonth()]}</p>
   ${delDia.map(c=>{const x=calc(c);return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${c.limite===sel?(sel===hoy?'Pagar hasta hoy':'Pagar hasta este día'):'✂ Fecha de corte'} · ${c.compartida?'Compartida':'Solo '+(c.duenio===yo().id?'mía':'de '+esc(nombreDe(c.duenio)))}</span>${modoPago(c)?`<span class="modo">${modoPago(c)}</span>`:''}</span><span class="right"><b style="font-size:.9rem">${fmt(c.valor)}</b>${chip(x.k)}</span></button>`}).join('')||'<div class="empty">No hay cuentas este día.</div>'}

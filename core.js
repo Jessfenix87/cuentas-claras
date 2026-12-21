@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=26,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=27,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Se acerca" = faltan 5 días o menos para la fecha límite */
@@ -144,7 +144,7 @@ function vencInfo(c){const hoy=hoyISO();if(!c||!c.limite||c.limite>=hoy)return n
   const cs=(c.serie?vivos('cuentas').filter(o=>o.serie===c.serie):[c]).filter(o=>o.limite&&o.limite<hoy).map(o=>[o,calc(o)]).filter(([o,y])=>!y.completo).sort((a,b)=>a[0].limite.localeCompare(b[0].limite));
   if(!cs.length)return null;const mia=r2(yo()?cs.reduce((t,[o,y])=>t+(y.falta[yo().id]||0),0):0);
   return{desde:cs[0][0].limite,lleva:llevaTexto(cs[0][0].limite),n:cs.length,total:r2(cs.reduce((t,[o,y])=>t+y.resta,0)),mia}}
-const ESTADO={pagado:'Pagado',pendiente:'Pendiente',acerca:'Se acerca',vencida:'Vencida'};
+const ESTADO={pagado:'Pagado',pendiente:'Por vencer',acerca:'Se acerca',vencida:'Vencida'};
 /* "Compartida" si es entre todo el hogar; "Compartida con Ana" si es solo con algunos */
 function compTexto(c){const e=entreDe(c);if(e.length>=personas().length)return'Compartida';const ot=e.filter(id=>id!==yo().id).map(nombreDe);return'Compartida con '+(ot.length?listaNombres(ot):'nadie más')}
 function subLinea(c,x,ag){const quien=(c.compartida?(c.division&&c.division.tipo==='una'?compTexto(c)+' · la paga '+(c.division.quien===yo().id?'tú':nombreDe(c.division.quien)):compTexto(c)):(c.duenio===yo().id?'Solo mía':'Solo de '+nombreDe(c.duenio)))+(c.cuotas?' · '+cuotaTexto(c):'');
