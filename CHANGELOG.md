@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 32 · 21/12/2026
+- **Total de gastos compartidos del mes en "Lo que pagó cada uno".** Arriba sale: pagado entre los dos (pagos hechos este mes), lo que falta por pagar de las cuotas compartidas del mes, y el total (pagado + falta), que es lo que se necesita para los gastos. Las cuentas "Solo mía" no entran.
+
 ## 2.10.0 arreglo 31 · 21/12/2026
 - **La factura que lee la IA queda guardada en la cuenta.** Al crear una cuenta con "Llenar con foto del recibo (IA)", la foto o PDF se guarda en esa cuota, se sube a Drive como los comprobantes y la ven todos los que comparten la cuenta. Sale aparte, en "Factura de la empresa": no es un comprobante de pago ni cuenta como pago. Si no la quieres guardar, toca "No guardarla" antes de guardar la cuenta. El Cerebro sigue igual.
 
