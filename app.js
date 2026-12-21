@@ -421,7 +421,7 @@ VISTAS.detalle=id=>{
   ${tiraCuotas(c)}
   ${bloqueRepite(c,x)}
   ${c.link?`<button class="btn o" data-act="irPagar" data-u="${esc(c.link)}">Ir a pagar ↗</button><p class="hint">"Ir a pagar" abre la página de pagos de la empresa.</p>`:''}
-  <div class="line"><p class="sec" style="margin:0">Recibos adjuntos</p>${recs.length?`<button class="btn o sm" style="min-height:34px" data-act="bajarRecibos" data-c="${c.id}">⬇ Descargar todos (${recs.length})</button>`:''}</div><div class="recs">${recHtml}</div><button class="btn rc" data-act="agrRec" data-c="${c.id}">📎 Agregar comprobante</button><p class="hint">Se agrega uno más: no quita ni reemplaza los que ya están. Queda pegado al pago más reciente que aún no tenga comprobante (si todos tienen, al más reciente). Para otro pago, usa los botones de ese pago en el Historial.</p>
+  <div class="line"><p class="sec" style="margin:0">Recibos adjuntos</p>${recs.length?`<button class="btn o sm" style="min-height:34px" data-act="bajarRecibos" data-c="${c.id}">⬇ Descargar todos (${recs.length})</button>`:''}</div><div class="recs">${recHtml}</div>${pagoParaRecibo(c)?`<button class="btn rc" data-act="agrRec" data-c="${c.id}">📎 Agregar comprobante</button><p class="hint">Se agrega uno más: no quita ni reemplaza los que ya están. Queda pegado al pago más reciente que aún no tenga comprobante (si todos tienen, al más reciente). Para otro pago, usa los botones de ese pago en el Historial.</p>`:`<p class="hint">Registra el pago para adjuntar su comprobante.</p>`}
   <p class="sec">Historial${c.serie&&hermanas(c).length?' de esta cuota':''}</p><div class="card hist">${hist}</div>${histOtras}
   ${puedeQuitarCuota(c)?`<button class="btn o sm" data-act="quitarCuota" data-id="${c.id}" style="align-self:center;margin-top:8px">Quitar solo esta cuota (${esc(etqCuota(c))})</button>`:''}
   <button class="btn d sm" data-act="borrarCuenta" data-id="${c.id}" style="align-self:center;margin-top:8px">Eliminar esta cuenta</button></main>`};
@@ -610,11 +610,11 @@ ACT.moverPago=async a=>{const p=porId('pagos',a.dataset.p);if(!p||p.borrado)retu
   toast('Pago pasado a la cuota de '+etqCuota(d),8000,{texto:'Deshacer',fn:()=>{antes.reverse().forEach(([col,r,cu])=>{r.cuentaId=cu;guardar(col,r,{silencio:true})});quitadas.forEach(o=>{o.borrado=false;guardar('cuentas',o,{silencio:true})});
     const av=vivos('avisos').filter(x=>x.tag==='Pago movido'&&x.cuentaId===d.id).pop();if(av){av.borrado=true;guardar('avisos',av,{silencio:true})}programarSync();ir('#detalle/'+c.id);toast('Pago devuelto a la cuota de '+etqCuota(c))}})};
 const descPagoPlano=(p,c)=>textoPlano(descPago(p,c).replace(/<[^>]+>/g,''));
-/* agregar comprobante desde Recibos adjuntos: va al pago más reciente sin comprobante (si todos tienen, al más reciente; sin pagos, a la cuenta) */
+/* agregar comprobante desde Recibos adjuntos: va al pago más reciente sin comprobante (si todos tienen, al más reciente); sin pagos no hay botón */
 function pagoParaRecibo(c){const ps=vivos('pagos').filter(p=>p.cuentaId===c.id&&p.tipo!=='devolucion').sort((a,b)=>(b.fecha+(b.mod||'')).localeCompare(a.fecha+(a.mod||'')));
   const con=new Set(vivos('recibos').filter(r=>r.cuentaId===c.id).map(r=>r.pagoId).filter(Boolean));return ps.find(p=>!con.has(p.id))||ps[0]||null}
-ACT.agrRec=async a=>{const c=porId('cuentas',a.dataset.c);if(!c)return;const f=await elegirComprobante();if(!f)return;const p=pagoParaRecibo(c);
-  await guardarRecibo(f,c.id,p?p.id:null);toast(p?'Comprobante guardado en el pago de '+fmt(p.valor)+' del '+fDia(p.fecha):'Comprobante guardado en esta cuenta');render()};
+ACT.agrRec=async a=>{const c=porId('cuentas',a.dataset.c);if(!c)return;const p=pagoParaRecibo(c);if(!p)return toast('Registra el pago para adjuntar su comprobante.');const f=await elegirComprobante();if(!f)return;
+  await guardarRecibo(f,c.id,p.id);toast('Comprobante guardado en el pago de '+fmt(p.valor)+' del '+fDia(p.fecha));render()};
 ACT.adjPago=async a=>{const f=await elegirComprobante();if(!f)return;await guardarRecibo(f,a.dataset.c,a.dataset.p);toast('Comprobante agregado a ese pago');render()};
 function elegirComprobante(){return new Promise(ok=>{const s=hoja(`<h3>Agregar comprobante</h3><button class="btn p" data-k="f">Tomar foto</button><button class="btn o" data-k="g">Elegir de la galería</button><button class="btn o" data-k="p">Elegir PDF</button><button class="btn o" data-k="x">Cancelar</button>`);
   s.onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;cerrarHoja();if(k==='x')return ok(null);ok(await pedirArchivo(k==='p'?'application/pdf':'image/*',k==='f'))}})}
