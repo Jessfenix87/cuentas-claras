@@ -239,7 +239,7 @@ function quitarAdelantadas(){if(!DB)return 0;const hoy=hoyISO(),hoyM=ymHoy(),ser
 /* una sola vez (arreglos 35 y 36): las cuotas compartidas que tenían "La paga una persona" (heredado de la cuota anterior)
    pasan a mitad y mitad; las pagadas se quedan como están. Solo toca cuotas guardadas antes del corte, así no deshace
    una elección que alguien haga después a propósito, aunque otro celular corra esto más tarde */
-let CORTE_UNA=Date.parse('2026-12-21T18:45:00Z');
+let CORTE_UNA=Date.parse('2026-12-21T20:15:00Z');
 /* arreglo 36: también las cuotas YA PAGADAS pasan a mitad y mitad. El pago no se toca: sigue siendo de quien lo hizo
    y cuenta como que lo asumió todo (solo "Pago completo a medias" crea deudas), así que no aparece ninguna deuda nueva */
 function unaAMitad(){if(!DB)return 0;let n=0;
