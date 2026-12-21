@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 34 · 21/12/2026
+- **"Lo que pagó cada uno" se lee por cuota y por estado.** Arriba: pagado este mes, vencido (se debe ya), al día (por pagar este mes, sin alarma) y el total de gastos del mes, con una tabla por 1.ª quincena, 2.ª quincena y mes que suma exacto. Por persona: lo que pagó, un cuadro "Vencido" solo con lo vencido y otro "Al día" con lo que aún no vence. El historial dice a qué cuota fue cada pago y cómo está (ej.: "Cuota del 26 nov · Pagada · Pagó el 21 dic"). Solo cuentas compartidas.
+
 ## 2.10.0 arreglo 33 · 21/12/2026
 - **Se quitó "Porcentaje" de "¿Cómo se divide?".** Quedan "Mitad y mitad" y "La paga una persona". Ninguna cuenta lo usaba. Al importar desde Excel, la columna "Parte de cada uno" acepta 50/50 o "solo Nombre"; cualquier otra cosa queda mitad y mitad.
 
