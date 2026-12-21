@@ -827,7 +827,10 @@ ACT.nGuardar=async()=>{
       if(sigs.length)ls.push((F.repite==='no'?'Ya no se repite':termina?'Esta pasa a ser la última cuota':'Ahora se repite '+(F.repite==='quincena'?'cada quincena':'cada mes'))+': '+(sigs.length===1?'la cuota siguiente, de ':'las cuotas siguientes, de ')+nom(sigs)+', se quita'+(sigs.length===1?'':'n')+(cambioRep?' y la app crea la que sigue con lo nuevo':'')+'.');
       const tot=sobran.length+sigs.length;
       if(!(await confirmar(tot===1?'¿Quitar la cuota de '+fDia((sobran[0]||sigs[0]).limite)+'?':'¿Quitar '+tot+' cuotas?',ls.join('<br>')+'<br>Solo se quitan cuotas sin ningún pago; las que tienen pagos no se tocan.','Quitar y guardar')))return}
-    Object.assign(ed,base);if(base.repite!=='no')ed.fin=false;if(base.repite==='quincena')delete ed.diaQ;if(saldoBanco)fijarSaldo(ed,saldoBanco);
+    /* valor nuevo en una cuota que ya estaba pagada: no la reabre sin preguntar (el valor nuevo va a las cuotas siguientes) */
+    let valorSoloSig=false;{const xa=calc(ed);if(xa.completo&&xa.total>0&&r2(base.valor-xa.total)>=1){
+      const r=await elegirValorPagada(ed,xa.total,base.valor);if(!r)return;valorSoloSig=r==='sig'}}
+    Object.assign(ed,base);if(valorSoloSig)ed.valor=antes.valor;if(base.repite!=='no')ed.fin=false;if(base.repite==='quincena')delete ed.diaQ;if(saldoBanco)fijarSaldo(ed,saldoBanco);
     /* "¿desde cuándo la debes?" al editar (también las que entraron por Importar): crea las cuotas de antes que falten */
     let nuevas=0;if(nE){if(!ed.serie)ed.serie=uid();const rep=F.repite,key=l=>rep==='quincena'?l:ym(l);const atrasE=planVencida({limite:F.limite,corte:F.corte,repite:rep},nE).atras;
       const anQ=rep==='quincena'?diaAncla({limite:F.limite}):null,q1h=(DB.hogar.cfg||{q1h:15}).q1h||15;const otras=vivos('cuentas').filter(o=>o.serie===ed.serie&&o.id!==ed.id);
@@ -848,10 +851,10 @@ ACT.nGuardar=async()=>{
       if(termina)otras.forEach(o=>{if(!o.fin){o.fin=true;guardar('cuentas',o,{silencio:true})}});
       else if(repA==='no'&&F.repite!=='no')otras.forEach(o=>{if(o.fin){o.fin=false;guardar('cuentas',o,{silencio:true})}});
       const CAMPOS_SERIE=['nombre','categoria','compartida','duenio','entre','division','periodo','recordar','link','icono','cuotas','credito','seguro','tasa','tasaU'];
-      const camb=CAMPOS_SERIE.filter(k=>JSON.stringify(antes[k]??null)!==JSON.stringify(ed[k]??null));const cambV=antes.valor!==ed.valor;
+      const camb=CAMPOS_SERIE.filter(k=>JSON.stringify(antes[k]??null)!==JSON.stringify(ed[k]??null));const cambV=antes.valor!==base.valor;
       otras.filter(o=>sinPagos(o)&&!calc(o).completo).forEach(o=>{let t=false;camb.forEach(k=>{o[k]=ed[k]==null?ed[k]:JSON.parse(JSON.stringify(ed[k]));t=true});
         if(camb.includes('periodo'))o.quincena=o.periodo==='quincenal'?(pISO(o.limite).getDate()<=((DB.hogar.cfg||{}).q1h||15)?1:2):null;
-        if(cambV&&o.limite>ed.limite){o.valor=ed.valor;t=true}if(t){guardar('cuentas',o,{silencio:true});pasadas++}})}
+        if(cambV&&o.limite>ed.limite){o.valor=base.valor;t=true}if(t){guardar('cuentas',o,{silencio:true});pasadas++}})}
     guardar('cuentas',ed);avisarEdicion(antes,ed);if(sigs.length||pasadas)asegurarRecurrentes();
     if(sobran.length&&ed.compartida&&personas().length>1)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:ed.id,para:entreDe(ed),t1:`${T(yo().id)} quitó ${sobran.length===1?'la cuota':sobran.length+' cuotas'} de ${ed.nombre} de ${listaNombres(sobran.map(o=>fDia(o.limite)))}`,t2:`Ahora la deuda va desde el ${fDia(inicioVenc(nE))}`,tag:'Cuenta editada',fecha:Date.now()});
     if(nuevas){asegurarRecurrentes();if(ed.compartida&&personas().length>1)guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:ed.id,para:entreDe(ed),t1:`${T(yo().id)} marcó ${ed.nombre} como vencida desde el ${fDia(prevE.desde)}`,t2:`Se deben ${prevE.N} cuotas: ${fmt(prevE.total)} en total`,tag:'Cuenta editada',fecha:Date.now()})}
@@ -884,6 +887,9 @@ function ofrecerLink(c){const os=mismaEmpresa(c);if(!os.length)return Promise.re
     s.querySelector('#hSi').onclick=()=>{let n=0;s.querySelectorAll('[data-lk]').forEach(cb=>{if(!cb.checked)return;const o=os[+cb.dataset.lk];
         vivos('cuentas').filter(x=>(x.serie||x.id)===(o.serie||o.id)).forEach(x=>{x.link=c.link;guardar('cuentas',x,{silencio:true})});n++});
       programarSync();cerrarHoja();if(n)toast('Link puesto en '+(n===1?'1 cuenta más':n+' cuentas más'));ok(n)}})}
+function elegirValorPagada(c,pagado,nuevo){return new Promise(ok=>{const s=hoja(`<h3>Esta cuota ya está pagada</h3><p class="hint" style="font-size:.9rem">La cuota de ${esc(fDia(c.limite))} ya se pagó con ${fmt(pagado)}. Si le pones ${fmt(nuevo)}, quedaría faltando ${fmt(r2(nuevo-pagado))} y volvería a salir como pendiente o vencida.</p>
+  <button class="btn p" id="vSig">Solo las cuotas siguientes</button><button class="btn o" id="vEsta">También esta (queda faltando ${fmt(r2(nuevo-pagado))})</button><button class="btn o" id="hNo">Cancelar</button>`);
+  s.querySelector('#vSig').onclick=()=>{cerrarHoja();ok('sig')};s.querySelector('#vEsta').onclick=()=>{cerrarHoja();ok('esta')};s.querySelector('#hNo').onclick=()=>{cerrarHoja();ok(null)}})}
 function fijarSaldo(c,v){c.saldo=v;c.saldoFecha=Date.now();c.saldoK=null;const ya=c.serie&&vivos('cuentas').some(o=>o.id===c.id);
   const ser=c.serie?vivos('cuentas').filter(o=>o.serie===c.serie&&o.id!==c.id).concat(c):[c];const prim=ser.reduce((m,o)=>(+o.cuota||1)<(+m.cuota||1)?o:m,ser[0]);
   const pag=Math.max(0,(+prim.cuota||1)-1)+ser.filter(o=>(ya||o.id!==c.id)&&calc(o).completo).length;
