@@ -1376,9 +1376,15 @@ function pagadoDe(v){if(vacia(v)||typeof v==='boolean')return 0;if(typeof v==='n
 function hojaInicial(libro){let best=-1,by=-1;libro.forEach((h,i)=>{const y=+((/(19|20)\d{2}/.exec(h.name)||[])[0]||0);if(y>by&&analizarHoja(h.rows)){by=y;best=i}});
   if(best>=0&&by>0)return best;const i=libro.findIndex(h=>analizarHoja(h.rows));return i>=0?i:0}
 
+/* compartida o solo mía (y con quién) al importar cuentas: lo que digas arriba para todas, o fila por fila */
+function ajustarComp(f,i){const ps=personas().map(p=>p.id);let c=f.compartida;
+  if(F.compRow&&F.compRow[i]!==undefined)c=F.compRow[i];else if(F.compDef)c=F.compDef==='comp';
+  f.compartida=c;if(!c){f.division=null;f.entre=undefined;return f}
+  if(!f.division)f.division={tipo:'mitad'};const en=F.compEntre&&ps.length>2?ps.filter(x=>F.compEntre.includes(x)):ps;f.entre=en;
+  if(f.division.tipo==='una'&&!en.includes(f.division.quien))f.division={tipo:'mitad'};return f}
 VISTAS.importar=()=>{
   const st=F.filas?'':'';const enc=F.enc||[];const m=F.map||{};
-  const op={repDef:F.conMeses?'mes':null};const filas=(F.filas||[]).map(r=>filaACuenta(r,m,op));
+  const op={repDef:F.conMeses?'mes':null};const filas=(F.filas||[]).map((r,i)=>ajustarComp(filaACuenta(r,m,op),i));const ps=personas();
   const existe=f=>vivos('cuentas').some(c=>norm(c.nombre)===norm(f.nombre)&&ym(c.limite)===ym(f.limite));
   if(!F.sel&&F.filas)F.sel=filas.map(f=>!f.errores.length&&!existe(f));
   const ok=filas.filter((f,i)=>F.sel&&F.sel[i]&&!f.errores.length).length;
@@ -1390,12 +1396,19 @@ VISTAS.importar=()=>{
    ${CFG.ia?`<div style="display:flex;gap:10px;align-items:flex-start"><span class="chip k-acerca">IA</span><p class="hint" style="flex:1">Si tu Excel tiene otro formato u otros nombres de columnas, la IA las acomoda sola. Tú revisas antes de agregar.</p></div>`:''}
    ${F.iaTrab?'<p class="hint"><span class="spin"></span> La IA está acomodando las columnas…</p>':''}
    ${enc.length?`<details class="feat" ${F.mapAbierto?'open':''}><summary>Columnas reconocidas (puedes corregirlas)</summary>${Object.entries(CAMPOS).map(([k,l])=>`<div class="line" style="margin-top:6px"><span class="small" style="flex:1">${l}</span><select class="in" style="width:55%;min-height:40px" data-act="noop" data-mapa="${k}"><option value="-1">— no está —</option>${enc.map((h,i)=>`<option value="${i}" ${m[k]===i?'selected':''}>${esc(h||'Columna '+(i+1))}</option>`).join('')}</select></div>`).join('')}</details>`:''}</div>
-  ${F.filas?`<div class="card"><b>3. Revisa antes de agregar</b>${filas.map((f,i)=>`<label class="check"><input type="checkbox" data-sel="${i}" ${F.sel[i]&&!f.errores.length?'checked':''} ${f.errores.length?'disabled':''}><span style="flex:1"><b>${esc(f.nombre||'(sin nombre)')}</b> · ${fmt(f.valor)}<br><span class="small">${f.errores.length?'<span style="color:var(--bt)">No se puede agregar: '+f.errores.join(', ')+'</span>':(existe(f)?'<b style="color:var(--wt)">Ya existe en la app</b> · ':'')+(f.compartida?'Compartida':'Solo mía')+' · '+(f.corte?'corte '+fDia(f.corte)+' · ':'')+'pagar hasta '+fDia(f.limite)+(f.periodo==='quincenal'?' · '+(f.quincena===2?'2.ª':'1.ª')+' quincena':'')}</span></span></label>`).join('')||'<p class="hint">El archivo no tiene filas.</p>'}
+  ${F.filas?`<div class="card"><b>3. Revisa antes de agregar</b>
+   ${ps.length>1?`<span class="l" style="margin:6px 0 0">Las cuentas son</span><div class="pills">${[['comp','Compartidas'],['solo','Solo mías']].map(([k,l])=>{const on=(F.compDef||'')===k;return`<button class="pill ${on?'on':''}" data-act="impComp" data-k="${k}" aria-pressed="${on}">${l}</button>`}).join('')}</div>
+    <p class="hint">${F.compDef?'Aplica a todas; abajo puedes cambiar cada una.':'Cada una queda como dice tu Excel (si no lo dice, compartida). Toca una opción para ponerlas todas igual, o cámbialas una por una abajo.'}</p>
+    ${ps.length>2&&filas.some((f,i)=>F.sel&&F.sel[i]&&f.compartida)?`<span class="l" style="margin:6px 0 0">¿Con quién se comparten?</span><div class="pills">${ps.map(p=>{const on=(F.compEntre||ps.map(x=>x.id)).includes(p.id);return`<button class="pill ${on?'on':''}" data-act="impEntre" data-p="${p.id}" aria-pressed="${on}" ${p.id===yo().id?'disabled':''}>${esc(p.nombre)}${p.id===yo().id?' (tú)':''}</button>`}).join('')}</div>`:''}`:''}
+   ${filas.map((f,i)=>`<label class="check"><input type="checkbox" data-sel="${i}" ${F.sel[i]&&!f.errores.length?'checked':''} ${f.errores.length?'disabled':''}><span style="flex:1"><b>${esc(f.nombre||'(sin nombre)')}</b> · ${fmt(f.valor)}<br><span class="small">${f.errores.length?'<span style="color:var(--bt)">No se puede agregar: '+f.errores.join(', ')+'</span>':(existe(f)?'<b style="color:var(--wt)">Ya existe en la app</b> · ':'')+(f.compartida?'Compartida':'Solo mía')+' · '+(f.corte?'corte '+fDia(f.corte)+' · ':'')+'pagar hasta '+fDia(f.limite)+(f.periodo==='quincenal'?' · '+(f.quincena===2?'2.ª':'1.ª')+' quincena':'')}</span></span></label>${ps.length>1&&!f.errores.length&&F.sel[i]?`<div style="margin:-2px 0 6px 34px"><select class="in" data-comp="${i}" style="min-height:38px;width:auto" aria-label="Compartida o solo mía: ${esc(f.nombre)}"><option value="1" ${f.compartida?'selected':''}>Compartida${f.compartida&&ps.length>2&&f.entre&&f.entre.length<ps.length?' con '+esc(listaNombres(f.entre.filter(x=>x!==yo().id).map(nombreDe))):''}</option><option value="0" ${f.compartida?'':'selected'}>Solo mía</option></select></div>`:''}`).join('')||'<p class="hint">El archivo no tiene filas.</p>'}
    <button class="btn p" data-act="importarOk" ${ok?'':'disabled'}>Agregar ${ok} cuenta${ok===1?'':'s'}</button></div>`:''}
   </main>`};
-POST.importar=()=>{const h=$('#impHoja');if(h)h.onchange=()=>{F.hoja=+h.value;prepararHojaCuentas();render();iaColumnas()};
+POST.importar=()=>{document.querySelectorAll('[data-comp]').forEach(x=>x.onchange=()=>{F.compRow=F.compRow||{};F.compRow[+x.dataset.comp]=x.value==='1';render()});
+  const h=$('#impHoja');if(h)h.onchange=()=>{F.hoja=+h.value;prepararHojaCuentas();render();iaColumnas()};
   document.querySelectorAll('[data-mapa]').forEach(s=>s.onchange=()=>{F.map[s.dataset.mapa]=+s.value;F.sel=null;F.mapAbierto=true;render()});
-  document.querySelectorAll('[data-sel]').forEach(c=>c.onchange=()=>{F.sel[+c.dataset.sel]=c.checked;const n=F.sel.filter((v,i)=>v&&!filaACuenta(F.filas[i],F.map,{repDef:F.conMeses?'mes':null}).errores.length).length;const b=document.querySelector('[data-act=importarOk]');b.disabled=!n;b.textContent='Agregar '+n+' cuenta'+(n===1?'':'s')})};
+  document.querySelectorAll('[data-sel]').forEach(c=>c.onchange=()=>{F.sel[+c.dataset.sel]=c.checked;render()})};
+ACT.impComp=a=>{F.compDef=a.dataset.k;F.compRow={};render()};
+ACT.impEntre=a=>{const ids=personas().map(p=>p.id);let e=F.compEntre||ids.slice();e=e.includes(a.dataset.p)?e.filter(x=>x!==a.dataset.p):e.concat(a.dataset.p);if(!e.includes(yo().id))e.push(yo().id);F.compEntre=ids.filter(x=>e.includes(x));render()};
 ACT.noop=()=>{};
 ACT.formato=()=>descargarFormato();
 /* lee la hoja elegida: si tiene diseño libre (títulos arriba, meses, Total…) usa el analizador; si no, como antes */
@@ -1418,7 +1431,7 @@ ACT.subirXls=async()=>{const f=await pedirArchivo('.xlsx,.csv,application/vnd.op
   let libro;try{libro=await Excel.readBookFile(f)}catch(e){return toast(e.message==='xls'?'Ese archivo es de Excel antiguo (.xls). Guárdalo como .xlsx e intenta otra vez.':'No se pudo leer el archivo.')}
   if(!libro.some(h=>h.rows.some(r=>r.some(c=>String(c).trim()!==''))))return toast('El archivo está vacío.');
   F.archivo=f.name;F.libro=libro;F.hoja=hojaInicial(libro);prepararHojaCuentas();render();iaColumnas()};
-ACT.importarOk=()=>{let n=0;F.filas.forEach((r,i)=>{if(!F.sel[i])return;const f=filaACuenta(r,F.map,{repDef:F.conMeses?'mes':null});if(f.errores.length)return;delete f.errores;
+ACT.importarOk=()=>{let n=0;F.filas.forEach((r,i)=>{if(!F.sel[i])return;const f=ajustarComp(filaACuenta(r,F.map,{repDef:F.conMeses?'mes':null}),i);if(f.errores.length)return;delete f.errores;
   const serie=uid();guardar('cuentas',Object.assign({id:serie+'-'+(f.repite==='quincena'?f.limite:ym(f.limite)),serie,creadoPor:yo().id,creada:Date.now(),duenio:f.compartida?null:yo().id,entre:f.compartida?personas().map(p=>p.id):undefined,recordar:{d3:true,d1:true,dia:true,vence:true}},f),{silencio:true});n++});
   if(n&&enNube())guardar('avisos',{id:uid(),tipo:'cuenta',pid:yo().id,cuentaId:'',t1:`${T(yo().id)} importó ${n} cuenta${n===1?'':'s'} desde Excel`,t2:'Revísalas en Inicio.',tag:'Cuenta nueva',fecha:Date.now()});
   programarSync();asegurarRecurrentes();toast(n+' cuenta'+(n===1?'':'s')+' agregada'+(n===1?'':'s'));ir('#inicio')};

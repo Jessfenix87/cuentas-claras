@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 3 · 21/12/2026
+- **Importar cuentas: compartida o solo mía.** En "Revisa antes de agregar" eliges arriba si todas son **Compartidas** o **Solo mías**, y debajo de cada cuenta la cambias una por una. Si no tocas nada, cada una queda como dice el Excel (si no lo dice, compartida), como antes.
+- Si el hogar tiene 3 o más personas, eliges **con quién** se comparten (tú siempre vas incluido).
+- Solo cambia la app; el Cerebro sigue igual.
+
 ## 2.10.0 arreglo 2 · 21/12/2026
 - **Buscar actualización** (Menú › Acerca de): revisa ya mismo si hay versión nueva, sin esperar los 5 minutos. Si la hay, aparece arriba **Actualizar ya**; si no, dice "Estás al día" con tu versión.
 - Si GitHub ya tiene la versión nueva pero su página todavía no la sirve (tarda unos minutos), lo dice y sigue buscando sola cada 30 segundos hasta que la pueda bajar.
