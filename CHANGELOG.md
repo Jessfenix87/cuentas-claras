@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 36 · 21/12/2026
+- **Lo ya pagado con "La paga una persona" también pasa a mitad y mitad.** Se mantiene quién pagó cada cuota y queda como "Pago completo": nadie le debe nada a nadie por esas cuotas. Cambian Emcali Apto y Gas Doña Dani de noviembre (las pagó Vanessa) y Nequi y Addi de diciembre (las pagó Jeisson). Las cifras no cambian.
+
 ## 2.10.0 arreglo 35 · 21/12/2026
 - **"La paga una persona" vale solo para esa cuota.** La cuota siguiente que crea la app sale "Mitad y mitad", y al editar una cuota esa opción ya no se pasa a las siguientes. En cada cuota se define quién paga o si va mitad y mitad.
 - **"¿Cómo pagaste?" ya no tiene "Aporte parcial".** Quedan "Pago completo a medias" (la otra persona te debe su parte; es la opción que sale marcada) y "Pago completo" (nadie debe nada). Los pagos viejos no se tocan.
