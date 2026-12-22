@@ -190,6 +190,10 @@ html[data-theme=dark] .menu .mi{color:#7FD1AE}
 /* Por categoría: valor y etiqueta de cómo va */
 .catv{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 /* Vista previa del comprobante: sutil, con los colores de la app */
+/* historial de la cuota: Corregir y Anular pago separados, del mismo ancho */
+.pagobt{display:flex;gap:12px;margin-top:8px}.pagobt .btn{flex:1;min-height:38px;background:transparent;font-weight:600;box-shadow:none}
+.pagobt .pbc{color:var(--brand);border:1px solid var(--brand)}.pagobt .pba{color:#C62828;border:1px solid #E57373}
+html[data-theme=dark] .pagobt .pbc{color:var(--okt);border-color:var(--okt)}html[data-theme=dark] .pagobt .pba{color:#F4A3A3;border-color:#E57373}
 .btn.vp{background:transparent;color:var(--brand);border:1px solid var(--brand);font-weight:600;box-shadow:none}
 html[data-theme=dark] .btn.vp{color:var(--okt);border-color:var(--okt)}
 .cuo-lista{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
