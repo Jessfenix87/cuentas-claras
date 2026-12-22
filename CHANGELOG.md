@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 40 · 22/12/2026
+- **Vuelve como estaba en el arreglo 38.** Las cuentas mensuales otra vez tienen su fila "Mensuales" en "Todas las cuentas del mes" y no se suman en la 1.ª quincena.
+
 ## 2.10.0 arreglo 39 · 22/12/2026
 - **Las cuentas mensuales cuentan en la 1.ª quincena.** En "Todas las cuentas del mes" (perfiles y Resumen) y en lo que pagó cada uno, las mensuales se suman a la 1.ª quincena y ya no hay fila "Mensuales". La cuenta sigue configurada como mensual; solo cambia dónde se suma.
 
