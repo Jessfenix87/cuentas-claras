@@ -116,14 +116,34 @@ function render({suave}={}){
   else if(!CFG.accesoListo)v='acceso';
   else if(entrada.includes(v)||!v||!VISTAS[v])v='inicio';
   const clave=v+'/'+arg;let anim='';if(clave!==vistaActual){const TAB=['inicio','calendario','resumen','avisos'];const va=(vistaActual||'').split('/')[0];
-    anim=TAB.includes(v)&&TAB.includes(va)?(TAB.indexOf(v)>TAB.indexOf(va)?'izq':'der'):(navAtras?'atras':'adelante');navAtras=false;F={};vistaActual=clave;window.scrollTo(0,0)}
+    anim=TAB.includes(v)&&TAB.includes(va)?(TAB.indexOf(v)>TAB.indexOf(va)?'izq':'der'):(navAtras?'atras':'adelante');navAtras=false;F={};vistaActual=clave;window.scrollTo(0,0);
+    if(BORR_PEND&&location.hash===BORR_PEND.h){Object.assign(F,BORR_PEND.F);const auto=BORR_PEND.auto;BORR_PEND=null;setTimeout(()=>toast(auto?'Recuperé lo que llevabas escrito':'Sigue donde quedaste'),300)}}
   const html=VISTAS[v](arg)+(SES&&DB&&CFG.accesoListo&&!entrada.includes(v)&&v!=='acceso'?lateral(v):'');const ap=$('#app');
   /* refresco suave (sincronización en segundo plano): solo se tocan los pedazos que cambiaron, sin repetir animaciones ni recargar fotos */
   if(suave&&!anim){if(html===ultimoHtml)return;morph(ap,html);ultimoHtml=html;enRefresco=true;try{const post=POST[v];if(post)post(arg)}finally{enRefresco=false}return}
   ap.innerHTML=html;ultimoHtml=html;
   if(anim){ap.dataset.anim=anim;ap.classList.remove('anim');void ap.offsetWidth;ap.classList.add('anim');clearTimeout(animTimer);animTimer=setTimeout(()=>ap.classList.remove('anim'),800)}
-  const post=POST[v];if(post)post(arg);
+  const post=POST[v];if(post)post(arg);if(v==='nueva'||v==='pagar')guardarBorradorPronto();
   document.title=(v==='inicio'?'':cap(v)+' · ')+'Cuentas Claras';}
+/* ===== borrador: lo que llevas escrito en Nueva/Editar cuenta o Registrar pago se guarda en el celular.
+   Si la app se cierra o se recarga (por ejemplo al salir un momento), al volver ofrece "Continuar donde quedaste" ===== */
+let BORR_PEND=null,borrT=0;
+const esFormBorrador=h=>/^#(nueva|pagar)(\/|$)/.test(h||'');
+/* un formulario o una hoja abierta: no recargar ni instalar actualizaciones (se perdería lo escrito) */
+function formAbierto(){return/^#(nueva|pagar|elegir|subir|importar|ajustes\/excel)/.test(location.hash)||!!document.querySelector('.sheet,#pdfFull,.guia')}
+function datosBorrador(){const o={};Object.keys(F).forEach(k=>{const v=F[k];if(v instanceof Blob||typeof v==='function'||k==='reciboIA')return;o[k]=v});return JSON.parse(JSON.stringify(o))}
+function guardarBorrador(){const h=location.hash;if(!esFormBorrador(h))return;const con=/^#nueva/.test(h)?!!(F.nombre||F.valor):!!(F.valorTocado||F.fechaPago);
+  if(!con){const b=store.get('cc-borrador');if(b&&b.h===h)store.del('cc-borrador');return}
+  const c=/^#pagar\/(.+)/.exec(h);const cu=c&&porId('cuentas',c[1]);
+  store.set('cc-borrador',{h,F:datosBorrador(),t:Date.now(),tipo:/^#nueva\/./.test(h)?'editar':/^#nueva/.test(h)?'nueva':'pago',nombre:F.nombre||(cu&&cu.nombre)||''})}
+function guardarBorradorPronto(){clearTimeout(borrT);borrT=setTimeout(guardarBorrador,400)}
+function leerBorrador(){const b=store.get('cc-borrador');if(!b||!b.h||Date.now()-(b.t||0)>2*864e5){if(b)store.del('cc-borrador');return null}return b}
+/* si saliste del formulario tú (Guardar, Cancelar o atrás), el borrador ya no hace falta */
+addEventListener('hashchange',e=>{const de='#'+String(e.oldURL||'').split('#')[1];if(esFormBorrador(de)&&location.hash!==de){clearTimeout(borrT);const b=store.get('cc-borrador');if(b&&b.h===de){store.del('cc-borrador');if(document.querySelector('.borr'))render()}}});
+/* al abrir la app en el mismo formulario (se recargó), lo recupera solo */
+{const b=leerBorrador();if(b&&location.hash===b.h)BORR_PEND=Object.assign({},b,{auto:true})}
+function bannerBorrador(){const b=leerBorrador();if(!b||location.hash===b.h)return'';const que=b.tipo==='pago'?'un pago a medio registrar':b.tipo==='editar'?'cambios sin guardar':'una cuenta a medio llenar';
+  return`<div class="msg w borr"><span>📝 Tenías ${que}${b.nombre?': <b>'+esc(b.nombre)+'</b>':''}.</span><div class="row2" style="margin-top:6px"><button class="btn p sm" data-act="borrSeguir">Continuar donde quedaste</button><button class="btn o sm" data-act="borrQuitar">Descartar</button></div></div>`}
 function refrescar(){if(swipeAbierto||document.querySelector('.guia'))return;const {v}=rutaActual();if(['nueva','pagar','elegir','subir','importar','importarPagos','ajustes','entrar','crear','invitado','acceso','recibo'].includes(v))return;render({suave:true})}
 /* cambia el DOM actual por el nuevo nodo por nodo: lo que no cambió se queda quieto (sin parpadeo) */
 function morph(el,html){const t=document.createElement(el.tagName);t.innerHTML=html;morphHijos(el,t)}
@@ -166,7 +186,7 @@ document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){e.preventDefault();if(g.dataset.swipe&&swipeHecho)return;ir(g.dataset.go)}});
 document.addEventListener('input',e=>{const el=e.target.closest('[data-f]');if(!el)return;
   /* campos de plata: $ y puntos de miles mientras se escribe */
-  if(el.dataset.money!==undefined){plataEscrita(el,e);try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}}F[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;if(el.dataset.live&&LIVE[el.dataset.live])LIVE[el.dataset.live](el)});
+  if(el.dataset.money!==undefined){plataEscrita(el,e);try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}}F[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;if(el.dataset.live&&LIVE[el.dataset.live])LIVE[el.dataset.live](el);if(esFormBorrador(location.hash))guardarBorradorPronto()});
 const LIVE={};
 document.addEventListener('change',e=>{const el=e.target.closest('input[type=checkbox][data-f]');if(!el||F[el.dataset.f]===el.checked)return;F[el.dataset.f]=el.checked;if(el.dataset.live&&LIVE[el.dataset.live])LIVE[el.dataset.live](el)});
 /* campo de plata mientras se escribe: "$ 54.876" y, si escribes coma (o punto al final, según el teclado), hasta 2 centavos: "$ 54.876,33".
@@ -312,7 +332,7 @@ function entrarConCorreo(){const s=hoja(`<h3>Entrar con tu correo</h3><p class="
       cerrarHoja();desbloquear()}catch(e){toast(errorTexto(e))}}}
 /* si la app se recargó en segundo plano (actualización), cuenta desde que saliste: el PIN se pide igual que siempre */
 let ocultoDesde=document.hidden?(+sessionStorage.getItem('cc-oculto')||Date.now()):0;
-document.addEventListener('visibilitychange',()=>{if(document.hidden){ocultoDesde=Date.now();try{sessionStorage.setItem('cc-oculto',String(ocultoDesde))}catch(e){}if(webNueva)location.reload()}else{if(ocultoDesde&&Date.now()-ocultoDesde>3*60e3){sessionStorage.removeItem('cc-ok');bloquear()}try{sessionStorage.removeItem('cc-oculto')}catch(e){}sincronizar();revisarRecordatorios();revisarVersionWeb()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){ocultoDesde=Date.now();try{sessionStorage.setItem('cc-oculto',String(ocultoDesde))}catch(e){}if(esFormBorrador(location.hash)){clearTimeout(borrT);guardarBorrador()}if(webNueva&&!formAbierto())location.reload()}else{if(ocultoDesde&&Date.now()-ocultoDesde>3*60e3){sessionStorage.removeItem('cc-ok');bloquear()}try{sessionStorage.removeItem('cc-oculto')}catch(e){}sincronizar();revisarRecordatorios();revisarVersionWeb()}});
 /* app web (navegador): si se publicó una versión nueva, se recarga sola la próxima vez que salgas de la app */
 let webNueva=false,webVisto=0;
 setInterval(()=>{if(!document.hidden)revisarVersionWeb()},60e3); /* con la página en pantalla revisa cada 5 min */
@@ -371,7 +391,7 @@ VISTAS.inicio=()=>{
   return`<div class="top"><div class="line"><div><span style="font-size:.82rem;opacity:.85">Hola,</span><h1 style="margin:0;font-size:1.4rem">${esc(yo().nombre)}</h1></div>
    <div style="display:flex;align-items:center;gap:2px">${indSync()}${ps.map((p,i)=>`<a class="ib" href="#persona/${p.id}" aria-label="Ver lo que pagó ${esc(p.nombre)}"><span class="av av${colorDe(p.id)}">${avIn(p.id)}</span></a>`).join('')}<a class="ib" href="#menu" aria-label="Menú" style="color:#fff">${I.gear}</a></div></div>
    <div class="stats" role="group" aria-label="Filtrar por estado">${[['pend','Pendientes',n.pend],['ac','Por vencer',n.ac],['pag','Pagadas',n.pag]].map(([k,l,v])=>`<button type="button" class="${est===k?'on':''}" data-act="filtroEst" data-k="${k}" aria-pressed="${est===k}"><span>${l}</span><b>${v}</b>${est===k?'<i aria-hidden="true">✕</i>':''}</button>`).join('')}</div></div>
-  <main>${bannerRespaldo()}
+  <main>${bannerBorrador()}${bannerRespaldo()}
    <div class="line" style="margin:-4px 0 -6px"><button class="ib" data-act="mes" data-d="-1" aria-label="Mes anterior">${I.back}</button><b style="font-size:.95rem">${cap(ymNombre(mes))}</b><button class="ib" data-act="mes" data-d="1" aria-label="Mes siguiente" style="transform:scaleX(-1)">${I.back}</button></div>
    <div class="segc"><button class="${qui?'':'on'}" data-act="vistaQ" data-q="0">Mensual</button><button class="${qui?'on':''}" data-act="vistaQ" data-q="1">Por quincena</button></div>
    <div class="pills">${[['todas','Todas'],['comp','Compartidas'],['mias','Solo mías']].map(([k,l])=>`<button class="pill ${tab===k?'on':''}" data-act="tab" data-t="${k}">${l}</button>`).join('')}</div>
@@ -488,7 +508,7 @@ const PASOS_GUIA=[
  [null,'📥 Excel','En <b>Menú › Excel</b> importas cuentas o pagos desde tu propio Excel, y exportas el mes.','Al importar eliges si cada cuenta es compartida o "Solo mía". La app empareja cada fila con su cuenta (la IA ayuda con las que no se llaman igual) y te deja revisar antes de guardar.'],
  [null,'📲 Invitar a alguien','En <b>Menú › Personas</b> toca <b>Invitar a alguien más</b> y luego <b>Compartir invitación</b>: se manda un enlace y la imagen del QR.','Quien recibe la invitación toca el enlace, o en la app elige <b>Me invitaron: tengo un código</b> y escanea el QR o escribe el código. El hogar acepta a todas las personas que quieran.'],
  [null,'👤 Tu cuenta','En <b>Menú › Personas</b>, toca tu nombre: ahí están <b>Cerrar sesión</b>, <b>Salir de este hogar</b> y <b>Eliminar mi cuenta</b>.','<ul><li><b>Cerrar sesión</b> sube primero lo que tengas pendiente. Si no hay internet, te avisa antes de perder algo.</li><li><b>Salir de este hogar</b>: te vas con tus cuentas "Solo mía"; los demás conservan las compartidas con todo el historial.</li><li><b>Eliminar mi cuenta</b> pide tu contraseña.</li></ul>'],
- [null,'🔄 Actualizaciones','La app se actualiza sola. Si quieres revisar ya, ve a <b>Menú › Acerca de › Buscar actualización</b>.','Mientras estás eligiendo un archivo o importando, la app espera a que termines antes de actualizarse.']];
+ [null,'🔄 Actualizaciones','La app se actualiza sola. Si quieres revisar ya, ve a <b>Menú › Acerca de › Buscar actualización</b>.','Mientras llenas una cuenta, registras un pago, eliges un archivo o importas, la app espera a que termines antes de actualizarse. Y si sales a mitad de un formulario y la app se cierra, al volver te ofrece <b>Continuar donde quedaste</b>.']];
 function guia({auto}={}){
   if(document.querySelector('.guia'))return;
   if($('#splash')||!$('#lock').hidden||rutaActual().v!=='inicio'&&rutaActual().v!==''){if(auto)setTimeout(()=>{if(rutaActual().v==='inicio'||!location.hash)guia({auto})},1200);return}
@@ -596,6 +616,8 @@ ACT.borrarCuenta=async a=>{const c=porId('cuentas',a.dataset.id);const {quitar,q
 ACT.copiarNota=async a=>{const c=porId('cuentas',a.dataset.id);if(!c||!c.nota)return;const t=c.nota;let ok=false;
   try{await navigator.clipboard.writeText(t);ok=true}catch(e){try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove()}catch(e2){}}
   toast(ok?'Nota copiada':'No se pudo copiar: mantén presionado el texto y elige Copiar')};
+ACT.borrSeguir=()=>{const b=leerBorrador();if(!b)return render();BORR_PEND=b;ir(b.h)};
+ACT.borrQuitar=()=>{store.del('cc-borrador');render()};
 ACT.borrarCuentaSw=async a=>{swipeAbierto=false;const c=porId('cuentas',a.dataset.id);if(!c)return;
   /* al deslizar no se borra de una: primero un aviso para confirmar (por si fue sin querer) */
   const conPagos=vivos('pagos').some(p=>p.cuentaId===c.id);
@@ -1424,7 +1446,7 @@ ACT.buscarAct=async b=>{if(b.disabled)return;const txt=b.textContent;b.disabled=
   if(m)toast(m,r.estado==='publicando'?9000:4500)};
 /* "Acerca de" muestra las novedades de las 2 últimas versiones (la más nueva primero) */
 const NOVEDADES=[
- ['2.10.0',['🏷️ <b>Descuentos por unos meses</b>: al crear o editar una cuenta, pon cuánto menos ($ o %) y por cuántos meses; luego vuelve sola al valor normal.','🔗 Al crear una cuenta sin link de pago, toma sola el de otra cuenta de la <b>misma empresa</b> (se ve en el formulario y se puede cambiar).','✏️ <b>Corregir un pago</b>: si te equivocaste en ¿Quién pagó? o ¿Cómo pagaste?, se arregla desde el detalle de la cuenta o su historial, con aviso a los demás.','🏷️ En <b>Resumen › Por categoría</b>, cada cuenta dice si está <b>pagada</b>, <b>vence pronto</b> o <b>vencida</b>, en vez de "pagado $ 0".','📝 La <b>nota</b> de una cuenta sale en un recuadro con <b>Copiar</b>.','📊 El <b>Excel</b> del mes trae una hoja <b>Resumen</b> con tarjetas por quincena, estado y categoría, barras de avance y el estado en color, y se ve igual en Excel y en Google Sheets.','🗑️ Deslizar para eliminar <b>pide confirmar</b>, cada cuenta tiene un borde rojo que lo recuerda y el <b>Deshacer</b> dura 15 segundos.','🔍 <b>Vista previa</b> del comprobante sin la franja de abajo, y botones de comprobante más sutiles.','🧭 <b>Guía de uso</b> al día con todo lo nuevo.','👥 <b>Lo que pagó cada uno</b>: todas las cuentas del mes por quincena, con total, pagado y lo que falta.','🔄 <b>Buscar actualización</b> en Menú › Acerca de: revisa ya si hay versión nueva, sin esperar.',
+ ['2.10.0',['📝 Si sales a mitad de una cuenta o un pago, la app <b>no se actualiza</b> hasta que termines, y si se cierra igual, al volver ofrece <b>Continuar donde quedaste</b>.','🏷️ <b>Descuentos por unos meses</b>: al crear o editar una cuenta, pon cuánto menos ($ o %) y por cuántos meses; luego vuelve sola al valor normal.','🔗 Al crear una cuenta sin link de pago, toma sola el de otra cuenta de la <b>misma empresa</b> (se ve en el formulario y se puede cambiar).','✏️ <b>Corregir un pago</b>: si te equivocaste en ¿Quién pagó? o ¿Cómo pagaste?, se arregla desde el detalle de la cuenta o su historial, con aviso a los demás.','🏷️ En <b>Resumen › Por categoría</b>, cada cuenta dice si está <b>pagada</b>, <b>vence pronto</b> o <b>vencida</b>, en vez de "pagado $ 0".','📝 La <b>nota</b> de una cuenta sale en un recuadro con <b>Copiar</b>.','📊 El <b>Excel</b> del mes trae una hoja <b>Resumen</b> con tarjetas por quincena, estado y categoría, barras de avance y el estado en color, y se ve igual en Excel y en Google Sheets.','🗑️ Deslizar para eliminar <b>pide confirmar</b>, cada cuenta tiene un borde rojo que lo recuerda y el <b>Deshacer</b> dura 15 segundos.','🔍 <b>Vista previa</b> del comprobante sin la franja de abajo, y botones de comprobante más sutiles.','🧭 <b>Guía de uso</b> al día con todo lo nuevo.','👥 <b>Lo que pagó cada uno</b>: todas las cuentas del mes por quincena, con total, pagado y lo que falta.','🔄 <b>Buscar actualización</b> en Menú › Acerca de: revisa ya si hay versión nueva, sin esperar.',
   '📥 <b>Importar pagos desde Excel</b> (Menú › Excel): trae lo que ya pagaste desde tu propio Excel: una columna por mes o quincena, un pago por fila (como un extracto) o una hoja por mes. Eliges los meses, cada fila se empareja con su cuenta (la IA ayuda con las que no se llaman igual), marcas los abonos, eliges si cada pago es compartido o solo de quien pagó, y revisas antes de guardar.',
   '📊 <b>Importar cuentas</b> entiende hojas con títulos arriba, encabezado en varias filas, columna <b>Quincena</b> (1ra/2da), <b>Día de pago</b>, fila <b>Total</b> y varias hojas (eliges cuál).']],
  ['2.9.0',['🗄️ <b>Archivo</b>: en las cuentas compartidas dice <b>quién la eliminó</b>. <b>Quitar de mi Archivo</b> la quita solo del tuyo; los demás la siguen viendo, con una nota de quién la quitó.',

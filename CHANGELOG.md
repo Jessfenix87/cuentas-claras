@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 49 · 22/12/2026
+- **No se pierde un formulario a medio llenar.** Con Nueva cuenta, Editar cuenta, Registrar pago, Subir comprobante, Importar o una ventana abierta, la app ya no se actualiza ni se recarga aunque salgas un momento: espera a que termines. Además guarda en el celular lo que llevas escrito en Nueva/Editar cuenta y Registrar pago; si la app se cierra igual, al volver lo recupera (o en Inicio sale "📝 Tenías una cuenta a medio llenar" con **Continuar donde quedaste** y **Descartar**). El borrador se borra al guardar o al salir del formulario tú mismo, y vence a los 2 días.
+- Guía de uso al día con esto.
+
 ## 2.10.0 arreglo 48 · 22/12/2026
 - **Descuento: "% menos" ya se puede elegir y escribir el porcentaje.** El cambio entre "$ menos" y "% menos" se hace ahí mismo, sin volver a dibujar el formulario; el campo cambia a "Porcentaje" y queda listo para escribir (acepta 20, 12,5 o 20 %). La casilla del descuento también responde en celulares que no avisaban el cambio, y el texto de cuánto pagas sale apenas se abre el formulario.
 
