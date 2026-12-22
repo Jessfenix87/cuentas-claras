@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 55 · 22/12/2026
+- Resumen: cada persona en su propia tarjeta, lado a lado, con lo que pagó de su bolsillo (opción 1 que eligió Jei).
+- Resumen: cada crédito en su propia tarjeta.
+- Créditos: un pago con fecha del mismo día o anterior al saldo anotado del banco ya está dentro de ese saldo; no se descuenta otra vez (el Banco de Bogotá mostraba ≈ $ 4.375.980 en vez de $ 4.424.734).
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 arreglo 54 · 22/12/2026
 - **Créditos con tasas en cuadros propios**: en "Para que el saldo quede más exacto" hay tres cuadros: tasa % E.M., tasa % E.A. (escribes una y la otra se calcula sola) y tasa de mora % E.A. (nueva, opcional). En el detalle salen debajo del nombre. Ya no hay lista para elegir E.M./E.A.
 - **Deslizar hacia abajo para recargar en Inicio**, como en Chrome: trae lo último de la nube y vuelve a dibujar la pantalla.
