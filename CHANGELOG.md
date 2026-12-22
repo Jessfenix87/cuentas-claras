@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 37 · 22/12/2026
+- **"Lo que pagó cada uno": textos más claros, las cifras no cambian.** "Vencido: le toca a…" ahora dice "Vencido: la mitad de…", y "Al día" dice también que es la mitad de esa persona. Ya no sale el "% de lo pagado entre los dos". En su lugar dice cuánto de lo pagado en el mes fue de cuotas de meses anteriores (ej.: las de noviembre pagadas el 21 dic).
+
 ## 2.10.0 arreglo 36 · 21/12/2026
 - **Lo ya pagado con "La paga una persona" también pasa a mitad y mitad.** Se mantiene quién pagó cada cuota y queda como "Pago completo": nadie le debe nada a nadie por esas cuotas. Cambian Emcali Apto y Gas Doña Dani de noviembre (las pagó Vanessa) y Nequi y Addi de diciembre (las pagó Jeisson). Las cifras no cambian.
 
