@@ -24,8 +24,10 @@ const CATS=['Hogar','Servicios','Créditos','Celular','Otros'];
 /* ---------- utilidades de pantalla ---------- */
 let F={},vistaActual='',refrescando=false;
 function toast(t,ms=3200,accion){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;
-  if(accion){const b=document.createElement('button');b.className='tbtn';b.textContent=accion.texto;b.onclick=()=>{d.remove();accion.fn()};d.appendChild(b);ms=Math.max(ms,6000)}
-  document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
+  /* Deshacer dura 15 s (por si fue un accidente) y muestra los segundos que quedan */
+  let iv=0;if(accion){const b=document.createElement('button');b.className='tbtn';b.textContent=accion.texto;b.onclick=()=>{clearInterval(iv);d.remove();accion.fn()};d.appendChild(b);
+    const des=accion.texto==='Deshacer';ms=Math.max(ms,des?15000:6000);if(des){const fin=Date.now()+ms,pinta=()=>{b.textContent='Deshacer · '+Math.max(1,Math.ceil((fin-Date.now())/1000))+' s'};pinta();iv=setInterval(()=>{if(!d.isConnected)return clearInterval(iv);pinta()},1000)}}
+  document.body.appendChild(d);setTimeout(()=>{clearInterval(iv);d.remove()},ms)}
 function hoja(html){cerrarHoja();const s=document.createElement('div');s.className='sheet';s.id='hoja';s.innerHTML=`<div class="box" role="dialog" aria-modal="true">${html}</div>`;s.addEventListener('click',e=>{if(e.target===s)cerrarHoja()});document.body.appendChild(s);const f=s.querySelector('input,button');if(f)f.focus();return s}
 addEventListener('hashchange',()=>{const h=$('#hoja');if(h&&h.dataset.cerrarAlSalir)cerrarHoja()});
 function cerrarHoja(){if(typeof pararEscaneo==='function')pararEscaneo();const s=$('#hoja');if(s)s.remove()}
@@ -372,7 +374,7 @@ VISTAS.inicio=()=>{
    <div class="line" style="margin:-4px 0 -6px"><button class="ib" data-act="mes" data-d="-1" aria-label="Mes anterior">${I.back}</button><b style="font-size:.95rem">${cap(ymNombre(mes))}</b><button class="ib" data-act="mes" data-d="1" aria-label="Mes siguiente" style="transform:scaleX(-1)">${I.back}</button></div>
    <div class="segc"><button class="${qui?'':'on'}" data-act="vistaQ" data-q="0">Mensual</button><button class="${qui?'on':''}" data-act="vistaQ" data-q="1">Por quincena</button></div>
    <div class="pills">${[['todas','Todas'],['comp','Compartidas'],['mias','Solo mías']].map(([k,l])=>`<button class="pill ${tab===k?'on':''}" data-act="tab" data-t="${k}">${l}</button>`).join('')}</div>
-   ${html}</main>
+   ${list.length&&(CFG.asomos||0)<6?'<p class="deslz swhint"><i>‹</i> Desliza una cuenta a la izquierda para eliminarla</p>':''}${html}</main>
   <button class="fab" data-go="#nueva" aria-label="Agregar cuenta">${I.plus}</button>${tabs('inicio')}`};
 ACT.mes=a=>{F.mes=ymAdd(F.mes||ymHoy(),+a.dataset.d);render()};
 ACT.vistaQ=a=>{CFG.vistaQui=a.dataset.q==='1';saveCfg();render()};
@@ -435,7 +437,7 @@ VISTAS.detalle=id=>{
   ${bloqueRepite(c,x)}
   ${c.link?`<button class="btn o" data-act="irPagar" data-u="${esc(c.link)}">Ir a pagar ↗</button><p class="hint">"Ir a pagar" abre la página de pagos de la empresa.</p>`:''}
   ${facs.length?`<p class="sec" style="margin:0">Factura de la empresa</p><div class="recs">${facHtml}</div>`:''}
-  <div class="line"><p class="sec" style="margin:0">Recibos adjuntos</p>${recs.length?`<button class="btn o sm" style="min-height:34px" data-act="bajarRecibos" data-c="${c.id}">⬇ Descargar todos (${recs.length})</button>`:''}</div><div class="recs">${recHtml}</div>${pagoParaRecibo(c)?`<button class="btn rc" data-act="agrRec" data-c="${c.id}">📎 Agregar comprobante</button><p class="hint">Se agrega uno más: no quita ni reemplaza los que ya están. Queda pegado al pago más reciente que aún no tenga comprobante (si todos tienen, al más reciente). Para otro pago, usa los botones de ese pago en el Historial.</p>`:`<p class="hint">Registra el pago para adjuntar su comprobante.</p>`}
+  <div class="line"><p class="sec" style="margin:0">Recibos adjuntos</p>${recs.length?`<button class="btn o sm" style="min-height:34px" data-act="bajarRecibos" data-c="${c.id}">⬇ Descargar todos (${recs.length})</button>`:''}</div><div class="recs">${recHtml}</div>${pagoParaRecibo(c)?`<button class="btn vp" data-act="agrRec" data-c="${c.id}">📎 Agregar comprobante</button><p class="hint">Se agrega uno más: no quita ni reemplaza los que ya están. Queda pegado al pago más reciente que aún no tenga comprobante (si todos tienen, al más reciente). Para otro pago, usa los botones de ese pago en el Historial.</p>`:`<p class="hint">Registra el pago para adjuntar su comprobante.</p>`}
   <p class="sec">Historial${c.serie&&hermanas(c).length?' de esta cuota':''}</p><div class="card hist">${hist}</div>${histOtras}
   ${puedeQuitarCuota(c)?`<button class="btn o sm" data-act="quitarCuota" data-id="${c.id}" style="align-self:center;margin-top:8px">Quitar solo esta cuota (${esc(etqCuota(c))})</button>`:''}
   <button class="btn d sm" data-act="borrarCuenta" data-id="${c.id}" style="align-self:center;margin-top:8px">Eliminar esta cuenta</button></main>`};
@@ -461,7 +463,7 @@ function quitarCuotaYa(c){c.borrado=true;c.limpiada=true;c.quitadaSola=true;guar
 function vencidasSerie(c,x){if(x.completo||x.k!=='vencida')return'';const v=vencInfo(c);if(!v)return'';
   return`<div class="msg w"><span>⚠️ Lleva <b>${v.lleva} vencida</b>, desde el ${fDiaA(v.desde)}.${v.n>1?` Debes <b>${v.n} cuotas</b>: en total <b>${fmt(v.total)}</b>${c.compartida&&v.mia&&v.mia<v.total?' (tu parte: '+fmt(v.mia)+')':''}.`:''}</span>${v.n>1?'<span>Cada una se paga aparte; pasa de una a otra con la tira de cuotas.</span>':''}</div>`}
 POST.detalle=()=>{miniaturas();deslizables();if(enRefresco)return;const on=document.querySelector('.cuo.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'})};
-POST.inicio=()=>{deslizables();if(!CFG.guiaVista&&!enRefresco)setTimeout(()=>guia({auto:true}),900)};
+POST.inicio=()=>{deslizables();asomarDesliz();if(!CFG.guiaVista&&!enRefresco)setTimeout(()=>guia({auto:true}),900)};
 /* =================== GUÍA DE USO (interactiva) ===================
    Un recorrido con "reflector": oscurece la pantalla, ilumina una parte y explica para qué sirve.
    Sale sola la primera vez y se repite desde Menú › Guía de uso. */
@@ -472,15 +474,15 @@ const PASOS_GUIA=[
  ['.stats','Tu mes de un vistazo','Cuántas cuentas están vencidas, cuáles vencen pronto y cuáles ya pagaste. <b>Toca un cuadro</b> para ver solo esas.','<ul><li><b>Al día</b>: falta más de 5 días para la fecha límite.</li><li><b>Al día, vence pronto</b>: faltan 5 días o menos.</li><li><b>Vencida</b>: ya pasó la fecha. Si debes varias cuotas, sale el total vencido en grande y cuántos meses lleva.</li></ul>Toca otra vez el cuadro para quitar el filtro.'],
  ['main .segc','Mes o quincena','Mira todo el mes o agrupa las cuentas por quincena.','Cada cuenta guarda su quincena (1.ª o 2.ª) aunque suba arriba por estar vencida. Los días de cada quincena se cambian en <b>Menú › Quincenas</b>.'],
  ['main .pills','Compartidas o solo tuyas','Filtra la lista. Las cuentas <b>"Solo mía"</b> son privadas: los demás no las ven.','En los totales del hogar, las "Solo mía" de la otra persona entran como <b>un solo número</b>, sin nombres ni detalle.'],
- ['main .bill','Cada cuenta','Tócala para ver el detalle y <b>registrar un pago</b>. Desliza ← para eliminarla: antes te pide confirmar.','Si eliminas una cuenta que ya tenía pagos, queda guardada en <b>Menú › Archivo</b> con sus comprobantes, por si hay un reclamo. Además tienes unos segundos para <b>Deshacer</b>.'],
+ ['main .bill','Cada cuenta','Tócala para ver el detalle y <b>registrar un pago</b>. El borde rojo de la derecha recuerda que puedes <b>deslizarla ←</b> para eliminarla; antes te pide confirmar.','<ul><li>Al deslizar aparece el rojo con 🗑 <b>Eliminar</b>; pasada la mitad dice <b>Suelta para eliminar</b>.</li><li>Después de eliminar tienes <b>15 segundos</b> para tocar <b>Deshacer</b>, con la cuenta regresiva en el botón.</li><li>Si la cuenta ya tenía pagos, queda guardada en <b>Menú › Archivo</b> con sus comprobantes, por si hay un reclamo.</li></ul>'],
  [null,'📄 El detalle de una cuenta','Ahí ves cuánto se ha pagado, quién pagó y cuánto falta. También <b>Registrar pago</b>, <b>Ir a pagar</b> y <b>Editar</b>.','<ul><li><b>Ir a pagar</b> abre la página de pago de la empresa. Si la pones en una cuenta, se copia a las demás de la misma empresa.</li><li>La <b>nota</b> sale en un recuadro con <b>Copiar</b>, para pegarla en otra página (por ejemplo un número de contrato).</li><li><b>¿Debes facturas anteriores?</b> crea las cuotas que se te pasaron, cada una vencida y aparte.</li><li><b>Quitar solo esta cuota</b> borra una cuota sin tocar las demás.</li></ul>'],
  ['.fab','Agregar una cuenta','Con <b>+</b> creas una cuenta nueva. Con la IA la llenas con la foto o el PDF de la factura.','<ul><li>Eliges <b>Compartida</b> o <b>Solo mía</b>, si es mensual o quincenal y si se repite cada mes o cada quincena.</li><li><b>¿Desde cuándo la debes?</b> sirve si ya viene vencida (con <b>Otra fecha</b> para el día exacto).</li><li>La factura que leyó la IA queda guardada en la cuenta, en <b>Factura de la empresa</b>.</li><li>Siempre revisas lo que llenó la IA antes de guardar.</li></ul>'],
  [null,'🤝 Cuentas compartidas','Se reparten <b>mitad y mitad</b>. Al registrar el pago eliges <b>¿Quién pagó?</b> y <b>¿Cómo pagaste?</b>','<ul><li><b>Pago completo a medias</b>: pagaste todo y el otro queda debiéndote su mitad. Cuando te la devuelva, se registra la devolución.</li><li><b>Pago completo</b>: lo asumes todo y nadie queda debiendo.</li><li>Quien paga puede cambiar de un mes a otro: se decide en cada pago.</li></ul>'],
  ['.top a[href^="#persona"]','Lo que pagó cada uno','Toca un círculo: salen <b>todas las cuentas del mes</b> por quincena, con total, pagado y lo que falta.','<ul><li>Las cuentas mensuales se suman en la 1.ª quincena.</li><li>Abajo ves lo que esa persona pagó de su bolsillo, lo que pagó de meses anteriores y las deudas anotadas con "Pago completo a medias".</li></ul>'],
  ['.sync-ind','La nube','✓ es que todo está guardado. Si sale un número, son cambios esperando para subir.','Sin internet puedes seguir usando la app: los cambios se guardan en el celular y se suben solos cuando vuelve la conexión. En <b>Menú › Nube</b> está <b>Sincronizar ahora</b>.'],
- ['nav.tabs','Las pestañas','Calendario con las fechas, <b>Resumen</b> del mes y Avisos de lo que hacen los demás.','<ul><li><b>Resumen</b>: lo pagado y lo que falta del mes, <b>Por categoría</b> (cada cuenta dice si está pagada, vence pronto o vencida) y <b>Descargar Excel</b> con barras y colores por estado.</li><li>Los avisos también te llegan con la app cerrada. Si no te llegan, revisa <b>Menú › Notificaciones</b>.</li></ul>'],
+ ['nav.tabs','Las pestañas','Calendario con las fechas, <b>Resumen</b> del mes y Avisos de lo que hacen los demás.','<ul><li><b>Resumen</b>: lo pagado y lo que falta del mes, <b>Por categoría</b> (cada cuenta dice si está pagada, vence pronto o vencida) y <b>Descargar Excel</b>: trae una hoja <b>Resumen</b> con tarjetas por quincena, estado y categoría (total, pagado, falta y una barra de avance), y las hojas Cuentas y Pagos con el estado en color. Se ve igual en Excel y en Google Sheets.</li><li>Los avisos también te llegan con la app cerrada. Si no te llegan, revisa <b>Menú › Notificaciones</b>.</li></ul>'],
  ['.lado-tab','Todo a la mano','Esta pestaña del borde abre todas las secciones: Registrar pago, <b>Subir comprobante</b> y Menú.'],
- [null,'📎 Comprobantes','Van en cuentas ya pagadas. Desde la app del banco usa <b>Compartir → Cuentas Claras</b>, o <b>Agregar comprobante</b> en el detalle.','<ul><li><b>Agregar comprobante</b> suma otro; no reemplaza el que ya está.</li><li><b>Vista previa</b> lo abre completo, en una ventana encima.</li><li>Todos se guardan en Drive con su calidad original y los descargas desde <b>Menú › Respaldo</b>.</li></ul>'],
+ [null,'📎 Comprobantes','Van en cuentas ya pagadas. Desde la app del banco usa <b>Compartir → Cuentas Claras</b>, o <b>Agregar comprobante</b> en el detalle.','<ul><li><b>Agregar comprobante</b> suma otro; no reemplaza el que ya está.</li><li><b>Vista previa</b> lo abre completo, en una ventana encima, solo con la marca de fondo (sin la franja de abajo). Tócalo para verlo en tamaño real.</li><li>Todos se guardan en Drive con su calidad original y los descargas desde <b>Menú › Respaldo</b>.</li></ul>'],
  [null,'📥 Excel','En <b>Menú › Excel</b> importas cuentas o pagos desde tu propio Excel, y exportas el mes.','Al importar eliges si cada cuenta es compartida o "Solo mía". La app empareja cada fila con su cuenta (la IA ayuda con las que no se llaman igual) y te deja revisar antes de guardar.'],
  [null,'📲 Invitar a alguien','En <b>Menú › Personas</b> toca <b>Invitar a alguien más</b> y luego <b>Compartir invitación</b>: se manda un enlace y la imagen del QR.','Quien recibe la invitación toca el enlace, o en la app elige <b>Me invitaron: tengo un código</b> y escanea el QR o escribe el código. El hogar acepta a todas las personas que quieran.'],
  [null,'👤 Tu cuenta','En <b>Menú › Personas</b>, toca tu nombre: ahí están <b>Cerrar sesión</b>, <b>Salir de este hogar</b> y <b>Eliminar mi cuenta</b>.','<ul><li><b>Cerrar sesión</b> sube primero lo que tengas pendiente. Si no hay internet, te avisa antes de perder algo.</li><li><b>Salir de este hogar</b>: te vas con tus cuentas "Solo mía"; los demás conservan las compartidas con todo el historial.</li><li><b>Eliminar mi cuenta</b> pide tu contraseña.</li></ul>'],
@@ -538,12 +540,18 @@ ACT.terminarSerie=async a=>{const c=porId('cuentas',a.dataset.id);if(!c)return;
   serie.forEach(o=>{if(o.limite>c.limite&&!calc(o).pagos.length){o.borrado=true;quitadas.push(o)}o.fin=true;guardar('cuentas',o,{silencio:true})});programarSync();render();
   toast('Listo: '+c.nombre+' ya no se repite',6000,{texto:'Deshacer',fn:()=>{serie.forEach(o=>{o.fin=false;if(quitadas.includes(o))o.borrado=false;guardar('cuentas',o,{silencio:true})});programarSync();render();toast('Se repite otra vez')}})};
 let swipeHecho=false,swipeAbierto=false;
+/* pista de que las cuentas se deslizan: la primera se asoma un poco a la izquierda y deja ver el rojo de Eliminar.
+   Una vez por cada vez que se abre la app, las primeras 6 veces (luego queda solo el borde rojo de cada tarjeta) */
+let asomoHecho=false;
+function asomarDesliz(){if(asomoHecho||enRefresco)return;const b=document.querySelector('main .recw .bill[data-swipe]');if(!b)return;asomoHecho=true;
+  if((CFG.asomos||0)>=6||matchMedia('(prefers-reduced-motion: reduce)').matches)return;CFG.asomos=(CFG.asomos||0)+1;saveCfg();
+  setTimeout(()=>{if(!b.isConnected||swipeAbierto)return;b.classList.add('asomo');setTimeout(()=>b.classList.remove('asomo'),1700)},700)}
 /* deslizar ← : pasado el 40 % del ancho (o un deslizón rápido) se elimina solo, sin tocar botón; el Deshacer queda como red */
 function deslizables(){document.querySelectorAll('[data-swipe]').forEach(el=>{if(el.__desliza)return;el.__desliza=true;let x0=null,dx=0,t0=0;
   const fondo=()=>el.closest('.recw').querySelector('.recdel');
   el.addEventListener('pointerdown',e=>{x0=e.clientX;dx=0;t0=e.timeStamp;el.style.transition='none';try{el.setPointerCapture(e.pointerId)}catch(_){}});
   el.addEventListener('pointermove',e=>{if(x0===null)return;dx=Math.min(0,e.clientX-x0);if(Math.abs(e.clientX-x0)>8){swipeHecho=true;swipeAbierto=true}
-    el.style.transform=`translateX(${dx}px)`;const f=fondo();if(f)f.classList.toggle('listo',-dx>el.offsetWidth*.4)});
+    el.style.transform=`translateX(${dx}px)`;const f=fondo();if(f){const ya=-dx>el.offsetWidth*.4;f.classList.toggle('listo',ya);if(el.classList.contains('bill'))f.textContent=ya?'Suelta para eliminar':'Eliminar'}});
   const fin=e=>{if(x0===null)return;x0=null;const W=el.offsetWidth,rapido=e&&e.timeStamp-t0<260&&-dx>70;el.style.transition='transform .2s';
     if(-dx>W*.4||rapido){el.style.transform='translateX(-110%)';const w=el.closest('.recw');if(w){w.style.transition='height .2s .15s,opacity .2s .15s';w.style.height=w.offsetHeight+'px';requestAnimationFrame(()=>{w.style.height='0';w.style.opacity='0'})}
       setTimeout(()=>{swipeAbierto=false;ACT[el.dataset.swdel||'borrarRecibo']({dataset:{id:el.dataset.swipe}})},330)}
@@ -1203,7 +1211,9 @@ POST.recibo=async id=>{const r=porId('recibos',id);if(!r)return;zoom=1;
         if(doc.numPages>n)cont.insertAdjacentHTML('beforeend',`<p class="small" style="color:#ccc;text-align:center">Se muestran ${n} de ${doc.numPages} páginas. Descárgalo para verlo completo.</p>`);$('#zoomBar').hidden=false;$('#vpBtn').hidden=false}
       catch(e){vw.innerHTML=`<iframe src="${u}" title="Comprobante PDF"></iframe>`}
       vw.insertAdjacentHTML('afterend','<button class="btn o sm" data-act="recAbrir" data-id="'+r.id+'">Abrir PDF en pantalla completa</button>')}
-    else{let uu=u;try{uu=URL.createObjectURL(await conMarca(b,r))}catch(e){}vw.innerHTML=`<img id="vImg" src="${uu}" alt="Comprobante de ${esc(nombreDe(r.pid))}">`;$('#zoomBar').hidden=false;$('#vpBtn').hidden=false;const img=$('#vImg');img.onload=()=>{img.style.width=vw.clientWidth+'px'}}}
+    else{let uu=u;VP_ORIG={id:r.id,blob:b,limpia:null};try{uu=URL.createObjectURL(await conMarca(b,r))}catch(e){}
+      /* la de Vista previa (sin la franja de abajo) se prepara de una vez, para que nunca se vea la franja ahí */
+      vpLimpia(r).catch(()=>{});vw.innerHTML=`<img id="vImg" src="${uu}" alt="Comprobante de ${esc(nombreDe(r.pid))}">`;$('#zoomBar').hidden=false;$('#vpBtn').hidden=false;const img=$('#vImg');img.onload=()=>{img.style.width=vw.clientWidth+'px'}}}
   catch(e){const vw=$('#vw');if(vw)vw.innerHTML=`<div class="empty" style="margin:auto;color:#ccc;padding:0 16px">${esc(porQueSinArchivo(r,e))}</div>`}};
 /* por qué no se ve un comprobante, en palabras claras: no se ha subido desde el otro celular, no quedó guardado allá, pesa mucho o falló la descarga */
 function porQueSinArchivo(r,e){const mio=r.pid===yo().id,de=mio?'':nombreDe(r.pid);
@@ -1227,6 +1237,11 @@ async function conMarca(blob,r,op){op=op||{};if(!/^image\//.test(blob.type||r.mi
   const bh=u*3.6;x.fillStyle='rgba(23,96,74,.86)';x.fillRect(0,H-bh,W,bh);x.fillStyle='#E7B53C';x.fillRect(0,H-bh,W,Math.max(2,u/5));
   x.fillStyle='#fff';x.textAlign='left';x.font=`700 ${u*1.15}px Inter,system-ui,sans-serif`;x.fillText(m.t1,u,H-bh+u*1.55,W-u*2);x.font=`500 ${u*.95}px Inter,system-ui,sans-serif`;x.fillStyle='#e6f2ec';x.fillText(m.t2,u,H-bh+u*2.95,W-u*2);
   const tipo=/png/.test(blob.type)?'image/png':'image/jpeg';return await new Promise(ok=>cv.toBlob(b=>ok(b||blob),tipo,.95))}
+/* copia para Vista previa: solo la marca de fondo, sin la franja de abajo (se guarda para no rehacerla) */
+let VP_ORIG=null;
+async function vpLimpia(r){if(VP_ORIG&&VP_ORIG.id===r.id&&VP_ORIG.limpia)return VP_ORIG.limpia;
+  const b=VP_ORIG&&VP_ORIG.id===r.id&&VP_ORIG.blob||await archivoDe(r);if(!b)throw new Error('sin-archivo');
+  let x;try{x=await conMarca(b,r,{franja:false})}catch(e){x=b}const u=URL.createObjectURL(x);VP_ORIG={id:r.id,blob:b,limpia:u};return u}
 function nombreConMarca(r){return r.nombre.replace(/(\.[a-z0-9]{2,4})?$/i,m=>' (Cuentas Claras)'+(/png/.test(r.mime)?'.png':'.jpg'))}
 /* vista previa: ventana encima del visor con el comprobante completo (cabe en la pantalla); tocarlo lo pasa a tamaño real y vuelve */
 ACT.vistaPrevia=()=>{const img=$('#vImg'),pdf=$('#vPdf');if(!img&&!pdf)return;cerrarVP();
@@ -1234,8 +1249,12 @@ ACT.vistaPrevia=()=>{const img=$('#vImg'),pdf=$('#vPdf');if(!img&&!pdf)return;ce
   ov.innerHTML='<div class="vpbar"><span class="small" id="vpTip">Toca el comprobante para verlo en tamaño real · pellizca para zoom</span><button class="btn p sm cerrar" data-act="cerrarVP">✕ Cerrar</button></div><div class="vpin" id="vpIn"></div>';
   const inn=ov.querySelector('#vpIn');
   if(img){const im=document.createElement('img');im.src=img.src;im.alt=img.alt;im.id='vpImg';inn.appendChild(im);
-    /* como al descargar: sin la franja de abajo, solo la marca de fondo que se repite */
-    const r=porId('recibos',rutaActual().arg);if(r)archivoDe(r).then(b=>b&&conMarca(b,r,{franja:false})).then(b=>{if(b&&document.contains(im))im.src=URL.createObjectURL(b)}).catch(()=>{});im.onclick=()=>{const real=inn.classList.toggle('real');$('#vpTip').textContent=real?'Tamaño real: desliza para recorrerlo · toca para verlo completo':'Toca el comprobante para verlo en tamaño real · pellizca para zoom'}}
+    /* como al descargar: sin la franja de abajo, solo la marca de fondo que se repite. Nunca se muestra la del visor (con franja):
+       si la limpia aún no está lista, se espera con "Preparando…" */
+    const r=porId('recibos',rutaActual().arg);const lista=r&&VP_ORIG&&VP_ORIG.id===r.id&&VP_ORIG.limpia;
+    if(lista)im.src=lista;else{im.removeAttribute('src');im.style.visibility='hidden';const msg=document.createElement('p');msg.className='hint vpcarga';msg.textContent='Preparando la vista previa…';inn.appendChild(msg);
+      (r?vpLimpia(r):Promise.reject()).then(u=>{if(document.contains(im)){im.src=u;im.style.visibility='';msg.remove()}}).catch(()=>{if(document.contains(im)){msg.textContent='No se pudo preparar la vista previa. Cierra y vuelve a intentarlo.'}})}
+    im.onclick=()=>{const real=inn.classList.toggle('real');$('#vpTip').textContent=real?'Tamaño real: desliza para recorrerlo · toca para verlo completo':'Toca el comprobante para verlo en tamaño real · pellizca para zoom'}}
   else{inn.classList.add('pdf');pdf.querySelectorAll('canvas').forEach(c=>{const n=document.createElement('canvas');n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(c,0,0);inn.appendChild(n)})}
   document.body.appendChild(ov);document.body.classList.add('sinScroll');ov.querySelector('[data-act="cerrarVP"]').focus()};
 function cerrarVP(){const o=$('#vprev');if(o){o.remove();document.body.classList.remove('sinScroll')}}
@@ -1344,7 +1363,7 @@ ACT.buscarAct=async b=>{if(b.disabled)return;const txt=b.textContent;b.disabled=
   if(m)toast(m,r.estado==='publicando'?9000:4500)};
 /* "Acerca de" muestra las novedades de las 2 últimas versiones (la más nueva primero) */
 const NOVEDADES=[
- ['2.10.0',['🏷️ En <b>Resumen › Por categoría</b>, cada cuenta dice si está <b>pagada</b>, <b>vence pronto</b> o <b>vencida</b>, en vez de "pagado $ 0".','📝 La <b>nota</b> de una cuenta sale en un recuadro con <b>Copiar</b>.','📊 El <b>Excel</b> del mes sale con barras en los montos, íconos y colores por estado, y fila de totales.','🗑️ Deslizar para eliminar ahora <b>pide confirmar</b>.','🧭 <b>Guía de uso</b> al día con todo lo nuevo.','👥 <b>Lo que pagó cada uno</b>: todas las cuentas del mes por quincena, con total, pagado y lo que falta.','🔄 <b>Buscar actualización</b> en Menú › Acerca de: revisa ya si hay versión nueva, sin esperar.',
+ ['2.10.0',['🏷️ En <b>Resumen › Por categoría</b>, cada cuenta dice si está <b>pagada</b>, <b>vence pronto</b> o <b>vencida</b>, en vez de "pagado $ 0".','📝 La <b>nota</b> de una cuenta sale en un recuadro con <b>Copiar</b>.','📊 El <b>Excel</b> del mes trae una hoja <b>Resumen</b> con tarjetas por quincena, estado y categoría, barras de avance y el estado en color, y se ve igual en Excel y en Google Sheets.','🗑️ Deslizar para eliminar <b>pide confirmar</b>, cada cuenta tiene un borde rojo que lo recuerda y el <b>Deshacer</b> dura 15 segundos.','🔍 <b>Vista previa</b> del comprobante sin la franja de abajo, y botones de comprobante más sutiles.','🧭 <b>Guía de uso</b> al día con todo lo nuevo.','👥 <b>Lo que pagó cada uno</b>: todas las cuentas del mes por quincena, con total, pagado y lo que falta.','🔄 <b>Buscar actualización</b> en Menú › Acerca de: revisa ya si hay versión nueva, sin esperar.',
   '📥 <b>Importar pagos desde Excel</b> (Menú › Excel): trae lo que ya pagaste desde tu propio Excel: una columna por mes o quincena, un pago por fila (como un extracto) o una hoja por mes. Eliges los meses, cada fila se empareja con su cuenta (la IA ayuda con las que no se llaman igual), marcas los abonos, eliges si cada pago es compartido o solo de quien pagó, y revisas antes de guardar.',
   '📊 <b>Importar cuentas</b> entiende hojas con títulos arriba, encabezado en varias filas, columna <b>Quincena</b> (1ra/2da), <b>Día de pago</b>, fila <b>Total</b> y varias hojas (eliges cuál).']],
  ['2.9.0',['🗄️ <b>Archivo</b>: en las cuentas compartidas dice <b>quién la eliminó</b>. <b>Quitar de mi Archivo</b> la quita solo del tuyo; los demás la siguen viendo, con una nota de quién la quitó.',
@@ -1606,21 +1625,48 @@ function cerrarSesion(forzado){if(!SES)return;const local=SES.local;SES=null;sto
 const COLS_XLS=['Nombre','Categoría','Valor','Fecha de corte','Pagar hasta','Compartida (sí/no)','Parte de cada uno','Página de pago','Mensual o quincenal','Quincena (1 o 2)','Se repite (no, cada mes o cada quincena)','Nota'];
 function parteTexto(c){if(!c.compartida)return'';const d=c.division||{tipo:'mitad'};if(d.tipo==='porc')return d.por?entreDe(c).map(id=>d.por[id]||0).join('/'):d.a+'/'+(100-d.a);if(d.tipo==='mitad'&&entreDe(c).length>2)return'partes iguales';if(d.tipo==='fijo')return String(d.a);if(d.tipo==='una')return'solo '+nombreDe(d.quien);return'50/50'}
 function filaCuenta(c){return[c.nombre,c.categoria||'',{money:true,v:c.valor},c.corte?{date:c.corte}:'',c.limite?{date:c.limite}:'',c.compartida?'sí':'no',parteTexto(c),c.link||'',c.periodo==='quincenal'?'Quincenal':'Mensual',c.periodo==='quincenal'?(c.quincena||1):'',{mes:'cada mes',quincena:'cada quincena'}[repiteDe(c)]||'no',c.nota||'']}
+/* Excel del mes con estilo fijo (rellenos, letras y bordes), para que se vea igual en Excel y en Google Sheets:
+   hoja Resumen con tarjetas por quincena, estado y categoría; Cuentas y Pagos con encabezado oscuro, filas alternas y estado en color */
+const XL_EST={pagado:{t:'🟢 Pagado',fill:'FFD9EAD3',color:'FF1E6B30'},pendiente:{t:'🔵 Al día',fill:'FFDDE7F5',color:'FF27466E'},acerca:{t:'🟡 Al día, vence pronto',fill:'FFFCE8B2',color:'FF7A5200'},vencida:{t:'🔴 Vencida',fill:'FFF4C7C3',color:'FF9B1C1C'}};
+function xlBarra(p,vencida){p=Math.max(0,Math.min(1,p||0));const n=Math.round(p*10);
+  return{v:'█'.repeat(n)+'░'.repeat(10-n)+'  '+Math.round(p*100)+' %',st:{b:1,color:p>=.999?'FF2E7D32':p>0?'FFD39E00':vencida?'FFC62828':'FF9AA7BD'}}}
+function xlZebra(fila,par){const f=par?'FFF5F7FA':null;return fila.map(c=>{if(c===''||c===null||c===undefined)return f?{v:'',st:{fill:f}}:'';
+  if(typeof c!=='object')return f?{v:c,st:{fill:f}}:c;const st=Object.assign({},f?{fill:f}:{},c.st||{});return Object.assign({},c,{st})})}
 function exportarExcel(mes){const ps=personas();
   const cs=visibles().filter(c=>!mes||ym(c.limite)===mes).sort((a,b)=>String(a.limite).localeCompare(b.limite));
-  /* columna de ícono: 2 = ✔ pagada · 1 = ! falta pagar (al día) · 0 = ✖ vencida; el estado va en color */
-  const ICO={pagado:2,pendiente:1,acerca:1,vencida:0};
-  const hojaC=[COLS_XLS.concat(['✓','Estado',...ps.map(p=>'Aportó '+p.nombre)])].concat(cs.map(c=>{const x=calc(c);return filaCuenta(c).concat([{icon:ICO[x.k]},ESTADO[x.k],...ps.map(p=>({money:true,v:x.ap[p.id]||0}))])}));
-  const nC=cs.length+1,L=Excel.colName,iE=COLS_XLS.length,iA=iE+2;
-  if(cs.length)hojaC.push([{total:true,v:'Total'},{total:true,v:''},{f:`SUBTOTAL(9,C2:C${nC})`,money:true},...Array(iE-3).fill({total:true,v:''}),{total:true,v:''},{total:true,v:''},...ps.map((p,i)=>({f:`SUBTOTAL(9,${L(iA+i)}2:${L(iA+i)}${nC})`,money:true}))]);
-  const cfC=cs.length?[{type:'dataBar',ref:`C2:C${nC}`,color:'FF63BE7B'},...ps.map((p,i)=>({type:'dataBar',ref:`${L(iA+i)}2:${L(iA+i)}${nC}`,color:'FF5A8AC6'})),
-    {type:'iconSet',ref:`${L(iE)}2:${L(iE)}${nC}`,set:'3Symbols',valores:[1,2]},
-    ...[['Pagado',0],['Al día',1],['Al día, vence pronto',2],['Vencida',3]].map(([t,d])=>({type:'igual',ref:`${L(iE+1)}2:${L(iE+1)}${nC}`,texto:t,dxf:d}))]:[];
+  const xs=new Map(cs.map(c=>[c.id,calc(c)]));const pag=c=>pagadoCuota(c);
+  /* ---- Cuentas ---- */
+  const hojaC=[COLS_XLS.concat(['Estado','Pagado','Avance',...ps.map(p=>'Aportó '+p.nombre)])].concat(cs.map((c,i)=>{const x=xs.get(c.id),e=XL_EST[x.k];
+    return xlZebra(filaCuenta(c).concat([{v:e.t,st:{b:1,fill:e.fill,color:e.color}},{money:true,v:pag(c)},xlBarra((+c.valor||0)?pag(c)/c.valor:1,x.k==='vencida'),...ps.map(p=>({money:true,v:x.ap[p.id]||0}))]),i%2)}));
+  const nC=cs.length+1,L=Excel.colName,iE=COLS_XLS.length,iA=iE+3;
+  if(cs.length){const tP=r2(cs.reduce((t,c)=>t+pag(c),0)),tV=r2(cs.reduce((t,c)=>t+(+c.valor||0),0));
+    hojaC.push([{total:true,v:'Total'},{total:true,v:''},{f:`SUBTOTAL(9,C2:C${nC})`,money:true,total:true},...Array(iE-3).fill({total:true,v:''}),{total:true,v:cs.length+' cuotas'},{f:`SUBTOTAL(9,${L(iE+1)}2:${L(iE+1)}${nC})`,money:true,total:true},Object.assign(xlBarra(tV?tP/tV:1),{total:true}),...ps.map((p,i)=>({f:`SUBTOTAL(9,${L(iA+i)}2:${L(iA+i)}${nC})`,money:true,total:true}))])}
+  /* ---- Pagos ---- */
   const pagos=vivos('pagos').filter(p=>cs.some(c=>c.id===p.cuentaId)).sort((a,b)=>a.fecha.localeCompare(b.fecha));
-  const TIPO={aporte:'Aporte parcial',medias:'Pago completo a medias',completo:'Pago completo',individual:'Pago (solo de una persona)',devolucion:'Devolución'};
-  const hojaP=[['Fecha de pago','Cuenta','Quién pagó','Tipo','Valor','Fecha de corte','Pagar hasta','Debe (de este pago)','Recibos']].concat(pagos.map(p=>{const c=porId('cuentas',p.cuentaId);return[{date:p.fecha},c.nombre,nombreDe(p.pid),TIPO[p.tipo]||p.tipo,{money:true,v:p.valor},c.corte?{date:c.corte}:'',c.limite?{date:c.limite}:'',p.deuda&&p.deuda.valor?nombreDe(p.deuda.de)+' le debe '+fmt(p.deuda.valor)+' a '+nombreDe(p.deuda.para):'',vivos('recibos').filter(r=>r.pagoId===p.id).length]}));
-  const nP=pagos.length+1;if(pagos.length)hojaP.push([{total:true,v:'Total'},{total:true,v:''},{total:true,v:''},{total:true,v:''},{f:`SUBTOTAL(9,E2:E${nP})`,money:true}]);
-  const b=Excel.writeXlsx([{name:'Cuentas',rows:hojaC,autoFilter:nC,cf:cfC,widths:[24,12,16,14,14,11,16,30,12,10,12,24,5,20,...ps.map(()=>17)]},{name:'Pagos',rows:hojaP,autoFilter:nP,cf:pagos.length?[{type:'dataBar',ref:`E2:E${nP}`,color:'FF63BE7B'}]:[],widths:[14,24,16,24,16,14,14,32,9]}]);
+  const TIPO={aporte:'Aporte parcial',medias:'Pago completo a medias',completo:'Pago completo',individual:'Pago completo',devolucion:'Devolución'};
+  const hojaP=[['Fecha de pago','Cuenta','Quién pagó','Tipo','Valor','Fecha de corte','Pagar hasta','Debe (de este pago)','Recibos']].concat(pagos.map((p,i)=>{const c=porId('cuentas',p.cuentaId);
+    const debe=p.deuda&&p.deuda.valor?nombreDe(p.deuda.de)+' le debe '+fmt(p.deuda.valor)+' a '+nombreDe(p.deuda.para):'';
+    return xlZebra([{date:p.fecha},{v:c.nombre,st:{b:1}},nombreDe(p.pid),TIPO[p.tipo]||p.tipo,{money:true,v:p.valor},c.corte?{date:c.corte}:'',c.limite?{date:c.limite}:'',debe?{v:debe,st:{color:'FF9B1C1C',b:1}}:'',{v:vivos('recibos').filter(r=>r.pagoId===p.id).length,st:{h:'center'}}],i%2)}));
+  const nP=pagos.length+1;if(pagos.length)hojaP.push([{total:true,v:'Total'},{total:true,v:pagos.length+' pagos'},{total:true,v:''},{total:true,v:''},{f:`SUBTOTAL(9,E2:E${nP})`,money:true,total:true},{total:true,v:''},{total:true,v:''},{total:true,v:''},{total:true,v:''}]);
+  /* ---- Resumen (tarjetas) ---- */
+  const R=[],M=[],H={};const T='FF1B2A4A',V='FF17604A',G='FF5B6780';
+  const cab=(t,fill)=>t.map(x=>({v:x,st:{b:1,color:'FFFFFFFF',fill,h:'center',wrap:1}}));
+  const fila=(nom,arr,i,st)=>{const t=r2(arr.reduce((a,c)=>a+(+c.valor||0),0)),p=r2(arr.reduce((a,c)=>a+pag(c),0));
+    return xlZebra([Object.assign({v:nom},st?{st}:{}),{v:arr.length,st:{h:'center'}},{money:true,v:t},{money:true,v:p},{money:true,v:r2(t-p),st:{b:1,color:t-p>0.5?'FF9B1C1C':'FF1E6B30'}},xlBarra(t?p/t:1,arr.some(c=>xs.get(c.id).k==='vencida'))],i%2)};
+  const tot=(arr)=>{const t=r2(arr.reduce((a,c)=>a+(+c.valor||0),0)),p=r2(arr.reduce((a,c)=>a+pag(c),0));return[{total:true,v:'Total'},{total:true,v:arr.length,st:{h:'center'}},{money:true,total:true,v:t},{money:true,total:true,v:p},{money:true,total:true,v:r2(t-p)},Object.assign(xlBarra(t?p/t:1),{total:true})]};
+  const titulo=(t)=>{R.push([{v:t,st:{b:1,sz:12,color:V,nob:1}}]);M.push(`A${R.length}:F${R.length}`);H[R.length-1]=24};
+  R.push([{v:'Cuentas Claras · '+(mes?cap(ymNombre(mes)):'Todo'),st:{b:1,sz:18,color:T,nob:1}}]);M.push('A1:F1');H[0]=34;
+  R.push([{v:'Exportado el '+fDiaA(hoyISO())+' · las cuentas que ves en la app',st:{i:1,color:G,nob:1}}]);M.push('A2:F2');R.push([]);
+  const qc=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};const hayMes=cs.some(c=>quincenaDe(c)==='mes');
+  titulo('Por quincena');R.push(cab(['Quincena','Cuotas','Total','Pagado','Falta','Avance'],T));H[R.length-1]=26;
+  [['q1',`1.ª quincena (${qc.q1d}–${qc.q1h}${hayMes?', con las mensuales':''})`],['q2',`2.ª quincena (${qc.q2d}–fin)`]].forEach(([k,n],i)=>R.push(fila(n,cs.filter(c=>qTot(c)===k),i,{b:1})));R.push(tot(cs));R.push([]);
+  titulo('Por estado');R.push(cab(['Estado','Cuotas','Total','Pagado','Falta','Avance'],V));H[R.length-1]=26;
+  ['vencida','acerca','pendiente','pagado'].forEach((k,i)=>{const arr=cs.filter(c=>xs.get(c.id).k===k);const e=XL_EST[k];const f=fila(e.t,arr,0);f[0]={v:e.t,st:{b:1,fill:e.fill,color:e.color}};R.push(f)});R.push([]);
+  titulo('Por categoría');R.push(cab(['Categoría','Cuotas','Total','Pagado','Falta','Avance'],V));H[R.length-1]=26;
+  [...new Set(cs.map(c=>c.categoria||'Otros'))].sort().forEach((k,i)=>R.push(fila(k,cs.filter(c=>(c.categoria||'Otros')===k),i,{b:1})));R.push(tot(cs));
+  const b=Excel.writeXlsx([{name:'Resumen',rows:R,header:false,merges:M,heights:H,freeze:false,sinCuadricula:true,widths:[36,9,16,16,16,25]},
+    {name:'Cuentas',rows:hojaC,autoFilter:nC,widths:[24,12,15,14,14,11,16,30,12,10,12,28,22,15,25,...ps.map(()=>17)]},
+    {name:'Pagos',rows:hojaP,autoFilter:nP,widths:[14,24,16,24,15,14,14,34,9]}]);
   descargar(b,`Cuentas Claras ${mes?ymNombre(mes):'todo'} ${hoyISO()}.xlsx`);toast('Excel descargado')}
 ACT.expTodo=()=>exportarExcel(null);
 function descargarFormato(){const b=Excel.writeXlsx([{name:'Cuentas',rows:[COLS_XLS],widths:[22,12,14,14,14,10,12,30,12,10,10,24]},

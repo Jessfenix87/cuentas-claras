@@ -210,6 +210,7 @@ html[data-theme=dark] .btn.vp{color:var(--okt);border-color:var(--okt)}
 .vpin{flex:1;overflow:auto;display:flex;touch-action:pan-x pan-y pinch-zoom;padding:0 6px calc(8px + env(safe-area-inset-bottom))}
 .vpin img{margin:auto;display:block;max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
 .vpin.real img{max-width:none;max-height:none;cursor:zoom-out}
+.vpcarga{position:absolute;left:0;right:0;top:45%;text-align:center;color:#e6f2ec!important}
 .vpin.pdf{flex-direction:column;gap:8px}.vpin.pdf canvas{width:100%;height:auto;background:#fff}
 body.sinScroll{overflow:hidden}
 #pdfFull{position:fixed;inset:0;z-index:200;background:#0B0F0D;display:flex;flex-direction:column}
@@ -234,6 +235,12 @@ body.sinScroll{overflow:hidden}
 .deslz i{font-style:normal;display:inline-block;animation:deslz 1.6s ease-in-out infinite}
 @keyframes deslz{0%,100%{transform:translateX(0)}50%{transform:translateX(-6px)}}
 @media (prefers-reduced-motion:reduce){.deslz i{animation:none}}
+/* Inicio: borde rojo a la derecha de cada cuenta (se puede deslizar), pista arriba y asomo de la primera */
+.recw:has(.bill) .bill{box-shadow:inset -5px 0 0 rgba(229,57,53,.75),var(--sh)}
+.swhint{margin:0 0 -2px;align-self:flex-start}
+.bill.asomo{animation:asomo 1.6s ease-in-out}
+@keyframes asomo{0%,100%{transform:translateX(0)}35%,60%{transform:translateX(-92px)}}
+@media (prefers-reduced-motion:reduce){.bill.asomo{animation:none}}
 .check{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .check input{width:20px;height:20px;margin-top:2px;accent-color:var(--brand)}
 .bkbar{background:var(--wb);color:var(--wt);border-radius:12px;padding:10px 12px;font-size:.82rem;display:flex;gap:10px;align-items:center}

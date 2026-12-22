@@ -117,32 +117,37 @@ function writeXlsx(sheets){
   add('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
   add('xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>`<sheet name="${xmlEsc(s.name.slice(0,31))}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>');
   add('xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+`<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
-  /* estilos: 0 normal · 1 encabezado (negrita, blanco sobre verde) · 2 dinero · 3 fecha · 4 total (negrita, fondo claro) · 5 dinero total · 6 ícono (centrado)
-     dxf (formato condicional): 0 verde (pagado) · 1 gris azulado (al día) · 2 amarillo (vence pronto) · 3 rojo (vencida) */
+  /* estilos armados según lo que pida cada celda (se ven igual en Excel y en Google Sheets: solo rellenos, letras y bordes fijos)
+     celda: string | number | {v,money|date|pct,st:{b,i,sz,color,fill,h,wrap}} | {f:'FÓRMULA',money} | {v:'',st} (vacía con estilo) */
+  const NUM={money:164,date:165,pct:166};const fonts=[],fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'],xfs=[],cacheX={},cacheF={},cacheR={};
+  const fontId=o=>{const k=[o.b,o.i,o.sz,o.color].join('|');if(cacheF[k]===undefined){cacheF[k]=fonts.length;fonts.push(`<font>${o.b?'<b/>':''}${o.i?'<i/>':''}<sz val="${o.sz||11}"/>${o.color?`<color rgb="${o.color}"/>`:''}<name val="Calibri"/></font>`)}return cacheF[k]};
+  const fillId=c=>{if(!c)return 0;if(cacheR[c]===undefined){cacheR[c]=fills.length;fills.push(`<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`)}return cacheR[c]};
+  const sid=o=>{o=o||{};const k=JSON.stringify(o);if(cacheX[k]===undefined){cacheX[k]=xfs.length;const al=o.h||o.wrap||o.v?`<alignment${o.h?` horizontal="${o.h}"`:''} vertical="${o.v||'center'}"${o.wrap?' wrapText="1"':''}/>`:'';
+    xfs.push(`<xf numFmtId="${NUM[o.num]||0}" fontId="${fontId(o)}" fillId="${fillId(o.fill)}" borderId="${o.nob?0:1}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${al?' applyAlignment="1">'+al+'</xf>':'/>'}`)}return cacheX[k]};
+  sid({nob:1});
   const B='<border><left style="thin"><color rgb="FFD3D9E2"/></left><right style="thin"><color rgb="FFD3D9E2"/></right><top style="thin"><color rgb="FFD3D9E2"/></top><bottom style="thin"><color rgb="FFD3D9E2"/></bottom><diagonal/></border>';
-  const dxf=(f,c)=>`<dxf><font><b/><color rgb="${c}"/></font><fill><patternFill patternType="solid"><bgColor rgb="${f}"/></patternFill></fill></dxf>`;
-  add('xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;$&quot; #,##0"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF17604A"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF1F5"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'+B+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="164" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf></cellXfs><dxfs count="4">'+dxf('FFDDF3E6','FF14622F')+dxf('FFE6EAF1','FF33415C')+dxf('FFFDE7C2','FF7A4A00')+dxf('FFFBDADA','FF9B1C1C')+'</dxfs></styleSheet>');
-  /* formato condicional por hoja: {type:'dataBar',ref,color} · {type:'iconSet',ref,set,valores?} (solo el ícono) · {type:'igual',ref,texto,dxf} */
-  const cfXml=list=>{let pr=1;return(list||[]).map(f=>{const first=f.ref.split(':')[0];
-    if(f.type==='dataBar')return`<conditionalFormatting sqref="${f.ref}"><cfRule type="dataBar" priority="${pr++}"><dataBar><cfvo type="num" val="0"/><cfvo type="max"/><color rgb="${f.color||'FF63BE7B'}"/></dataBar></cfRule></conditionalFormatting>`;
-    if(f.type==='iconSet'){const v=f.valores||[1,2];return`<conditionalFormatting sqref="${f.ref}"><cfRule type="iconSet" priority="${pr++}"><iconSet iconSet="${f.set||'3Symbols'}" showValue="0"><cfvo type="num" val="0"/><cfvo type="num" val="${v[0]}"/><cfvo type="num" val="${v[1]}"/></iconSet></cfRule></conditionalFormatting>`}
-    if(f.type==='igual')return`<conditionalFormatting sqref="${f.ref}"><cfRule type="cellIs" dxfId="${f.dxf}" priority="${pr++}" operator="equal"><formula>"${xmlEsc(f.texto)}"</formula></cfRule></conditionalFormatting>`;
-    return''}).join('')};
+  const HDR={b:1,color:'FFFFFFFF',fill:'FF1B2A4A',wrap:1,h:'center'};
   sheets.forEach((s,si)=>{
     const cols=(s.widths||[]).map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('');
-    const rows=s.rows.map((r,ri)=>`<row r="${ri+1}"${ri===0&&s.header!==false?' ht="30" customHeight="1"':''}>`+r.map((c,ci)=>{
+    const hRow=s.header!==false?0:-1,alto=s.heights||{};
+    const rows=s.rows.map((r,ri)=>{const ht=alto[ri]||(ri===hRow?30:0);return`<row r="${ri+1}"${ht?` ht="${ht}" customHeight="1"`:''}>`+r.map((c,ci)=>{
       const ref=colName(ci)+(ri+1);if(c===null||c===undefined||c==='')return'';
-      if(ri===0&&s.header!==false)return`<c r="${ref}" t="inlineStr" s="1"><is><t>${xmlEsc(c)}</t></is></c>`;
-      if(typeof c==='number')return`<c r="${ref}"><v>${c}</v></c>`;
-      if(c&&c.f!==undefined)return`<c r="${ref}" s="${c.money?5:4}"><f>${xmlEsc(c.f)}</f></c>`;
-      if(c&&c.total)return`<c r="${ref}" t="inlineStr" s="4"><is><t>${xmlEsc(c.v)}</t></is></c>`;
-      if(c&&c.icon!==undefined)return`<c r="${ref}" s="6"><v>${+c.icon||0}</v></c>`;
-      if(c&&c.money)return`<c r="${ref}" s="2"><v>${+c.v||0}</v></c>`;
-      if(c&&c.date)return`<c r="${ref}" s="3"><v>${isoToSerial(c.date)}</v></c>`;
-      return`<c r="${ref}" t="inlineStr" s="0"><is><t xml:space="preserve">${xmlEsc(c)}</t></is></c>`}).join('')+'</row>').join('');
+      if(ri===hRow&&typeof c!=='object')return`<c r="${ref}" t="inlineStr" s="${sid(Object.assign({},HDR,s.headerFill?{fill:s.headerFill}:{}))}"><is><t>${xmlEsc(c)}</t></is></c>`;
+      if(typeof c==='number')return`<c r="${ref}" s="${sid({})}"><v>${c}</v></c>`;
+      if(typeof c==='string')return`<c r="${ref}" t="inlineStr" s="${sid({})}"><is><t xml:space="preserve">${xmlEsc(c)}</t></is></c>`;
+      const st=Object.assign({},c.st||{});if(c.money)st.num='money';if(c.date)st.num='date';if(c.pct)st.num='pct';if(c.total){st.b=1;st.fill=st.fill||'FFE3E8F0'}
+      const S=sid(st);
+      if(c.f!==undefined)return`<c r="${ref}" s="${S}"><f>${xmlEsc(c.f)}</f></c>`;
+      if(c.date)return`<c r="${ref}" s="${S}"><v>${isoToSerial(c.date)}</v></c>`;
+      if(c.money||c.pct||typeof c.v==='number')return`<c r="${ref}" s="${S}"><v>${+c.v||0}</v></c>`;
+      if(c.v===''||c.v===undefined)return`<c r="${ref}" s="${S}"/>`;
+      return`<c r="${ref}" t="inlineStr" s="${S}"><is><t xml:space="preserve">${xmlEsc(c.v)}</t></is></c>`}).join('')+'</row>'}).join('');
     const af=s.autoFilter&&s.rows.length>1?`<autoFilter ref="A1:${colName(Math.max(...s.rows.map(r=>r.length))-1)}${s.autoFilter===true?s.rows.length:s.autoFilter}"/>`:'';
-    add(`xl/worksheets/sheet${si+1}.xml`,'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'+(cols?`<cols>${cols}</cols>`:'')+`<sheetData>${rows}</sheetData>${af}${cfXml(s.cf)}</worksheet>`);
+    const mg=(s.merges||[]).length?`<mergeCells count="${s.merges.length}">${s.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:'';
+    const frz=s.freeze===false?'':`<pane ySplit="${s.freeze||1}" topLeftCell="A${(s.freeze||1)+1}" activePane="bottomLeft" state="frozen"/>`;
+    add(`xl/worksheets/sheet${si+1}.xml`,'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"'+(s.sinCuadricula?' showGridLines="0"':'')+'>'+frz+'</sheetView></sheetViews>'+(cols?`<cols>${cols}</cols>`:'')+`<sheetData>${rows}</sheetData>${af}${mg}</worksheet>`);
   });
+  add('xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="&quot;$&quot; #,##0"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="0%"/></numFmts>'+`<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${B}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs></styleSheet>`);
   return new Blob([zip(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 window.Excel={readFile,readBookFile,readBook,readXlsx,readCsv,writeXlsx,zip,unzip,crc32,colName};

@@ -6,6 +6,15 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 43 · 22/12/2026
+- **Excel que se ve igual en Excel y en Google Sheets**: hoja **Resumen** nueva con tarjetas por quincena, por estado y por categoría (cuotas, total, pagado, falta y barra de avance); en Cuentas y Pagos, encabezado azul oscuro, filas alternas, estado con color y punto (🟢 🔵 🟡 🔴), columna Avance con barra y fila de totales. Ya no usa barras ni íconos de formato condicional (Google Sheets no los muestra).
+- **Se nota que las cuentas se deslizan**: borde rojo a la derecha de cada cuenta en Inicio, aviso "‹ Desliza una cuenta a la izquierda para eliminarla" las primeras veces y la primera cuenta se asoma un poco mostrando el rojo de Eliminar. Al pasar la mitad dice "Suelta para eliminar".
+- **Deshacer dura 15 segundos** y el botón muestra la cuenta regresiva.
+- **Vista previa sin la franja de abajo** desde el primer momento (la marca de fondo se queda). Si aún no está lista, dice "Preparando la vista previa…".
+- **Agregar comprobante** con el mismo estilo sutil de Vista previa.
+- **Guía de uso** al día con lo anterior.
+- Corrección de datos pedida por Jei: el pago de Emcali internet del 21 dic pasa de $ 55.285 a $ 55.408, como dice el comprobante (la cuota no cambia).
+
 ## 2.10.0 arreglo 42 · 22/12/2026
 - **Resumen › Por categoría**: en vez de "pagado $ 0", cada cuenta tiene una etiqueta de color: ✓ Pagada, Abonado $ X, ⏳ Vence pronto, sin pagar, ⚠ Vencida, sin pagar o Sin pagar aún.
 - **Nota en un recuadro con botón Copiar**: el texto se copia con sus saltos de línea para pegarlo en otra página, y también se puede seleccionar a mano.
