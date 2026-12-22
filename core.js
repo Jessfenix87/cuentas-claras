@@ -1,8 +1,8 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=52,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=53,FECHA_VERSION='20/12/2026';
 /* número de arreglo que se muestra (Jei pidió que siga diciendo 43); ARREGLO sube solo para que los celulares detecten el cambio */
-const ARREGLO_TXT=51;
+const ARREGLO_TXT=52;
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Al día, vence pronto" (antes "Se acerca") = faltan 5 días o menos para la fecha límite */
@@ -259,7 +259,7 @@ function aplicarDesc(vn,d){vn=+vn||0;if(!d)return vn;const v=d.tipo==='pct'?r2(v
 function ahorroDesc(vn,d){return r2((+vn||0)-aplicarDesc(vn,d))}
 function pctDesc(x){return(Math.round(x*10)/10).toString().replace('.',',')+' %'}
 function descTexto(vn,d){const a=ahorroDesc(vn,d);return d.tipo==='pct'?`${pctDesc(+d.v)} = ${fmt(a)} menos`:`${fmt(a)} menos (${vn?pctDesc(a/vn*100):'0 %'})`}
-function descVigente(c,limite){const d=c&&c.desc;return d&&d.hasta&&limite&&ym(limite)<=d.hasta&&ym(limite)>=(d.desde||'0000-00')?d:null}
+function descVigente(c,limite){const d=c&&c.desc;return d&&d.hasta&&limite&&ym(limite)<=d.hasta&&ym(limite)>=(d.desde||'0000-00')&&(!d.hastaFecha||limite<=d.hastaFecha)?d:null}
 function valorNormalDe(c){return c&&c.valorNormal!=null?+c.valorNormal:+(c&&c.valor)||0}
 function valorParaCuota(c,limite){return descVigente(c,limite)?aplicarDesc(valorNormalDe(c),c.desc):valorNormalDe(c)}
 /* pone en la cuota o el valor con descuento (y lo marca) o el valor normal (y quita la marca) */

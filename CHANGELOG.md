@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 52 · 22/12/2026
+- **Descuento hasta una fecha**: además de "Por meses" ahora está "Hasta una fecha". Con fecha, el descuento va en las cuotas cuyo "Pagar hasta" cae hasta ese día; dice cuántos meses resultan y cuánto ahorras en total. Lo que ya estaba con meses sigue igual.
+- Guía de uso al día con esto.
+
 ## 2.10.0 arreglo 51 · 22/12/2026
 - **El descuento se calcula aunque no hayas puesto la fecha**: apenas hay valor, cuánto y meses sale "🏷️ 30 % = $ 14.397 menos al mes · pagas $ 33.593 · en total ahorras $ 57.588". La fecha de "Pagar hasta" solo hace falta para decir desde y hasta qué mes, y el aviso queda debajo. Se recalcula también al cambiar el valor o la fecha.
 
