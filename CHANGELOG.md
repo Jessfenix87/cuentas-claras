@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 51 · 22/12/2026
+- **El descuento se calcula aunque no hayas puesto la fecha**: apenas hay valor, cuánto y meses sale "🏷️ 30 % = $ 14.397 menos al mes · pagas $ 33.593 · en total ahorras $ 57.588". La fecha de "Pagar hasta" solo hace falta para decir desde y hasta qué mes, y el aviso queda debajo. Se recalcula también al cambiar el valor o la fecha.
+
 ## 2.10.0 arreglo 50 · 22/12/2026
 - **El descuento dice de cuánto es**: en el formulario, "🏷️ Descuento: 20 % = $ 9.598 menos al mes · en total ahorras $ 38.392" (o con "$ menos", su porcentaje equivalente). En el detalle de la cuenta sale "Con descuento: … en esta cuota" y en Inicio "🏷️ $ 9.598 menos".
 - Guía de uso al día con esto.
