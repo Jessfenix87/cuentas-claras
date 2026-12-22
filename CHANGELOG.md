@@ -6,6 +6,12 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 56 · 22/12/2026
+- Al crear una cuenta de la misma empresa y valor parecido (±10 %) a una que ya existe, pregunta si es la misma (Ver la que ya tengo / Es otra, crearla / Cancelar). Causa del "Banco de Bogota" repetido.
+- Al registrar un pago con el mismo valor, fecha y persona que otro en una cuenta de la misma empresa, pregunta antes de guardar. Causa del pago de $ 141.299 contado dos veces.
+- Quitada la cuenta vieja "Banco de Bogota" (sin tilde) con sus facturas de enero y febrero; su pago repetido queda en Menú › Archivo (Jei: "si, borrarla de paso"). La cuenta "Banco de Bogotá, crédito libre destino" no se tocó.
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 arreglo 55 · 22/12/2026
 - Resumen: cada persona en su propia tarjeta, lado a lado, con lo que pagó de su bolsillo (opción 1 que eligió Jei).
 - Resumen: cada crédito en su propia tarjeta.

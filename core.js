@@ -1,8 +1,8 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=56,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=57,FECHA_VERSION='20/12/2026';
 /* número de arreglo que se muestra (Jei pidió que siga diciendo 43); ARREGLO sube solo para que los celulares detecten el cambio */
-const ARREGLO_TXT=55;
+const ARREGLO_TXT=56;
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Al día, vence pronto" (antes "Se acerca") = faltan 5 días o menos para la fecha límite */
@@ -252,6 +252,13 @@ function unaAMitad(){if(!DB)return 0;let n=0;
    Solo cambia el monto de ese pago (la cuota sigue igual) y solo si aún tiene el valor viejo */
 function corregirPagosA43(){if(!DB)return 0;const p=porId('pagos','a22d7d90be404570');
   if(!p||p.borrado||p.cuentaId!=='964149dcd77e4c43-2026-12'||+p.valor!==55285)return 0;p.valor=55408;guardar('pagos',p,{silencio:true});return 1}
+/* Jei, 22 dic: "si, borrarla de paso" → quitar la cuenta vieja "Banco de Bogota" (sin tilde), repetida con "Banco de Bogotá, crédito libre destino".
+   Sus facturas y el pago repetido de $ 141.299 del 22 dic quedan en Menú › Archivo. La cuenta nueva no se toca */
+function quitarBdbViejaA56(){if(!DB)return 0;const S='9ed5de6ec2284fd3';const cs=DB.cuentas.filter(c=>c.serie===S&&!c.borrado);
+  if(!cs.length||cs.some(c=>norm(c.nombre)!=='banco de bogota'))return 0;const ar=Date.now(),quien='0673058be4534201';
+  cs.forEach(c=>{const ps=DB.pagos.filter(p=>p.cuentaId===c.id&&!p.borrado);c.borrado=true;c.fin=true;if(ps.length){c.archivada=ar;c.archPor=quien;delete c.archQuitada}guardar('cuentas',c,{silencio:true});
+    ps.forEach(p=>{p.borrado=true;p.archivada=ar;guardar('pagos',p,{silencio:true})});
+    (DB.recibos||[]).filter(r=>r.cuentaId===c.id&&!r.borrado).forEach(r=>{r.borrado=true;if(ps.length)r.archivada=ar;guardar('recibos',r,{silencio:true})})});return cs.length}
 /* descuento por cierta cantidad de meses: la cuenta guarda su valor normal y el descuento (monto o %, desde y hasta qué mes).
    Cada cuota guarda el valor que le toca; cuando se acaba el descuento, las cuotas siguientes vuelven al valor normal */
 function aplicarDesc(vn,d){vn=+vn||0;if(!d)return vn;const v=d.tipo==='pct'?r2(vn*(1-Math.min(100,Math.max(0,+d.v||0))/100)):r2(vn-(+d.v||0));return Math.max(0,v)}
@@ -266,7 +273,7 @@ function valorParaCuota(c,limite){return descVigente(c,limite)?aplicarDesc(valor
 function ponerValorCuota(o,c){o.valor=valorParaCuota(c,o.limite);if(descVigente(c,o.limite)){o.desc=JSON.parse(JSON.stringify(c.desc));o.valorNormal=valorNormalDe(c)}else{delete o.desc;delete o.valorNormal}}
 function mesesDesc(limite,hasta){const a=ym(limite),[y1,m1]=a.split('-').map(Number),[y2,m2]=hasta.split('-').map(Number);return Math.max(1,(y2-y1)*12+(m2-m1)+1)}
 function asegurarRecurrentes(){
-  if(!DB)return;const lh=limpiarHuerfanas()+quitarAdelantadas()+unaAMitad()+corregirPagosA43();if(lh)programarSync();const hoy=hoyISO(),hoyM=ymHoy();const series={};
+  if(!DB)return;const lh=limpiarHuerfanas()+quitarAdelantadas()+unaAMitad()+corregirPagosA43()+quitarBdbViejaA56();if(lh)programarSync();const hoy=hoyISO(),hoyM=ymHoy();const series={};
   vivos('cuentas').forEach(c=>{if(!c.serie)return;const s=series[c.serie];if(!s||c.limite>s.limite)series[c.serie]=c});
   /* una serie con alguna cuota eliminada después de la última viva no vuelve a crear cuotas */
   const borradas={};(DB.cuentas||[]).forEach(c=>{if(c.borrado&&c.recurrente===false&&c.serie&&(!borradas[c.serie]||c.limite>borradas[c.serie]))borradas[c.serie]=c.limite});
