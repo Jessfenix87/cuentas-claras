@@ -215,12 +215,12 @@ function avisarLista(pedido){if(aplicando||porInstalar||!((+store.get('cc-upd-s'
    (y el PIN o la huella se piden igual que siempre, según cuánto tiempo estuviste afuera). */
 let aplicando=false;
 /* sin formularios a medio llenar, hojas abiertas ni la guía: se puede recargar sin que pierdas nada */
-const pantallaTranquila=()=>!document.querySelector('.sheet,#pdfFull,.guia,#lock:not([hidden]),#splash')&&/^(#(inicio|calendario|resumen|avisos|menu)?)?$/.test(location.hash.split('/')[0]);
+const pantallaTranquila=()=>!document.querySelector('.sheet,#pdfFull,.guia,#lock:not([hidden]),#splash,.selpop,.toast.deshacer')&&/^(#(inicio|calendario|resumen|avisos|menu)?)?$/.test(location.hash.split('/')[0]);
 /* devuelve false si no se pudo porque tienes algo abierto (el botón Actualizar ya te lo dice) */
 function aplicarActualizacion(fuera,forzar){const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');if(aplicando||!(sc>ACTUAL&&p))return true;
   if(window.ccEligiendo&&Date.now()-window.ccEligiendo<10*60e3&&!forzar)return true; /* estás en la cámara o la galería: no recargar, se perdería el archivo */const oculto=fuera||document.hidden||forzar;
   /* un formulario a medio llenar o algo abierto no se pierde, ni siquiera si sales un momento de la app: espera a que salgas de ahí */
-  if(!forzar&&(document.querySelector('.sheet,#pdfFull,.guia')||/^#(nueva|pagar|elegir|subir|importar|ajustes\/excel)/.test(location.hash))){if(typeof guardarBorrador==='function')try{guardarBorrador()}catch(e){}return false}
+  if(!forzar&&(document.querySelector('.sheet,#pdfFull,.guia,.selpop,.toast.deshacer')||/^#(nueva|pagar|elegir|subir|importar|ajustes\/excel)/.test(location.hash))){if(typeof guardarBorrador==='function')try{guardarBorrador()}catch(e){}return false}
   if(typeof guardarBorrador==='function')try{guardarBorrador()}catch(e){}
   aplicando=true;if(oculto)try{sessionStorage.setItem('cc-oculto',String(Date.now()))}catch(e){}
   window.pedirHuella=()=>new Promise(()=>{});

@@ -1,8 +1,8 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=54,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=55,FECHA_VERSION='20/12/2026';
 /* número de arreglo que se muestra (Jei pidió que siga diciendo 43); ARREGLO sube solo para que los celulares detecten el cambio */
-const ARREGLO_TXT=53;
+const ARREGLO_TXT=54;
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Al día, vence pronto" (antes "Se acerca") = faltan 5 días o menos para la fecha límite */
@@ -277,7 +277,7 @@ function asegurarRecurrentes(){
     while(toca(ult)&&guard++<48){
       const r=repiteDe(ult),sg=siguienteFecha(ult);const id=ult.serie+'-'+(r==='mes'?ym(sg.limite):sg.limite);
       const ya=porId('cuentas',id);if(ya){if(ya.borrado&&!ult.fin&&(ya.limpiada||(ya.recurrente!==false&&repiteDe(ya)!=='no'))&&!(DB.pagos||[]).some(p=>p.cuentaId===ya.id)){/* la quitó la limpieza (1.2.0 arreglo 1 la quitaba de más) o era una cuota adelantada: vuelve, con los datos de la anterior */ya.borrado=false;ya.limpiada=false;ya.fin=false;
-        if(ya.adelantada){['nombre','categoria','valor','compartida','duenio','entre','division','recordar','link','icono','nota','periodo','credito','seguro','tasa','tasaU','cuotas'].forEach(k=>{if(ult[k]===undefined)delete ya[k];else ya[k]=JSON.parse(JSON.stringify(ult[k]))});if(ult.cuotas)ya.cuota=(ult.cuota||1)+1;if(ya.compartida&&ya.division&&ya.division.tipo==='una')ya.division={tipo:'mitad'};delete ya.adelantada;if(ult.desc)ponerValorCuota(ya,ult)}guardar('cuentas',ya,{silencio:true});n++}else if(ya.borrado)break;ult=ya;continue}
+        if(ya.adelantada){['nombre','categoria','valor','compartida','duenio','entre','division','recordar','link','icono','nota','periodo','credito','seguro','tasa','tasaU','tasaMora','cuotas'].forEach(k=>{if(ult[k]===undefined)delete ya[k];else ya[k]=JSON.parse(JSON.stringify(ult[k]))});if(ult.cuotas)ya.cuota=(ult.cuota||1)+1;if(ya.compartida&&ya.division&&ya.division.tipo==='una')ya.division={tipo:'mitad'};delete ya.adelantada;if(ult.desc)ponerValorCuota(ya,ult)}guardar('cuentas',ya,{silencio:true});n++}else if(ya.borrado)break;ult=ya;continue}
       const nc=Object.assign({},ult,{id,limite:sg.limite,corte:sg.corte||'',creadoPor:ult.creadoPor,creada:Date.now()});delete nc.borrado;
       if(ult.desc)ponerValorCuota(nc,ult); /* con descuento: esta cuota lo lleva si aún está en sus meses; si no, vuelve al valor normal */
       if(ult.cuotas)nc.cuota=(ult.cuota||1)+1;
