@@ -12,6 +12,7 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Deshacer dura 15 segundos** y el botón muestra la cuenta regresiva.
 - **Vista previa sin la franja de abajo** desde el primer momento (la marca de fondo se queda). Si aún no está lista, dice "Preparando la vista previa…".
 - **Agregar comprobante** con el mismo estilo sutil de Vista previa.
+- **Borde rojo de los comprobantes a la derecha** (del lado hacia donde se desliza), como en las cuentas. Sigue llamándose arreglo 43; por dentro sube un número para que los celulares lo tomen.
 - **Guía de uso** al día con lo anterior.
 - Corrección de datos pedida por Jei: el pago de Emcali internet del 21 dic pasa de $ 55.285 a $ 55.408, como dice el comprobante (la cuota no cambia).
 
