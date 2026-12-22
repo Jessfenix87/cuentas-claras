@@ -168,6 +168,7 @@ document.addEventListener('input',e=>{const el=e.target.closest('[data-f]');if(!
   /* campos de plata: $ y puntos de miles mientras se escribe */
   if(el.dataset.money!==undefined){plataEscrita(el,e);try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}}F[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;if(el.dataset.live&&LIVE[el.dataset.live])LIVE[el.dataset.live](el)});
 const LIVE={};
+document.addEventListener('change',e=>{const el=e.target.closest('input[type=checkbox][data-f]');if(!el||F[el.dataset.f]===el.checked)return;F[el.dataset.f]=el.checked;if(el.dataset.live&&LIVE[el.dataset.live])LIVE[el.dataset.live](el)});
 /* campo de plata mientras se escribe: "$ 54.876" y, si escribes coma (o punto al final, según el teclado), hasta 2 centavos: "$ 54.876,33".
    Lo pegado se lee entero: "54.876,33" o "54,876.33" */
 function plataEscrita(el,e){let v=el.value;
@@ -828,7 +829,7 @@ VISTAS.nueva=id=>{
   <div><span class="l">Recordarme</span><div class="pills">${[['d3','3 días antes'],['d1','1 día antes'],['dia','El día'],['vence','Si se vence']].map(([k,l])=>`<button type="button" class="pill ${F.recordar[k]?'on':''}" data-act="nRec" data-v="${k}" aria-pressed="${!!F.recordar[k]}">${F.recordar[k]?'✓ ':''}${l}</button>`).join('')}</div>${F.recordar.vence?'<p class="hint" style="margin-top:6px">Si se vence, te avisa al día siguiente, a los 3 y a los 7 días, y luego una vez por semana hasta que la pagues.</p>':''}</div>
   <div><label class="l" for="nNota">Nota (opcional)</label><textarea class="in" id="nNota" data-f="nota" rows="2">${esc(F.nota)}</textarea></div>
   <button class="btn p" data-act="nGuardar">${ed?'Guardar cambios':'Guardar cuenta'}</button></main>`};
-POST.nueva=()=>{LIVE.parts();LIVE.venc()};
+POST.nueva=()=>{LIVE.parts();LIVE.venc();LIVE.desc()};
 /* con quién se comparte, según el formulario (en orden del hogar; tú siempre incluido) */
 function entreF(){const ps=personas();if(ps.length<=2)return ps.map(p=>p.id);const e=F.entre||[];return ps.map(p=>p.id).filter(id=>e.includes(id)||(id===yo().id&&!SES.local))}
 const numPor=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:NaN};
@@ -854,14 +855,17 @@ ACT.nEntre=a=>{const id=a.dataset.v;if(id===yo().id&&!SES.local)return;const e=n
   if(F.div==='porc')ACT.nDiv({dataset:{v:'porc'}});else render()};
 ACT.nDiv=a=>{F.div=a.dataset.v;F.a='';if(F.div==='porc'){const ms=entreF();Object.keys(F).filter(k=>k.indexOf('por:')===0).forEach(k=>delete F[k]);const b=Math.floor(100/ms.length);ms.slice(0,-1).forEach(id=>F['por:'+id]=String(b))}render()};
 /* descuento: cuánto queda y hasta cuándo, mientras se escribe */
-function descDeF(){if(!F.descOn)return null;const v=F.descTipo==='pct'?parseFloat(String(F.descV||'').replace(',','.')):money(F.descV);const n=Math.round(+String(F.descMeses||'').replace(/\D/g,''));
+function descDeF(){if(!F.descOn)return null;const v=F.descTipo==='pct'?parseFloat(String(F.descV||'').replace(/[^\d.,]/g,'').replace(',','.')):money(F.descV);const n=Math.round(+String(F.descMeses||'').replace(/\D/g,''));
   if(!(v>0)||!(n>=1)||!F.limite)return null;return{tipo:F.descTipo==='pct'?'pct':'monto',v,desde:ym(F.limite),hasta:ym(addMonthsISO(F.limite,n-1)),n}}
 LIVE.desc=()=>{const w=$('#descCampos');if(w)w.hidden=!F.descOn;const el=$('#nDescTx');if(!el)return;const d=descDeF(),vn=money(F.valor);
   if(!F.descOn){el.textContent='';return}if(!F.limite){el.textContent='Pon primero la fecha de "Pagar hasta": el descuento empieza en esa cuota.';return}
   if(!d){el.textContent=F.descTipo==='pct'?'Escribe el porcentaje y los meses.':'Escribe cuánto menos y los meses.';return}
   if(d.tipo==='pct'&&d.v>100){el.textContent='El porcentaje no puede pasar de 100.';return}if(d.tipo==='monto'&&vn&&d.v>vn){el.textContent='El descuento es mayor que el valor de la cuenta.';return}
   const mesN=s=>MESES[+s.slice(5)-1]+' '+s.slice(0,4);el.innerHTML=`Pagas <b>${fmt(aplicarDesc(vn,d))}</b> ${d.n===1?'en '+mesN(d.desde):'de '+mesN(d.desde)+' a '+mesN(d.hasta)} (${d.n===1?'1 mes':d.n+' meses'}). Desde ${mesN(ym(addMonthsISO(F.limite,d.n)))} vuelve a <b>${fmt(vn)}</b>.`};
-ACT.descTipo=a=>{F.descTipo=a.dataset.v;render()};
+/* $ menos / % menos: se cambia ahí mismo, sin volver a dibujar el formulario (así no se pierde el toque ni lo escrito) */
+ACT.descTipo=a=>{const pct=a.dataset.v==='pct';F.descTipo=pct?'pct':'monto';
+  document.querySelectorAll('[data-act="descTipo"]').forEach(b=>{const on=b.dataset.v===F.descTipo;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  const l=$('label[for="nDescV"]'),i=$('#nDescV');if(l)l.textContent=pct?'Porcentaje':'Cuánto menos';if(i){i.placeholder=pct?'Ej.: 20':'$ 0';i.value='';F.descV='';i.focus()}LIVE.desc()};
 ACT.nRep=a=>{F.repite=a.dataset.v;if(F.repite==='quincena'&&F.periodo!=='quincenal'){F.periodo='quincenal';LIVE.lim()}render()};
 LIVE.cuotas=()=>{['#nCuotaW','#nCredW'].forEach(k=>{const w=$(k);if(w)w.hidden=!(money(F.cuotas)>1)});LIVE.venc()};
 /* cuenta nueva con "Pagar hasta" ya pasado: ¿desde cuándo la debes? (cada mes o quincena vencida queda como cuota aparte) */

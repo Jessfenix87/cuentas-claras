@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 48 · 22/12/2026
+- **Descuento: "% menos" ya se puede elegir y escribir el porcentaje.** El cambio entre "$ menos" y "% menos" se hace ahí mismo, sin volver a dibujar el formulario; el campo cambia a "Porcentaje" y queda listo para escribir (acepta 20, 12,5 o 20 %). La casilla del descuento también responde en celulares que no avisaban el cambio, y el texto de cuánto pagas sale apenas se abre el formulario.
+
 ## 2.10.0 arreglo 47 · 22/12/2026
 - **Descuentos por unos meses**: al crear o editar una cuenta hay una casilla "🏷️ Descuento por unos meses". Se elige "$ menos" o "% menos", cuánto y por cuántos meses; empieza en esa cuota. Mientras escribes dice cuánto pagas, en qué meses y desde cuándo vuelve al valor normal. Esas cuotas guardan el valor con descuento (y así cuentan en todos los totales); las siguientes vuelven solas al valor normal. El detalle de la cuenta lo muestra y en Inicio sale "🏷️ con descuento". No cambia ninguna cuenta que ya exista.
 - Guía de uso al día con esto.
