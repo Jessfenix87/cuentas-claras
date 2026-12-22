@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 53 · 22/12/2026
+- **Cuadros de Inicio: Vencidas · Vencen pronto · Pagadas.** "Pendientes" (que contaba todo lo no pagado y sonaba a vencidas) pasa a ser **Vencidas**: solo las que ya pasaron su fecha, con el cuadro en rojo si hay alguna. "Por vencer" se llama **Vencen pronto** (faltan 5 días o menos). Las que están al día no salen en los cuadros. Tocar un cuadro sigue filtrando la lista.
+- Guía de uso al día con esto.
+
 ## 2.10.0 arreglo 52 · 22/12/2026
 - **Descuento hasta una fecha**: además de "Por meses" ahora está "Hasta una fecha". Con fecha, el descuento va en las cuotas cuyo "Pagar hasta" cae hasta ese día; dice cuántos meses resultan y cuánto ahorras en total. Lo que ya estaba con meses sigue igual.
 - Guía de uso al día con esto.
