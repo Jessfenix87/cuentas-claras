@@ -148,6 +148,10 @@ oir(P.CapacitorShareTarget,'shareReceived',async ev=>{try{
 /* ---------- botón Atrás de Android ---------- */
 oir(P.App,'backButton',()=>{const lk=document.getElementById('lock');
   if(lk&&!lk.hidden)return P.App.minimizeApp();
+  /* atrás cierra primero lo que esté abierto encima (Jei, 22 dic: "Corregir este pago" se quedaba abierta al volver) */
+  if(document.querySelector('.selpop')&&typeof cerrarSelPop==='function'){cerrarSelPop();return}
+  if(document.getElementById('vprev')&&typeof cerrarVP==='function'){cerrarVP();return}
+  if(document.getElementById('hoja')&&typeof cerrarHoja==='function'){cerrarHoja();return}
   const h=document.querySelector('.hoja,.sheet,[role=dialog]');if(h){const x=h.querySelector('[data-k=no],[data-act=cerrar],.cerrar');if(x){x.click();return}}
   if(location.hash&&!/^#(inicio)?$/.test(location.hash)&&history.length>1)history.back();else P.App.minimizeApp()});
 

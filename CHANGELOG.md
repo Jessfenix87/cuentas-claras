@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 60 · 22/12/2026
+- Las ventanas (Corregir este pago, confirmaciones…) se cierran con el botón atrás del celular y al cambiar de pantalla. Antes el atrás cambiaba de pantalla y dejaba la ventana abierta con el fondo oscuro.
+- Cerrar una confirmación sin elegir cuenta como Cancelar.
+- Novedades actualizadas.
+
 ## 2.10.0 arreglo 59 · 22/12/2026
 - El aviso "¿Ya registraste este pago?" sale cuando la cuota ya está pagada por completo, sin importar fecha ni valor (Jei: "Hazlo así"). No sale mientras la cuota no esté completa.
 - Guía de uso y novedades actualizadas.
