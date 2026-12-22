@@ -1113,22 +1113,20 @@ ACT.expMes=()=>exportarExcel(F.mes||ymHoy());
 /* totales del mes por quincena con TODAS las cuentas del hogar (compartidas y "Solo mía" de cada uno), por la fecha de la cuota.
    Las "Solo mía" de otra persona solo entran como número: nunca su nombre ni detalle */
 const QNOM={q1:'1.ª quincena',q2:'2.ª quincena',mes:'Mensuales'};
-/* en los totales, las cuentas mensuales cuentan en la 1.ª quincena (Jei, 22 dic) */
-function qTot(c){const k=quincenaDe(c);return k==='mes'?'q1':k}
 function pagadoCuota(c){const x=calc(c);return x.completo?c.valor:Math.min(c.valor,x.total)}
 function totalesHogar(mes){const cs=vivos('cuentas').filter(c=>c.limite&&ym(c.limite)===mes),q={q1:{t:0,p:0},q2:{t:0,p:0},mes:{t:0,p:0}},ajenas={};
-  cs.forEach(c=>{const k=qTot(c);q[k].t=r2(q[k].t+(+c.valor||0));q[k].p=r2(q[k].p+pagadoCuota(c));
+  cs.forEach(c=>{const k=quincenaDe(c);q[k].t=r2(q[k].t+(+c.valor||0));q[k].p=r2(q[k].p+pagadoCuota(c));
     if(!c.compartida&&c.duenio!==yo().id)ajenas[c.duenio]=r2((ajenas[c.duenio]||0)+(+c.valor||0))});
-  q.mesEnQ1=cs.some(c=>quincenaDe(c)==='mes');const tot={t:r2(q.q1.t+q.q2.t+q.mes.t),p:r2(q.q1.p+q.q2.p+q.mes.p)};return{cs,q,tot,ajenas}}
+  const tot={t:r2(q.q1.t+q.q2.t+q.mes.t),p:r2(q.q1.p+q.q2.p+q.mes.p)};return{cs,q,tot,ajenas}}
 /* lo de una persona: su parte de las compartidas (mitad) + sus "Solo mía"; lo que pagó a cuotas del mes; lo que le falta */
 function totalesPersona(mes,pid){const cs=vivos('cuentas').filter(c=>c.limite&&ym(c.limite)===mes),q={q1:{t:0,p:0,f:0},q2:{t:0,p:0,f:0},mes:{t:0,p:0,f:0}};
-  cs.forEach(c=>{const k=qTot(c),x=calc(c);let t=0,f=0;
+  cs.forEach(c=>{const k=quincenaDe(c),x=calc(c);let t=0,f=0;
     if(c.compartida){if(!esDeCuenta(c,pid))return;t=parte(c,pid);f=x.falta[pid]||0}else if(c.duenio===pid&&pid===yo().id){t=+c.valor||0;f=x.resta}else return; /* las "Solo mía" de otra persona no se desglosan */
     const pg=x.pagos.filter(y=>y.pid===pid&&y.tipo!=='devolucion').reduce((a,y)=>a+(+y.valor||0),0);
     q[k].t=r2(q[k].t+t);q[k].f=r2(q[k].f+f);q[k].p=r2(q[k].p+pg)});
   return{q,tot:{t:r2(q.q1.t+q.q2.t+q.mes.t),p:r2(q.q1.p+q.q2.p+q.mes.p),f:r2(q.q1.f+q.q2.f+q.mes.f)}}}
 function filasQ(q,cols,totTxt,tot){const qcfg=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};const fs=['q1','q2','mes'].filter(k=>q[k].t||q[k].p||k!=='mes');
-  return`<table class="qtab"><thead><tr><th></th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${fs.map(k=>`<tr><th>${QNOM[k]}${k==='q1'?` <span class="small">(${qcfg.q1d}–${qcfg.q1h}${q.mesEnQ1?', con las mensuales':''})</span>`:k==='q2'?` <span class="small">(${qcfg.q2d}–fin)</span>`:''}</th>${cols.map(c=>`<td>${fmt(c[1](q[k]))}</td>`).join('')}</tr>`).join('')}<tr class="tot"><th>${totTxt}</th>${cols.map(c=>`<td>${fmt(c[1](tot))}</td>`).join('')}</tr></tbody></table>`}
+  return`<table class="qtab"><thead><tr><th></th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${fs.map(k=>`<tr><th>${QNOM[k]}${k==='q1'?` <span class="small">(${qcfg.q1d}–${qcfg.q1h})</span>`:k==='q2'?` <span class="small">(${qcfg.q2d}–fin)</span>`:''}</th>${cols.map(c=>`<td>${fmt(c[1](q[k]))}</td>`).join('')}</tr>`).join('')}<tr class="tot"><th>${totTxt}</th>${cols.map(c=>`<td>${fmt(c[1](tot))}</td>`).join('')}</tr></tbody></table>`}
 function tarjetaHogar(mes){const h=totalesHogar(mes);if(!h.cs.length)return'';const nm=MESES[+mes.slice(5)-1];
   const aj=Object.entries(h.ajenas).filter(([id,v])=>v>0);
   return`<div class="card thogar"><span class="small">Todas las cuentas de ${nm}</span>${filasQ(h.q,[['Total',o=>o.t],['Pagado',o=>o.p],['Falta',o=>r2(o.t-o.p)]],'Total del mes',h.tot)}
@@ -1143,7 +1141,7 @@ VISTAS.persona=pid=>{
   const pq={q1:{t:0},q2:{t:0},mes:{t:0}};let ant=0,personales=0;
   vivos('pagos').forEach(x=>{if(x.pid!==p.id||x.tipo==='devolucion')return;const c=porId('cuentas',x.cuentaId);if(!c||c.borrado||!c.limite)return;
     if(!c.compartida&&!(esYo&&c.duenio===p.id))return;
-    if(ym(c.limite)===mes){const k=qTot(c);pq[k].t=r2(pq[k].t+(+x.valor||0))}else if(c.compartida&&x.fecha&&ym(x.fecha)===mes&&ym(c.limite)<mes)ant=r2(ant+(+x.valor||0))});
+    if(ym(c.limite)===mes){const k=quincenaDe(c);pq[k].t=r2(pq[k].t+(+x.valor||0))}else if(c.compartida&&x.fecha&&ym(x.fecha)===mes&&ym(c.limite)<mes)ant=r2(ant+(+x.valor||0))});
   const pqT={t:r2(pq.q1.t+pq.q2.t+pq.mes.t)};
   if(!esYo)personales=totalesHogar(mes).ajenas[p.id]||0;
   /* deudas reales: solo las que anotó un "Pago completo a medias" y aún no se devuelven */
