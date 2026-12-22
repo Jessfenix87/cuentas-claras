@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 39 · 22/12/2026
+- **Las cuentas mensuales cuentan en la 1.ª quincena.** En "Todas las cuentas del mes" (perfiles y Resumen) y en lo que pagó cada uno, las mensuales se suman a la 1.ª quincena y ya no hay fila "Mensuales". La cuenta sigue configurada como mensual; solo cambia dónde se suma.
+
 ## 2.10.0 arreglo 38 · 22/12/2026
 - **"Lo que pagó cada uno" y Resumen cuadran con todas las cuentas del mes.** Arriba sale "Todas las cuentas de diciembre" por 1.ª quincena, 2.ª quincena y mensuales, con total, pagado y falta, según la fecha de cada cuota y la quincena que tiene cada cuenta. Cuenta también las "Solo mía" de cada uno; las de la otra persona entran solo como un número, sin nombres ni detalle.
 - **Ya no sale "le toca a…" ni "la mitad de…" en ningún lado.** En las compartidas cualquiera puede pagar todo o pagar y anotar lo que le deben ("¿Quién pagó?" y "¿Cómo pagaste?"). Cada perfil muestra lo que esa persona pagó de su bolsillo por quincena y las deudas anotadas con "Pago completo a medias". El detalle de la cuenta dice cuánto se ha pagado, quién pagó y cuánto falta. En Resumen, "Pagos a cuentas compartidas" ya no tiene porcentaje.
