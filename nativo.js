@@ -219,8 +219,9 @@ const pantallaTranquila=()=>!document.querySelector('.sheet,#pdfFull,.guia,#lock
 /* devuelve false si no se pudo porque tienes algo abierto (el botón Actualizar ya te lo dice) */
 function aplicarActualizacion(fuera,forzar){const sc=+store.get('cc-upd-s')||0,p=store.get('cc-upd-p');if(aplicando||!(sc>ACTUAL&&p))return true;
   if(window.ccEligiendo&&Date.now()-window.ccEligiendo<10*60e3&&!forzar)return true; /* estás en la cámara o la galería: no recargar, se perdería el archivo */const oculto=fuera||document.hidden||forzar;
-  if(document.querySelector('.sheet,#pdfFull,.guia')&&!oculto)return false; /* no interrumpir algo abierto: espera a que salgas */
-  if(/^#(nueva|pagar|elegir|subir|importar)/.test(location.hash)&&!oculto)return false; /* un formulario a medio llenar no se pierde: espera */
+  /* un formulario a medio llenar o algo abierto no se pierde, ni siquiera si sales un momento de la app: espera a que salgas de ahí */
+  if(!forzar&&(document.querySelector('.sheet,#pdfFull,.guia')||/^#(nueva|pagar|elegir|subir|importar|ajustes\/excel)/.test(location.hash))){if(typeof guardarBorrador==='function')try{guardarBorrador()}catch(e){}return false}
+  if(typeof guardarBorrador==='function')try{guardarBorrador()}catch(e){}
   aplicando=true;if(oculto)try{sessionStorage.setItem('cc-oculto',String(Date.now()))}catch(e){}
   window.pedirHuella=()=>new Promise(()=>{});
   P.WebView.setServerBasePath({path:p}).then(()=>P.WebView.persistServerBasePath()).catch(()=>{aplicando=false});return true}
