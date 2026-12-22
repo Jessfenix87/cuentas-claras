@@ -403,11 +403,13 @@ VISTAS.detalle=id=>{
     aportes=`<div class="card"><div class="line"><b>Pagado</b><b>${fmt(Math.min(x.total,c.valor))} de ${fmt(c.valor)}</b></div><div class="prog"><i style="width:${Math.min(100,x.total/c.valor*100)}%"></i></div>
      <div class="line" style="gap:10px">${avatar(q)}<span style="flex:1">La paga solo <b>${esc(nombreDe(q))}</b>${q===yo().id?' (tú)':''}</span></div>
      <p class="hint" style="margin:0">${ots.length===1?esc(nombreDe(ots[0]))+(ots[0]===yo().id?' (tú)':'')+' la ve y recibe los avisos, pero no aporta ni debe nada.':ots.length?esc(listaNombres(ots.map(id=>nombreDe(id)+(id===yo().id?' (tú)':''))))+' la ven y reciben los avisos, pero no aportan ni deben nada.':'Nadie más la ve.'}</p>${x.resta&&!x.completo&&x.total?`<p class="hint">Faltan ${fmt(x.resta)}.</p>`:''}</div>`}
-  else if(c.compartida){const ms=quienesPago(c),pp=partes(c);
-    const divTxt=(c.division&&c.division.tipo!=='mitad'?`${DIV[c.division.tipo]}: ${ms.map(p=>esc(p.nombre)+' '+fmt(pp[p.id]||0)).join(' · ')}`:`${divNombre('mitad',ms.length)}: a cada uno le toca ${fmt(pp[(ms[0]||{}).id]||0)}`)+(ms.length<ps.length?`. Se comparte entre ${esc(listaNombres(ms.map(p=>p.nombre)))}.`:'');
-    aportes=`<div class="card"><div class="line"><b>Aportes a este pago</b><b style="white-space:nowrap">${fmt(Math.min(x.total,c.valor))} de ${fmt(c.valor)}</b></div><p class="hint">${divTxt}</p>
-     ${ms.map(p=>{const pt=pp[p.id]||0,a=x.ap[p.id]||0;const ok=a>=pt||(x.completo&&a>0);return`<div style="display:flex;gap:10px;align-items:center">${avatar(p.id)}<div style="flex:1;display:flex;flex-direction:column;gap:5px"><div class="line"><span>${esc(p.nombre)} aportó</span><b>${fmt(a)} ${ok?'<span style="color:var(--okt)">✓ '+(a>pt?'pagó completo':'completo')+'</span>':'de '+fmt(pt)}</b></div><div class="prog c${colorDe(p.id)}"><i style="width:${Math.min(100,pt?a/pt*100:0)}%"></i></div></div></div>`}).join('')}
-     ${ps.filter(p=>x.falta[p.id]>0).map(p=>`<div class="line msg w" style="flex-direction:row"><span>Falta por parte de ${esc(p.nombre)}</span><b>${fmt(x.falta[p.id])}</b></div>`).join('')}
+  else if(c.compartida){const ms=quienesPago(c);
+    /* sin "le toca a" por persona: se ve lo pagado de la cuota, quién ha pagado y cuánto falta; las deudas solo salen si se anotó "a medias" */
+    const quienes=ms.filter(p=>(x.ap[p.id]||0)>0);
+    aportes=`<div class="card"><div class="line"><b>Pagado</b><b style="white-space:nowrap">${fmt(Math.min(x.total,c.valor))} de ${fmt(c.valor)}</b></div><div class="prog"><i style="width:${Math.min(100,c.valor?x.total/c.valor*100:0)}%"></i></div>
+     <p class="hint">Compartida entre ${esc(listaNombres(ms.map(p=>p.nombre)))}. Al registrar el pago se elige quién pagó y si fue a medias o completo.</p>
+     ${quienes.map(p=>`<div class="line" style="gap:10px">${avatar(p.id)}<span style="flex:1">${esc(p.nombre)} pagó</span><b>${fmt(x.ap[p.id])}</b></div>`).join('')}
+     ${!x.completo&&x.resta?`<div class="line msg w" style="flex-direction:row"><span>Falta por pagar</span><b>${fmt(x.resta)}</b></div>`:''}
      ${x.deudas.filter(d=>d.pendiente>0).map(d=>`<div class="msg w"><span>Era a medias: <b>${esc(nombreDe(d.de))}</b> le debe a <b>${esc(nombreDe(d.para))}</b> su parte, <b>${fmt(d.pendiente)}</b>.</span>${d.de===yo().id||SES.local?`<button class="btn o sm" data-act="devolver" data-id="${c.id}" data-de="${d.de}" data-para="${d.para}" data-v="${d.pendiente}">${d.de===yo().id?'Ya le devolví su parte':'Registrar que '+esc(nombreDe(d.de))+' ya devolvió'}</button>`:''}</div>`).join('')}</div>`;
   }else aportes=`<div class="card"><div class="line"><b>Pagado</b><b>${fmt(Math.min(x.total,c.valor))} de ${fmt(c.valor)}</b></div><div class="prog"><i style="width:${Math.min(100,x.total/c.valor*100)}%"></i></div>${x.resta&&!x.completo?`<p class="hint">Faltan ${fmt(x.resta)}.</p>`:''}</div>`;
   const todosRec=vivos('recibos').filter(r=>r.cuentaId===c.id).sort((a,b)=>b.fecha.localeCompare(a.fecha));
@@ -1066,10 +1068,12 @@ function datosMes(mes){const cs=visibles().filter(c=>ym(c.limite)===mes);const p
   return{cs,total,pagado,ap,cat}}
 /* aportes de un mes: los pagos HECHOS ese mes a cuentas compartidas (aunque sean de una cuota de otro mes), sin devoluciones */
 function aportesMes(mes){const ap={};personas().forEach(q=>ap[q.id]=0);vivos('pagos').forEach(x=>{if(x.tipo==='devolucion'||!x.fecha||ym(x.fecha)!==mes)return;const c=porId('cuentas',x.cuentaId);if(!c||c.borrado||!c.compartida||!pagoVisible(x))return;ap[x.pid]=r2((ap[x.pid]||0)+(+x.valor||0))});return ap}
-VISTAS.resumen=()=>{const mes=F.mes||ymHoy();const d=datosMes(mes);d.ap=aportesMes(mes);const ps=personas();const sumAp=Object.values(d.ap).reduce((a,b)=>a+b,0);
+/* pagos de cada persona a cuotas COMPARTIDAS de un mes (por la fecha de la cuota), sin devoluciones */
+function pagosCompMes(mes){const ap={};personas().forEach(q=>ap[q.id]=0);vivos('pagos').forEach(x=>{if(x.tipo==='devolucion')return;const c=porId('cuentas',x.cuentaId);if(!c||c.borrado||!c.compartida||!c.limite||ym(c.limite)!==mes)return;ap[x.pid]=r2((ap[x.pid]||0)+(+x.valor||0))});return ap}
+VISTAS.resumen=()=>{const mes=F.mes||ymHoy();const d=datosMes(mes);d.ap=pagosCompMes(mes);const ps=personas();const sumAp=Object.values(d.ap).reduce((a,b)=>a+b,0);
   return`<div class="bar"><button class="ib" data-act="rMes" data-d="-1" aria-label="Mes anterior">${I.back}</button><h1 style="text-align:center">Resumen de ${MESES[+mes.slice(5)-1]}</h1><button class="ib" data-act="rMes" data-d="1" aria-label="Mes siguiente" style="transform:scaleX(-1)">${I.back}</button></div>
-  <main><div class="card"><span class="small">Pagado ${mes===ymHoy()?'hasta hoy':'en '+ymNombre(mes)}:</span><b style="font-size:1.6rem">${fmt(d.pagado)}</b><span class="small">de ${fmt(d.total)}</span><div class="prog"><i style="width:${d.total?d.pagado/d.total*100:0}%"></i></div></div>
-  <p class="sec">Aportes a cuentas compartidas</p><p class="hint" style="margin:0">Pagos hechos en ${MESES[+mes.slice(5)-1]}, aunque sean de una factura de otro mes.</p><div class="card">${ps.map((p,i)=>`<div class="line">${avatar(p.id)}<span style="flex:1"><b>${esc(p.nombre)}</b><br><span class="small">${sumAp?Math.round(d.ap[p.id]/sumAp*100):0} % del total</span></span><b>${fmt(d.ap[p.id])}</b></div>`).join('')}</div>
+  <main>${(()=>{const h=totalesHogar(mes);return h.cs.length?`<div class="card"><span class="small">Pagado ${mes===ymHoy()?'hasta hoy':'en '+ymNombre(mes)}:</span><b style="font-size:1.6rem">${fmt(h.tot.p)}</b><span class="small">de ${fmt(h.tot.t)}</span><div class="prog"><i style="width:${h.tot.t?h.tot.p/h.tot.t*100:0}%"></i></div></div>`:''})()}${tarjetaHogar(mes)}
+  <p class="sec">Pagos a cuentas compartidas</p><p class="hint" style="margin:0">Lo que cada uno pagó de su bolsillo a las cuotas compartidas de ${MESES[+mes.slice(5)-1]}.</p><div class="card">${ps.map((p,i)=>`<div class="line">${avatar(p.id)}<span style="flex:1"><b>${esc(p.nombre)}</b></span><b>${fmt(d.ap[p.id])}</b></div>`).join('')}</div>
   ${(()=>{const cr=creditosDelMes(mes);return cr.length?`<p class="sec">Créditos</p><div class="card">${cr.map(o=>`<div class="cred"><div class="line"><span style="display:flex;gap:10px;align-items:center"><span class="ini ico">${iconoDe(o.c)}</span><span><b>${esc(o.c.nombre)}</b><br><span class="small">Cuota ${o.c.cuota} de ${o.c.cuotas}</span></span></span><span style="text-align:right"><b>${fmt(o.c.valor)}</b><br><span class="small">de ${fmt(o.total)}</span></span></div>
     <div class="prog"><i style="width:${Math.min(100,o.pagado/o.total*100)}%"></i></div><span class="small"><b>${o.pagadas} cuota${o.pagadas===1?'':'s'} pagada${o.pagadas===1?'':'s'} · ${o.faltan} por pagar</b></span><div class="line"><span>${o.fuente==='banco'?'Debes (según tu banco)':'Debes aprox.'}</span><b>${o.fuente==='banco'?'':'≈ '}${fmt(o.saldo)}</b></div>
     <span class="small">Llevas pagado del crédito ${o.fuente==='banco'?'':'≈ '}${fmt(o.pagado)} de ${fmt(o.total)} (${Math.round(o.pagado/o.total*100)} %)${o.antes?` · incluye ${o.antes} cuota${o.antes===1?'':'s'} pagada${o.antes===1?'':'s'} antes de usar la app`:''}</span>
@@ -1106,43 +1110,48 @@ ACT.rMes=a=>{F.mes=ymAdd(F.mes||ymHoy(),+a.dataset.d);render()};
 ACT.expMes=()=>exportarExcel(F.mes||ymHoy());
 
 /* =================== LO QUE PAGÓ CADA UNO =================== */
+/* totales del mes por quincena con TODAS las cuentas del hogar (compartidas y "Solo mía" de cada uno), por la fecha de la cuota.
+   Las "Solo mía" de otra persona solo entran como número: nunca su nombre ni detalle */
+const QNOM={q1:'1.ª quincena',q2:'2.ª quincena',mes:'Mensuales'};
+function pagadoCuota(c){const x=calc(c);return x.completo?c.valor:Math.min(c.valor,x.total)}
+function totalesHogar(mes){const cs=vivos('cuentas').filter(c=>c.limite&&ym(c.limite)===mes),q={q1:{t:0,p:0},q2:{t:0,p:0},mes:{t:0,p:0}},ajenas={};
+  cs.forEach(c=>{const k=quincenaDe(c);q[k].t=r2(q[k].t+(+c.valor||0));q[k].p=r2(q[k].p+pagadoCuota(c));
+    if(!c.compartida&&c.duenio!==yo().id)ajenas[c.duenio]=r2((ajenas[c.duenio]||0)+(+c.valor||0))});
+  const tot={t:r2(q.q1.t+q.q2.t+q.mes.t),p:r2(q.q1.p+q.q2.p+q.mes.p)};return{cs,q,tot,ajenas}}
+/* lo de una persona: su parte de las compartidas (mitad) + sus "Solo mía"; lo que pagó a cuotas del mes; lo que le falta */
+function totalesPersona(mes,pid){const cs=vivos('cuentas').filter(c=>c.limite&&ym(c.limite)===mes),q={q1:{t:0,p:0,f:0},q2:{t:0,p:0,f:0},mes:{t:0,p:0,f:0}};
+  cs.forEach(c=>{const k=quincenaDe(c),x=calc(c);let t=0,f=0;
+    if(c.compartida){if(!esDeCuenta(c,pid))return;t=parte(c,pid);f=x.falta[pid]||0}else if(c.duenio===pid&&pid===yo().id){t=+c.valor||0;f=x.resta}else return; /* las "Solo mía" de otra persona no se desglosan */
+    const pg=x.pagos.filter(y=>y.pid===pid&&y.tipo!=='devolucion').reduce((a,y)=>a+(+y.valor||0),0);
+    q[k].t=r2(q[k].t+t);q[k].f=r2(q[k].f+f);q[k].p=r2(q[k].p+pg)});
+  return{q,tot:{t:r2(q.q1.t+q.q2.t+q.mes.t),p:r2(q.q1.p+q.q2.p+q.mes.p),f:r2(q.q1.f+q.q2.f+q.mes.f)}}}
+function filasQ(q,cols,totTxt,tot){const qcfg=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16};const fs=['q1','q2','mes'].filter(k=>q[k].t||q[k].p||k!=='mes');
+  return`<table class="qtab"><thead><tr><th></th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${fs.map(k=>`<tr><th>${QNOM[k]}${k==='q1'?` <span class="small">(${qcfg.q1d}–${qcfg.q1h})</span>`:k==='q2'?` <span class="small">(${qcfg.q2d}–fin)</span>`:''}</th>${cols.map(c=>`<td>${fmt(c[1](q[k]))}</td>`).join('')}</tr>`).join('')}<tr class="tot"><th>${totTxt}</th>${cols.map(c=>`<td>${fmt(c[1](tot))}</td>`).join('')}</tr></tbody></table>`}
+function tarjetaHogar(mes){const h=totalesHogar(mes);if(!h.cs.length)return'';const nm=MESES[+mes.slice(5)-1];
+  const aj=Object.entries(h.ajenas).filter(([id,v])=>v>0);
+  return`<div class="card thogar"><span class="small">Todas las cuentas de ${nm}</span>${filasQ(h.q,[['Total',o=>o.t],['Pagado',o=>o.p],['Falta',o=>r2(o.t-o.p)]],'Total del mes',h.tot)}
+   <span class="small">Suma las compartidas y las "Solo mía" de cada uno, según la fecha de cada cuota.${aj.length?' '+aj.map(([id,v])=>`Las personales de ${esc(nombreDe(id))} entran como un solo número: ${fmt(v)}.`).join(' '):''}</span></div>`}
 VISTAS.persona=pid=>{
+  /* en las compartidas no hay "le toca a" por persona: cualquiera puede pagar todo (Pago completo) o pagar y anotar
+     lo que le deben (Pago completo a medias). Aquí: los totales del hogar, lo que cada uno pagó de su bolsillo y las deudas anotadas */
   const ps=personas();const p=ps.find(x=>x.id===pid)||ps[0];const mes=ymHoy();const nomMes=MESES[+mes.slice(5)-1];
-  /* se lee por cuota y por estado (solo cuentas compartidas; las "Solo mía" no entran):
-     · Pagado: los pagos HECHOS este mes, con la cuota a la que fueron (pagar en diciembre la de noviembre la deja Pagada)
-     · Vencido: cuotas de cualquier mes ya vencidas y sin pagar (esto sí se debe ya)
-     · Al día: cuotas de este mes que aún no vencen (por pagar, sin alarma) */
-  const ap=aportesMes(mes);const sumAp=Object.values(ap).reduce((a,b)=>a+b,0);
-  const comp=visibles().filter(c=>c.compartida&&c.limite);
-  const venc=comp.map(c=>[c,calc(c)]).filter(([c,x])=>x.k==='vencida').sort((a,b)=>a[0].limite.localeCompare(b[0].limite));
-  const aldia=comp.filter(c=>ym(c.limite)===mes).map(c=>[c,calc(c)]).filter(([c,x])=>!x.completo&&x.k!=='vencida').sort((a,b)=>a[0].limite.localeCompare(b[0].limite));
-  const sumR=l=>r2(l.reduce((t,[c,x])=>t+x.resta,0)),sumP=(l,id)=>r2(l.reduce((t,[c,x])=>t+(x.falta[id]||0),0));
-  const vencT=sumR(venc),aldiaT=sumR(aldia),totalMes=r2(sumAp+vencT+aldiaT);
-  /* por quincena (la de la cuota, como en Inicio "Por quincena"); las tres filas suman exacto el mes */
-  const qcfg=DB.hogar.cfg||{q1d:1,q1h:15,q2d:16},QN={q1:'1.ª quincena',q2:'2.ª quincena',mes:'Mensuales'},qt={q1:{p:0,f:0},q2:{p:0,f:0},mes:{p:0,f:0}};
-  vivos('pagos').forEach(x=>{if(x.tipo==='devolucion'||!x.fecha||ym(x.fecha)!==mes)return;const c=porId('cuentas',x.cuentaId);if(!c||c.borrado||!c.compartida||!pagoVisible(x))return;const q=quincenaDe(c);qt[q].p=r2(qt[q].p+(+x.valor||0))});
-  venc.concat(aldia).forEach(([c,x])=>{const q=quincenaDe(c);qt[q].f=r2(qt[q].f+x.resta)});
-  const qFilas=['q1','q2','mes'].filter(q=>qt[q].p||qt[q].f||q!=='mes');
-  const vencMio=venc.filter(([c,x])=>(x.falta[p.id]||0)>0),aldiaMio=aldia.filter(([c,x])=>(x.falta[p.id]||0)>0);
-  const linea=([c,x])=>`<div class="line" style="padding:3px 0"><span>${esc(c.nombre)} <span class="small">· cuota del ${fDia(c.limite)}</span></span><span style="text-align:right"><b>${fmt(x.falta[p.id]||0)}</b> ${chip(x.k)}</span></div>`;
-  const debe=visibles().flatMap(c=>calc(c).deudas.filter(x=>x.de===p.id&&x.pendiente>0).map(x=>({c,x})));
   const esYo=p.id===yo().id,pf=perfilDe(p.id);const pagos=vivos('pagos').filter(x=>x.pid===p.id&&(x.creada||x.mod||0)>pf.hist&&pagoVisible(x)).sort((a,b)=>(b.fecha+b.mod).localeCompare(a.fecha+a.mod)).slice(0,60);
-  const tipoTxt=(x,c)=>({aporte:x.valor>=parte(c,x.pid)?'Aporte (su parte completa)':'Aporte parcial',medias:'Pago completo a medias',completo:'Pago completo',individual:c.compartida?(c.division&&c.division.tipo==='una'&&c.division.quien===x.pid?'Pago · '+(x.pid===yo().id?'te toca a ti':'le toca a '+nombreDe(x.pid)):'Pago completo'):'Pago · solo '+(x.pid===yo().id?'tuya':'suya'),devolucion:'Devolución a '+nombreDe(x.para)})[x.tipo];
+  const tipoTxt=(x,c)=>({aporte:x.valor>=parte(c,x.pid)?'Aporte (su parte completa)':'Aporte parcial',medias:'Pago completo a medias',completo:'Pago completo',individual:c.compartida?'Pago completo':'Pago · solo '+(x.pid===yo().id?'tuya':'suya'),devolucion:'Devolución a '+nombreDe(x.para)})[x.tipo];
+  /* pagos de esta persona a cuotas de este mes, por la quincena de la cuota (compartidas y, si eres tú, tus "Solo mía") */
+  const pq={q1:{t:0},q2:{t:0},mes:{t:0}};let ant=0,personales=0;
+  vivos('pagos').forEach(x=>{if(x.pid!==p.id||x.tipo==='devolucion')return;const c=porId('cuentas',x.cuentaId);if(!c||c.borrado||!c.limite)return;
+    if(!c.compartida&&!(esYo&&c.duenio===p.id))return;
+    if(ym(c.limite)===mes){const k=quincenaDe(c);pq[k].t=r2(pq[k].t+(+x.valor||0))}else if(c.compartida&&x.fecha&&ym(x.fecha)===mes&&ym(c.limite)<mes)ant=r2(ant+(+x.valor||0))});
+  const pqT={t:r2(pq.q1.t+pq.q2.t+pq.mes.t)};
+  if(!esYo)personales=totalesHogar(mes).ajenas[p.id]||0;
+  /* deudas reales: solo las que anotó un "Pago completo a medias" y aún no se devuelven */
+  const deudas=visibles().flatMap(c=>calc(c).deudas.filter(x=>x.pendiente>0&&(x.de===p.id||x.para===p.id)).map(x=>({c,x})));
   return`${bar('Lo que pagó cada uno')}<main><div class="segc">${ps.map(q=>`<button class="${q.id===p.id?'on':''}" data-go="#persona/${q.id}">${esc(q.nombre)}</button>`).join('')}</div>
-  <div class="card totmes"><span class="small">Cuentas compartidas · ${nomMes}</span>
-   <div class="line"><span>Pagado este mes</span><b>${fmt(sumAp)}</b></div>
-   <div class="line"><span>Vencido (se debe ya)</span><b>${fmt(vencT)}</b></div>
-   <div class="line"><span>Al día (por pagar este mes)</span><b>${fmt(aldiaT)}</b></div>
-   <div class="line" style="border-top:1px solid var(--line);padding-top:6px"><span><b>Total de gastos del mes</b></span><b style="font-size:1.2rem">${fmt(totalMes)}</b></div>
-   <table class="qtab"><thead><tr><th></th><th>Pagado</th><th>Falta</th><th>Total</th></tr></thead><tbody>${qFilas.map(q=>`<tr><th>${QN[q]}${q==='q1'?` <span class="small">(${qcfg.q1d}–${qcfg.q1h})</span>`:q==='q2'?` <span class="small">(${qcfg.q2d}–fin)</span>`:''}</th><td>${fmt(qt[q].p)}</td><td>${fmt(qt[q].f)}</td><td>${fmt(r2(qt[q].p+qt[q].f))}</td></tr>`).join('')}<tr class="tot"><th>Mes</th><td>${fmt(sumAp)}</td><td>${fmt(r2(vencT+aldiaT))}</td><td>${fmt(totalMes)}</td></tr></tbody></table>
-   <span class="small">Pagado + vencido + al día. "Falta" junta lo vencido y lo que está al día. Cada cuenta va en la quincena de su cuota. Es lo que se necesita este mes para las cuentas que comparten; las "Solo mía" no entran.</span></div>
+  ${tarjetaHogar(mes)}
+  <div class="card totper"><div style="display:flex;gap:10px;align-items:center">${avatar(p.id)}<span><b>${esYo?'Lo que pagaste':'Lo que pagó '+esc(p.nombre)}</b> · ${nomMes}<br><span class="small">De ${esYo?'tu':'su'} bolsillo, a cuotas de ${nomMes}${esYo?' (compartidas y tus "Solo mía")':' (compartidas)'}</span></span></div>${filasQ(pq,[[esYo?'Pagaste':'Pagó',o=>o.t]],'Total del mes',pqT)}
+   ${ant?`<span class="small">Además, en ${nomMes} ${esYo?'pagaste':'pagó'} ${fmt(ant)} de cuotas de meses anteriores (no entran en esta tabla).</span>`:''}${personales?`<span class="small">Sus cuentas personales de ${nomMes} suman ${fmt(personales)} (no se ven en detalle).</span>`:''}</div>
   ${esYo?`<div class="card perfil"><button class="avbtn" data-act="fotoPerfil" aria-label="Cambiar mi foto">${avatar(p.id,'grande')}<span class="cam">${I.cam}</span></button><span style="flex:1"><b>${esc(p.nombre)} (tú)</b><br><span class="small">Toca tu círculo para ${pf.foto?'cambiar tu foto':'poner tu foto'}</span>${pf.foto?'<br><button class="lnk" data-act="quitarFoto">Quitar foto</button>':''}</span></div>`:''}
-  <div class="card"><div style="display:flex;gap:10px;align-items:center">${avatar(p.id)}<span class="small">${esc(p.nombre)} pagó en ${nomMes}</span></div><b style="font-size:1.6rem">${fmt(ap[p.id]||0)}</b><span class="small">${(()=>{/* lo que pagó este mes de cuotas de meses anteriores (ej.: la de noviembre pagada en diciembre) */
-    const ant=r2(vivos('pagos').filter(x=>x.pid===p.id&&x.tipo!=='devolucion'&&x.fecha&&ym(x.fecha)===mes&&pagoVisible(x)).reduce((t,x)=>{const c=porId('cuentas',x.cuentaId);return c&&!c.borrado&&c.compartida&&c.limite&&ym(c.limite)<mes?t+(+x.valor||0):t},0));
-    return ant?`Incluye ${fmt(ant)} de cuotas de meses anteriores que pagó en ${nomMes}. `:''})()}Abajo, en el historial, ves a qué cuota fue cada pago.</span></div>
-  ${vencMio.length?`<div class="msg w"><span>Vencido: ${ps.length>2?"la parte":"la mitad"} de ${esc(p.nombre)}</span><b style="font-size:1.2rem">${fmt(sumP(vencMio,p.id))}</b><div style="width:100%">${vencMio.map(linea).join('')}</div></div>`:`<div class="msg ok"><span>${esc(p.nombre)} no tiene nada vencido en las cuentas compartidas.</span></div>`}
-  ${aldiaMio.length?`<div class="card"><span class="small">Al día: ${ps.length>2?"la parte":"la mitad"} de ${esc(p.nombre)} por pagar en ${nomMes} (aún no vence)</span><b style="font-size:1.2rem">${fmt(sumP(aldiaMio,p.id))}</b>${aldiaMio.map(linea).join('')}</div>`:''}
-  ${debe.map(o=>`<div class="msg w"><span>${esc(p.nombre)} le debe a ${esc(nombreDe(o.x.para))} <b>${fmt(o.x.pendiente)}</b> de ${esc(o.c.nombre)} (pago completo a medias).</span></div>`).join('')}
+  ${deudas.map(o=>`<div class="msg w"><span>${esc(nombreDe(o.x.de))} le debe a ${esc(nombreDe(o.x.para))} <b>${fmt(o.x.pendiente)}</b> de ${esc(o.c.nombre)} (pago completo a medias).</span></div>`).join('')}
   <div class="sech"><p class="sec">Historial de ${esc(p.nombre)}</p>${esYo&&pagos.length?'<button class="lnk d" data-act="borrarHist">Borrar mi historial</button>':''}</div>
   ${pf.hist?`<p class="hint">Historial borrado el ${new Date(pf.hist).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'})}. Solo se ven los pagos de ahí en adelante.</p>`:''}
   ${pagos.map(x=>{const c=porId('cuentas',x.cuentaId);if(!c)return'';return`<button class="bill" data-go="#detalle/${c.id}"><span class="ini ico">${iconoDe(c)}</span><span class="mid"><span class="nm">${esc(c.nombre)}</span><span class="small">${c.limite?'Cuota del '+fDia(c.limite)+' · ':''}${esc(ESTADO[calc(c).k]==='Pagado'?'Pagada':ESTADO[calc(c).k])}</span><span class="small">Pagó el ${fDia(x.fecha)} · ${esc(tipoTxt(x,c))}</span></span><b style="font-size:.9rem">${fmt(x.valor)}</b></button>`}).join('')||'<div class="empty">Aún no hay pagos.</div>'}
