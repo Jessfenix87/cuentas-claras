@@ -8,7 +8,7 @@ Cómo se numeran (lo decide Claude en cada cambio):
 
 ## 2.10.0 arreglo 38 · 22/12/2026
 - **"Lo que pagó cada uno" y Resumen cuadran con todas las cuentas del mes.** Arriba sale "Todas las cuentas de diciembre" por 1.ª quincena, 2.ª quincena y mensuales, con total, pagado y falta, según la fecha de cada cuota y la quincena que tiene cada cuenta. Cuenta también las "Solo mía" de cada uno; las de la otra persona entran solo como un número, sin nombres ni detalle.
-- **"Lo de" cada persona:** su mitad de las compartidas (y, en tu perfil, tus "Solo mía") por quincena: le toca, pagó y le falta.
+- **Ya no sale "le toca a…" ni "la mitad de…" en ningún lado.** En las compartidas cualquiera puede pagar todo o pagar y anotar lo que le deben ("¿Quién pagó?" y "¿Cómo pagaste?"). Cada perfil muestra lo que esa persona pagó de su bolsillo por quincena y las deudas anotadas con "Pago completo a medias". El detalle de la cuenta dice cuánto se ha pagado, quién pagó y cuánto falta. En Resumen, "Pagos a cuentas compartidas" ya no tiene porcentaje.
 
 ## 2.10.0 arreglo 37 · 22/12/2026
 - **"Lo que pagó cada uno": textos más claros, las cifras no cambian.** "Vencido: le toca a…" ahora dice "Vencido: la mitad de…", y "Al día" dice también que es la mitad de esa persona. Ya no sale el "% de lo pagado entre los dos". En su lugar dice cuánto de lo pagado en el mes fue de cuotas de meses anteriores (ej.: las de noviembre pagadas el 21 dic).

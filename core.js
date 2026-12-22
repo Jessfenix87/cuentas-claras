@@ -147,7 +147,7 @@ function vencInfo(c){const hoy=hoyISO();if(!c||!c.limite||c.limite>=hoy)return n
 const ESTADO={pagado:'Pagado',pendiente:'Al día',acerca:'Al día, vence pronto',vencida:'Vencida'};
 /* "Compartida" si es entre todo el hogar; "Compartida con Ana" si es solo con algunos */
 function compTexto(c){const e=entreDe(c);if(e.length>=personas().length)return'Compartida';const ot=e.filter(id=>id!==yo().id).map(nombreDe);return'Compartida con '+(ot.length?listaNombres(ot):'nadie más')}
-function subLinea(c,x,ag){const quien=(c.compartida?(c.division&&c.division.tipo==='una'?compTexto(c)+' · la paga '+(c.division.quien===yo().id?'tú':nombreDe(c.division.quien)):compTexto(c)):(c.duenio===yo().id?'Solo mía':'Solo de '+nombreDe(c.duenio)))+(c.cuotas?' · '+cuotaTexto(c):'');
+function subLinea(c,x,ag){const quien=(c.compartida?compTexto(c):(c.duenio===yo().id?'Solo mía':'Solo de '+nombreDe(c.duenio)))+(c.cuotas?' · '+cuotaTexto(c):'');
   if(x.k==='pagado')return quien+(x.ult?' · pagado el '+fDia(x.ult):' · pagado');
   if(x.k==='vencida'){const v=vencInfo(c);return quien+(v?' · lleva '+v.lleva+' vencida'+(v.n>1?' · '+v.n+' cuotas'+(ag?(ag.iguales?' de '+fmt(c.valor):' · esta de '+fmt(c.valor)):', '+fmt(v.total)):''):' · venció el '+fDia(c.limite))}
   const f=Object.values(x.falta).reduce((a,b)=>a+b,0);
