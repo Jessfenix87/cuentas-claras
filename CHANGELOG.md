@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 38 · 22/12/2026
+- **"Lo que pagó cada uno" y Resumen cuadran con todas las cuentas del mes.** Arriba sale "Todas las cuentas de diciembre" por 1.ª quincena, 2.ª quincena y mensuales, con total, pagado y falta, según la fecha de cada cuota y la quincena que tiene cada cuenta. Cuenta también las "Solo mía" de cada uno; las de la otra persona entran solo como un número, sin nombres ni detalle.
+- **"Lo de" cada persona:** su mitad de las compartidas (y, en tu perfil, tus "Solo mía") por quincena: le toca, pagó y le falta.
+
 ## 2.10.0 arreglo 37 · 22/12/2026
 - **"Lo que pagó cada uno": textos más claros, las cifras no cambian.** "Vencido: le toca a…" ahora dice "Vencido: la mitad de…", y "Al día" dice también que es la mitad de esa persona. Ya no sale el "% de lo pagado entre los dos". En su lugar dice cuánto de lo pagado en el mes fue de cuotas de meses anteriores (ej.: las de noviembre pagadas el 21 dic).
 
