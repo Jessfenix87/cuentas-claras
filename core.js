@@ -1,6 +1,6 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=42,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=43,FECHA_VERSION='20/12/2026';
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Al día, vence pronto" (antes "Se acerca") = faltan 5 días o menos para la fecha límite */
@@ -246,8 +246,12 @@ function unaAMitad(){if(!DB)return 0;let n=0;
   vivos('cuentas').forEach(c=>{if(!c.compartida||!c.division||c.division.tipo!=='una'||(c.mod||0)>=CORTE_UNA)return;
     c.division={tipo:'mitad'};guardar('cuentas',c,{silencio:true});n++});
   return n}
+/* arreglo 43: corrección pedida por Jei (22 dic): el pago de Emcali internet del 21 dic quedó en $ 55.285 y el comprobante dice $ 55.408.
+   Solo cambia el monto de ese pago (la cuota sigue igual) y solo si aún tiene el valor viejo */
+function corregirPagosA43(){if(!DB)return 0;const p=porId('pagos','a22d7d90be404570');
+  if(!p||p.borrado||p.cuentaId!=='964149dcd77e4c43-2026-12'||+p.valor!==55285)return 0;p.valor=55408;guardar('pagos',p,{silencio:true});return 1}
 function asegurarRecurrentes(){
-  if(!DB)return;const lh=limpiarHuerfanas()+quitarAdelantadas()+unaAMitad();if(lh)programarSync();const hoy=hoyISO(),hoyM=ymHoy();const series={};
+  if(!DB)return;const lh=limpiarHuerfanas()+quitarAdelantadas()+unaAMitad()+corregirPagosA43();if(lh)programarSync();const hoy=hoyISO(),hoyM=ymHoy();const series={};
   vivos('cuentas').forEach(c=>{if(!c.serie)return;const s=series[c.serie];if(!s||c.limite>s.limite)series[c.serie]=c});
   /* una serie con alguna cuota eliminada después de la última viva no vuelve a crear cuotas */
   const borradas={};(DB.cuentas||[]).forEach(c=>{if(c.borrado&&c.recurrente===false&&c.serie&&(!borradas[c.serie]||c.limite>borradas[c.serie]))borradas[c.serie]=c.limite});
