@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 58 · 22/12/2026
+- El aviso de pago repetido sale solo si el pago repetido es en la misma cuenta (misma persona, valor y fecha); ya no lo relaciona con otras cuentas (Jei: "que no lo relacione si es de otra cuenta").
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 arreglo 57 · 22/12/2026
 - Quitado el aviso al crear una cuenta de la misma empresa y valor parecido (Jei: "no lo veo necesario"). El aviso de pago repetido se queda.
 - Guía de uso y novedades actualizadas.
