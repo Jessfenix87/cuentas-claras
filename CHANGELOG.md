@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 46 · 22/12/2026
+- **Link de pago de la misma empresa al crear**: si creas una cuenta sin link (a mano, con la IA o importada de Excel) y otra cuenta de la misma empresa ya tiene uno, lo toma solo. En el formulario se ve el link y una nota de qué cuenta salió; se puede cambiar o borrar. Si el recibo trae su propia página de pago, manda la del recibo.
+- Guía de uso al día con esto.
+
 ## 2.10.0 arreglo 45 · 22/12/2026
 - **Historial de la cuota**: "✏️ Corregir" y "⊘ Anular pago" ahora son dos botones separados del mismo ancho, con borde (verde y rojo), para no tocar uno por el otro.
 - Guía de uso al día con esto.
