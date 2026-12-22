@@ -6,6 +6,14 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 42 · 22/12/2026
+- **Resumen › Por categoría**: en vez de "pagado $ 0", cada cuenta tiene una etiqueta de color: ✓ Pagada, Abonado $ X, ⏳ Vence pronto, sin pagar, ⚠ Vencida, sin pagar o Sin pagar aún.
+- **Nota en un recuadro con botón Copiar**: el texto se copia con sus saltos de línea para pegarlo en otra página, y también se puede seleccionar a mano.
+- **Excel del mes más bonito**: encabezado verde, bordes, filtro, barras de datos en Valor y en lo que aportó cada uno, íconos (✔ pagada, ! falta pagar, ✖ vencida), estado en color y fila de totales. Las barras e íconos se ven en Excel (computador y app del celular); Google Sheets muestra los colores pero no las barras ni los íconos.
+- **Deslizar para eliminar en Inicio pide confirmar** antes de borrar, y después sigue el Deshacer.
+- **Vista previa del comprobante**: botón sutil con los colores de la app, sin el azul.
+- **Guía de uso al día**: compartidas mitad y mitad con ¿Quién pagó? y ¿Cómo pagaste?, detalle de la cuenta, Lo que pagó cada uno, Resumen y Excel, comprobantes, actualizaciones.
+
 ## 2.10.0 arreglo 41 · 22/12/2026
 - **Las cuentas mensuales cuentan en la 1.ª quincena (vuelve lo del arreglo 39).** En "Todas las cuentas del mes" (perfiles y Resumen) y en lo que pagó cada uno, las mensuales se suman a la 1.ª quincena y ya no hay fila "Mensuales". La cuenta sigue configurada como mensual.
 
