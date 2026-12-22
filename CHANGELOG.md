@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 44 · 22/12/2026
+- **Corregir un pago ya registrado**: si alguien se equivocó en "¿Quién pagó?" o "¿Cómo pagaste?", en el detalle de la cuenta (debajo de quién pagó) y en el historial de la cuota sale **✏️ Corregir quién pagó o cómo**. Se elige la persona y si fue "Pago completo a medias" o "Pago completo", y antes de guardar dice cómo queda la deuda. El monto, la fecha y los comprobantes no cambian. Avisa a los demás y tiene Deshacer de 15 s. Si ya se registró la devolución de esa deuda, pide anular y registrar de nuevo.
+- Guía de uso al día con esto.
+
 ## 2.10.0 arreglo 43 · 22/12/2026
 - **Excel que se ve igual en Excel y en Google Sheets**: hoja **Resumen** nueva con tarjetas por quincena, por estado y por categoría (cuotas, total, pagado, falta y barra de avance); en Cuentas y Pagos, encabezado azul oscuro, filas alternas, estado con color y punto (🟢 🔵 🟡 🔴), columna Avance con barra y fila de totales. Ya no usa barras ni íconos de formato condicional (Google Sheets no los muestra).
 - **Se nota que las cuentas se deslizan**: borde rojo a la derecha de cada cuenta en Inicio, aviso "‹ Desliza una cuenta a la izquierda para eliminarla" las primeras veces y la primera cuenta se asoma un poco mostrando el rojo de Eliminar. Al pasar la mitad dice "Suelta para eliminar".
