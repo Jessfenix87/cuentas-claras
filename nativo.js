@@ -177,7 +177,7 @@ async function buscarActualizacion(){try{
     archivos.push(BINARIOS.test(n)?{path:dir+'/'+n,data:await b64de(await r.blob())}:{path:dir+'/'+n,data:await r.text(),encoding:'utf8'})}
   for(const a of archivos)await P.Filesystem.writeFile(Object.assign({directory:'DATA',recursive:true},a));
   const uri=(await P.Filesystem.getUri({path:dir,directory:'DATA'})).uri;
-  store.set('cc-upd-p',uri.replace(/^file:\/\//,''));store.set('cc-upd-s',sc);store.set('cc-upd-v',mv[1]+(ma&&+ma[1]?' arreglo '+((core.match(/ARREGLO_TXT\s*=\s*(\d+)/)||[])[1]||ma[1]):''));
+  store.set('cc-upd-p',uri.replace(/^file:\/\//,''));store.set('cc-upd-s',sc);store.set('cc-upd-v',mv[1]+(ma&&+ma[1]?' revisión '+((core.match(/ARREGLO_TXT\s*=\s*(\d+)/)||[])[1]||ma[1]):''));
   /* ya no hay que cerrar y volver a abrir: se instala sola si no la estás usando, o te deja el botón Actualizar ya */
   avisarLista();return'nueva';
 }catch(e){return'error'}}
@@ -196,7 +196,7 @@ window.buscarActualizacionYa=async()=>{const r=await buscarActualizacion();
 async function versionEnGitHub(){try{
   const r=await fetch('https://api.github.com/repos/Jessfenix87/cuentas-claras/contents/core.js?ref=main&t='+Date.now(),{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(!r.ok)return null;
   const t=(await r.text()).slice(0,600),mv=t.match(/const VERSION\s*=\s*'([\d.]+)'\s*,\s*ARREGLO\s*=\s*(\d+)/);if(!mv)return null;
-  return{s:puntaje(mv[1],mv[2]),v:mv[1]+(+mv[2]?' arreglo '+((t.match(/ARREGLO_TXT\s*=\s*(\d+)/)||[])[1]||mv[2]):'')}}catch(e){return null}}
+  return{s:puntaje(mv[1],mv[2]),v:mv[1]+(+mv[2]?' revisión '+((t.match(/ARREGLO_TXT\s*=\s*(\d+)/)||[])[1]||mv[2]):'')}}catch(e){return null}}
 /* último toque en la pantalla: nunca se recarga mientras la estás usando */
 let ultimoToque=Date.now();
 document.addEventListener('pointerdown',()=>{ultimoToque=Date.now()},{passive:true,capture:true});
