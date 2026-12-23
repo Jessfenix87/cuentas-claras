@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 revisión 69 · 23/12/2026
+- Detalle de la cuota: se quita el botón "Corregir" de cada pago en el Historial (queda el enlace de arriba "¿Te equivocaste? Corregir…"). "Anular pago" (el pago más reciente de la cuota) y "Eliminar esta cuenta" quedan uno al lado del otro al final de la pantalla. "Terminar: no crear más" no se mueve (Jei: "Empieza").
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 revisión 68 · 23/12/2026
 - En la app, "arreglo" pasa a llamarse "revisión": Acerca de, el aviso de versión nueva (también el del APK) y Buscar actualización dicen "2.10.0 revisión 68". La numeración no cambia (Jei: "Empieza").
 - Guía de uso y novedades actualizadas.
