@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 revisión 75 · 23/12/2026
+- Botón amarillo ➕ (crear cuenta) semitransparente (40 %) en reposo para no tapar la información; al tocarlo vuelve a su color (Jei: "Empieza"). Solo apariencia.
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 revisión 74 · 23/12/2026
 - Al guardar una cuenta cuya primera cuota cae en otro mes (ej. Batería carro, 23 ene 2027), Inicio abre ese mes y sale una ventana "📅 Cuenta guardada en enero 2027 · <cuenta> vence el <día>" con **Entendido**. Antes volvía a diciembre y la cuenta parecía perdida (Jei: "Empieza").
 - Guía de uso y novedades actualizadas.

@@ -336,7 +336,8 @@ nav.tabs a svg{transition:transform .2s}nav.tabs a.on svg{animation:tabPop .38s 
 .av{position:relative}.av.toque::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid currentColor;opacity:.6;animation:anillo .45s ease-out forwards}
 @keyframes perfil{0%{transform:scale(.86)}60%{transform:scale(1.08)}100%{transform:none}}@keyframes anillo{to{inset:-10px;opacity:0}}
 .btn,.pill,.bill,.opt,.cuo,.ico-op{transition:transform .12s,background .15s,border-color .15s}.btn:active,.pill:active,.bill:active,.opt:active,.cuo:active,.ico-op:active{transform:scale(.97)}
-.fab{transition:transform .2s}.fab:active{transform:scale(.9) rotate(90deg)}
+/* revisión 75 (Jei, 23 dic): quieto queda semitransparente para no tapar la información; al tocarlo vuelve a su color */
+.fab{transition:transform .2s,opacity .15s;opacity:.4}.fab:active,.fab:focus-visible{opacity:1}.fab:active{transform:scale(.9) rotate(90deg)}
 .toast{animation:toastIn .3s cubic-bezier(.2,.8,.2,1)}@keyframes toastIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translateX(-50%)}}
 .sheet{animation:fIn .2s}.sheet .box{animation:hojaIn .3s cubic-bezier(.2,.8,.2,1)}@keyframes hojaIn{from{transform:translateY(60px);opacity:.4}to{transform:none;opacity:1}}
 .prog i{transition:width .6s cubic-bezier(.2,.8,.2,1)}#app.anim .prog i{animation:llenar .7s cubic-bezier(.2,.8,.2,1)}@keyframes llenar{from{width:0}}
