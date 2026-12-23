@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 66 · 23/12/2026
+- Resumen: cuando el saldo de un crédito viene del banco, "Debes (según tu banco)" y "Llevas pagado" salen con centavos ($ 4.424.734,31 y $ 220.796,69). Los saldos aproximados (≈) siguen en pesos enteros (Jei: "solo que muestre los centavos").
+- Sin otros cambios (Jei: "no agregar nada más que eso").
+
 ## 2.10.0 arreglo 65 · 23/12/2026
 - Cada comprobante dice su formato (PDF, JPG, PNG, WEBP o HEIC; si no se reconoce, "Archivo"): etiqueta en la esquina de la miniatura, al inicio de su línea ("PDF · Pago de $ 141.299 · 23 dic · …") y en el Historial ("📎 con comprobante (PDF)" o "📎 con 2 comprobantes (PDF, JPG)"). También en las facturas leídas con IA y en el Archivo. Aplica a los que ya estaban (Jei: "Empieza").
 - Guía de uso y novedades actualizadas.

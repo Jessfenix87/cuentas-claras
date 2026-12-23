@@ -1316,8 +1316,9 @@ function datosCredito(c){const serie=c.serie?vivos('cuentas').filter(o=>o.serie=
     const yaEn=serie.filter(o=>{const x=calc(o);if(!x.completo)return false;const fs=x.pagos.map(y=>y.fecha).filter(Boolean);return fs.length&&fs.every(f=>f<=dia)}).length;K=Math.min(c.cuotas,Math.max(K,antes+yaEn))}
   if(ult.saldo>0&&K!=null){const m=avance-K;saldo=saldoTras(+ult.saldo,r,A,m);fuente=Math.abs(m)<1e-9?'banco':'desdeBanco'}
   else{saldo=avance>=c.cuotas?0:saldoTras(total,r,A,avance);fuente='calculo'}
-  saldo=Math.round(Math.max(0,Math.min(total,saldo)));
-  return{c,total,saldo,pagado:total-saldo,antes,pagadas,avance,faltan:Math.max(0,c.cuotas-pagadas),enCuotas:c.cuotas*c.valor,r,fuente,seguro}}
+  /* el saldo que viene del banco se muestra exacto, con centavos (Jei, 23 dic); los aproximados (≈) en pesos enteros */
+  saldo=Math.max(0,Math.min(total,saldo));saldo=fuente==='banco'?r2(saldo):Math.round(saldo);
+  return{c,total,saldo,pagado:r2(total-saldo),antes,pagadas,avance,faltan:Math.max(0,c.cuotas-pagadas),enCuotas:c.cuotas*c.valor,r,fuente,seguro}}
 function creditosDelMes(mes){return visibles().filter(c=>ym(c.limite)===mes&&c.cuotas>1).map(datosCredito).filter(Boolean)}
 const pctTxt=r=>(Math.round(r*10000)/100).toLocaleString('es-CO',{minimumFractionDigits:2,maximumFractionDigits:2})+' %';
 ACT.rMes=a=>{F.mes=ymAdd(F.mes||ymHoy(),+a.dataset.d);render()};
