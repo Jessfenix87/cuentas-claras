@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 63 · 23/12/2026
+- Tasas de interés: cada cuadro (% E.M., % E.A., mora) es independiente; escribir en uno ya no cambia los otros (Jei: "Empieza con la 1"). Para el saldo se usa la E.M. si está puesta; si no, la E.A. El detalle muestra las tasas tal como se escribieron. Las tasas guardadas no cambian.
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 arreglo 62 · 23/12/2026
 - Tasas de interés (% E.M., % E.A. y mora % E.A.): la coma decimal se pone sola mientras se escribe, como un cajero, siempre con dos decimales (1 → 0,01 · 19 → 0,19 · 199 → 1,99). La tasa calculada sale también con dos decimales. Las tasas guardadas no cambian (Jei: "Empieza").
 - Guía de uso y novedades actualizadas.
