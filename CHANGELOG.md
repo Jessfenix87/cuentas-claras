@@ -6,6 +6,13 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 61 · 23/12/2026
+- **Mover una cuota de mes** (Jei: "así como dices, empieza"). En el detalle, desde Corregir (o "¿Te equivocaste de mes?" si la cuota no tiene pagos o no es compartida): Un mes atrás / Un mes adelante. La cuota elegida y todas las siguientes de la cuenta se corren con sus pagos y comprobantes; las anteriores no se tocan; el reparto no cambia.
+- Muestra antes de guardar cómo quedan las fechas y, en créditos con número de cuotas, en qué mes termina ahora. Si al mover atrás cae en el mes de otra cuota, no deja guardar.
+- Queda en Avisos quién la movió ("Cuota movida") y hay 15 segundos para Deshacer.
+- Al crear la cuota siguiente sola, si el id de ese mes ya lo usa otra cuota (por haberla movido), usa uno nuevo.
+- Guía de uso y novedades actualizadas. No se movió ninguna cuota de los datos.
+
 ## 2.10.0 arreglo 60 · 22/12/2026
 - Las ventanas (Corregir este pago, confirmaciones…) se cierran con el botón atrás del celular y al cambiar de pantalla. Antes el atrás cambiaba de pantalla y dejaba la ventana abierta con el fondo oscuro.
 - Cerrar una confirmación sin elegir cuenta como Cancelar.
