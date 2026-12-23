@@ -6,6 +6,9 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 67 · 23/12/2026
+- Solo guía de uso y novedades: explican que en Resumen el saldo de un crédito según el banco, y lo pagado, salen con centavos (lo del arreglo 66). La app no cambia (Jei: "recuerda que la guía de uso se actualiza de acuerdo a los cambios").
+
 ## 2.10.0 arreglo 66 · 23/12/2026
 - Resumen: cuando el saldo de un crédito viene del banco, "Debes (según tu banco)" y "Llevas pagado" salen con centavos ($ 4.424.734,31 y $ 220.796,69). Los saldos aproximados (≈) siguen en pesos enteros (Jei: "solo que muestre los centavos").
 - Sin otros cambios (Jei: "no agregar nada más que eso").
