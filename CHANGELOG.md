@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 revisión 73 · 23/12/2026
+- Cuentas "Solo mía" que se repiten: enlace verde "📅 Mover un mes atrás o adelante (esta y las siguientes)" debajo del recuadro de cuotas por mes; abre la misma ventana que en las compartidas (Jei: "Empieza").
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 revisión 72 · 23/12/2026
 - En la ventana "Corregir este pago", el botón "Mover desde esta cuota a otro mes" pasa a decir "📅 Mover un mes atrás o adelante (esta y las siguientes)". Solo cambia el texto; la función se probó con datos de prueba (atrás, adelante, las anteriores sin tocar, no pisa otra cuota) (Jei: "listo, mejor").
 - Guía de uso y novedades actualizadas.
