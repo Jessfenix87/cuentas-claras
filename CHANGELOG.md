@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 revisión 71 · 23/12/2026
+- Detalle de la cuota: el enlace de corregir pasa a dos líneas, "✏ Corregir pago" (verde) y debajo, más pequeño y gris, "Quién pagó, cómo o el mes". En modo oscuro el verde es más claro para que se lea. Lo que hace no cambia (Jei: "Empieza").
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 revisión 70 · 23/12/2026
 - Mover una cuota de mes: si la cuenta tiene un descuento por meses (hoy Wom), sus fechas (desde, hasta y fecha de término) se corren con las cuotas; Deshacer también las devuelve. No se tocaron datos (Jei: "soluciona esa").
 - Guía de uso y novedades actualizadas.
