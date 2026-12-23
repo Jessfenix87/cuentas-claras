@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 arreglo 65 · 23/12/2026
+- Cada comprobante dice su formato (PDF, JPG, PNG, WEBP o HEIC; si no se reconoce, "Archivo"): etiqueta en la esquina de la miniatura, al inicio de su línea ("PDF · Pago de $ 141.299 · 23 dic · …") y en el Historial ("📎 con comprobante (PDF)" o "📎 con 2 comprobantes (PDF, JPG)"). También en las facturas leídas con IA y en el Archivo. Aplica a los que ya estaban (Jei: "Empieza").
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 arreglo 64 · 23/12/2026
 - Pegar valores en las casillas de plata (valor, crédito, seguro, saldo, valor del pago) y de tasa (E.M., E.A., mora): si entra más de un carácter de golpe se toma como pegado y se lee el número entero, aunque el teclado no avise que es pegar. "$ 141.299,11" y "141299.11" → $ 141.299,11; "141.299" → $ 141.299; "23.88%" y "23,88" → 23,88; "24%" → 24,00. Escribir con el teclado sigue igual (Jei: "Empieza").
 - Guía de uso y novedades actualizadas.
