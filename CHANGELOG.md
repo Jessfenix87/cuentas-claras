@@ -1,10 +1,14 @@
 # Novedades
 
 Cómo se numeran (lo decide Claude en cada cambio):
-- **Arreglo** (corrección o ajuste pequeño de algo que ya existe): misma versión + "arreglo N". Ej.: 1.0.1 arreglo 2.
+- **Revisión** (corrección o ajuste pequeño de algo que ya existe): misma versión + "revisión N". Ej.: 1.0.1 revisión 2. Hasta la 2.10.0 revisión 67 se llamaban "arreglo".
 - **Ajuste técnico** sin función nueva (configuración, conexión): sube el tercer número. Ej.: 1.0.0 → 1.0.1.
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
+
+## 2.10.0 revisión 68 · 23/12/2026
+- En la app, "arreglo" pasa a llamarse "revisión": Acerca de, el aviso de versión nueva (también el del APK) y Buscar actualización dicen "2.10.0 revisión 68". La numeración no cambia (Jei: "Empieza").
+- Guía de uso y novedades actualizadas.
 
 ## 2.10.0 arreglo 67 · 23/12/2026
 - Solo guía de uso y novedades: explican que en Resumen el saldo de un crédito según el banco, y lo pagado, salen con centavos (lo del arreglo 66). La app no cambia (Jei: "recuerda que la guía de uso se actualiza de acuerdo a los cambios").
