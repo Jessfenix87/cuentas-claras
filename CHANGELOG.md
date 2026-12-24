@@ -6,6 +6,11 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 revisión 78 · 24/12/2026
+- Guardar recibo (llega con Compartir): se quita el recuadro "Agregar otro"; el texto dice "✓ Llegó desde otra app o una web".
+- Si la cuenta elegida ya tiene un pago de los últimos 30 días, pregunta: "Agregarlo a ese pago" (marcado; guarda el comprobante en ese pago, sin pago nuevo) o "Es un pago nuevo (cuota de …)". El "Agregar comprobante" del detalle no cambia (Jei: "hagámosle").
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 revisión 77 · 24/12/2026
 - La lupa pasa a la barra de abajo como botón **Buscar**, en el centro: Inicio · Calendario · Buscar · Resumen · Avisos. Se quita de la barra verde de arriba (allí no cabía con más personas). Buscar queda marcado mientras se busca (Jei: "Empieza").
 - Guía de uso y novedades actualizadas.
