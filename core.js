@@ -1,8 +1,8 @@
 /* Cuentas Claras · núcleo: datos, cálculos, nube, seguridad y avisos */
 'use strict';
-const VERSION='2.10.0',ARREGLO=78,FECHA_VERSION='20/12/2026';
+const VERSION='2.10.0',ARREGLO=79,FECHA_VERSION='20/12/2026';
 /* número de arreglo que se muestra (Jei pidió que siga diciendo 43); ARREGLO sube solo para que los celulares detecten el cambio */
-const ARREGLO_TXT=77;
+const ARREGLO_TXT=78;
 /* Dirección del "Cerebro" (Google Apps Script publicado). Vacía = la app funciona solo en este celular. */
 const NUBE_URL0='https://script.google.com/macros/s/AKfycbwbcvqBhRqT1eyidv51g7LRQC7hLoWbKpZSor_nfTfClSb4ojmEVfUPWUwMLie01sJ3lw/exec';
 const ACERCA_DIAS=5; /* "Al día, vence pronto" (antes "Se acerca") = faltan 5 días o menos para la fecha límite */
