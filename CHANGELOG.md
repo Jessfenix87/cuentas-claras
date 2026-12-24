@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 revisión 77 · 24/12/2026
+- La lupa pasa a la barra de abajo como botón **Buscar**, en el centro: Inicio · Calendario · Buscar · Resumen · Avisos. Se quita de la barra verde de arriba (allí no cabía con más personas). Buscar queda marcado mientras se busca (Jei: "Empieza").
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 revisión 76 · 24/12/2026
 - Lupa 🔍 en la barra de arriba de Inicio: busca cuentas por nombre o categoría en todos los meses, una fila por cuenta con su cuota más cercana, valor y estado; tocarla abre el detalle. Se cierra con ✕ o el gesto atrás. Las "Solo mía" de otra persona no salen (Jei: "Empieza").
 - Guía de uso y novedades actualizadas.
