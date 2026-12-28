@@ -6,6 +6,10 @@ Cómo se numeran (lo decide Claude en cada cambio):
 - **Actualización** (función nueva o cambio visible importante): sube el segundo número. Ej.: 1.0.1 → 1.1.0.
 - **Versión mayor** (cambio grande: rediseño, nueva plataforma como el APK, cambio en cómo se guardan los datos): sube el primero. Ej.: 1.x → 2.0.0.
 
+## 2.10.0 revisión 80 · 28/12/2026
+- "Corregir este pago": casilla nueva **Monto pagado** con el monto actual. Si la cuota estaba pagada justo, su valor pasa al monto nuevo y sigue Pagado (X de X); las demás cuotas no cambian. Deudas, Resumen y totales se recalculan; fecha, quién pagó y comprobantes no cambian salvo que los corrijas. Con aviso y Deshacer (Jei: "Empieza"). Caso: AV Villas dic, la IA leyó $ 120.581 y era $ 131.827 (Jei lo corrige con la casilla).
+- Guía de uso y novedades actualizadas.
+
 ## 2.10.0 revisión 79 · 24/12/2026
 - Guardar recibo (Compartir): se quita también el botón "Elegir comprobante" cuando no llega ningún archivo; solo dice "No llegó ningún comprobante." (Jei: "Quítalo").
 - Guía de uso y novedades actualizadas.
